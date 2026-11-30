@@ -98,6 +98,18 @@ jobs:
       - name: Verify Auth transactions and HTTP flows on isolated PostgreSQL schema
         run: npm run test:auth:integration
 
+      - name: Verify Phase 2 ownership, versions, uploads and recovery on isolated PostgreSQL schema
+        run: npm run test:phase2:integration
+
+      - name: Verify Phase 3 measurements, provenance, retries and migration on isolated PostgreSQL schema
+        run: npm run test:phase3:integration
+
+      - name: Verify Phase 4 schedules, offline outcomes, water totals and migrations
+        run: npm run test:phase4:integration
+
+      - name: Verify Phase 5 nutrition, mood, daily aggregates and migrations
+        run: npm run test:phase5:integration
+
   android:
     name: Android build, tests, and lint
     runs-on: ubuntu-latest

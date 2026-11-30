@@ -57,3 +57,68 @@ job runs this suite against its ephemeral PostgreSQL service.
 - Android: Gradle Wrapper build, unit tests, and lint on JDK 17.
 
 Production providers, production infrastructure, device instrumentation, medical thresholds, and UC-01 through UC-20 acceptance remain outside Foundation v0.1.
+
+## Backend Phase 2 candidate
+
+`npm run test:phase2:integration` exercises the real HTTP/database chain in a
+fresh `phase2_test_<random>` schema with a controllable object-storage double.
+It covers legacy backfill/preflight, atomic versions, ownership, parser limits,
+binary responses, idempotency, transaction failure, lost ACK/lock, late writes,
+capacity and revocation. A separate preflight schema is also retained. CI runs
+this suite against its PostgreSQL service after Auth integration.
+
+`npm run test:phase2:storage` additionally requires the local private Silo bucket
+and exercises actual HTTP uploads/downloads, replay, anonymous storage denial
+and soft deletion. Its `phase2_storage_<random>` schema and synthetic private
+object are retained for inspection. Existing application data is not reset.
+The hosted workflow does not provision Silo; this check is local evidence.
+
+See [Phase 2 handoff](backend-phase-2-handoff.md) and its linked verification
+report. Passing Backend checks does not record Android review/joint acceptance.
+
+## Backend Phase 3
+
+`npm run test:phase3:integration` uses DATABASE_URL (or PHASE3_TEST_DATABASE_URL)
+to create a fresh `phase3_test_<random>` synthetic schema. It tests all
+migrations, preservation of legacy values/nulls/provenance/timestamps, database
+metadata checks, ownership, numeric/time serialization, manual-only mutation,
+concurrent versions/retries, rollback/lost ACK, soft deletion, sparse/history
+filters, redacted errors and revoked-session rechecks. CI runs it after Phase 2.
+No existing application data is reset; synthetic schemas are retained.
+
+`npm test` also runs Phase 3 validation/BMI and generated-contract/fixture tests.
+Both owners' proposal approval is recorded in CCR-004/DB-P3-001. See the
+[Phase 3 report](backend-phase-3.md) and [handoff](backend-phase-3-handoff.md).
+Android/device integration and hosted execution remain NOT VERIFIED locally.
+
+## Backend Phase 4
+
+`npm run test:phase4:integration` uses DATABASE_URL (or PHASE4_TEST_DATABASE_URL)
+to create a fresh `phase4_test_<random>` schema. It verifies legacy preservation
+across all five old Reminders tables, metadata/revision constraints, all four
+configuration types, ownership/child integrity, retries/CAS, delayed outcomes,
+rollback/lost ACK, revocation, local-day totals and parser/log privacy. Real
+notification delivery is intentionally absent: an unavailable provider does not
+block saving. Synthetic artifacts are retained; no existing data is reset.
+
+`npm test` also runs pure recurrence/validation and generated-contract/fixture
+checks, including DST gaps/folds, half-hour offsets, legacy null scheduling and
+typed nested schemas. CI adds the PostgreSQL suite after Phase 3. See the
+[report](backend-phase-4.md) and [Android handoff](backend-phase-4-handoff.md).
+Proposal approval is confirmed; Android/device and hosted execution remain
+NOT VERIFIED. Existing real Silo evidence is historical and was not rerun here.
+
+## Backend Phase 5
+
+`npm run test:phase5:integration` uses DATABASE_URL (or PHASE5_TEST_DATABASE_URL)
+and a fresh `phase5_test_<random>` schema. It checks legacy decimal/enum/unit/
+note/microsecond preservation, metadata constraints, all journal operations,
+ownership/revocation, concurrent keys/CAS, rollback/lost ACK, exact kcal totals,
+multi-batch scans, local DST/skipped dates/year bounds and private errors/logs.
+Content-only edits preserve original event-time microseconds. No application
+data is reset; synthetic schemas are retained. CI runs the suite after Phase 4.
+
+`npm test` includes decimal/validation/application and generated OpenAPI/fixture
+tests. Backend/Android proposal approval is recorded in CCR-006/DB-P5-001.
+See the [report](backend-phase-5.md) and [handoff](backend-phase-5-handoff.md).
+Android/device and hosted CI remain NOT VERIFIED; no food provider was introduced.

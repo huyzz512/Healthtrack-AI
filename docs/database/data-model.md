@@ -86,3 +86,75 @@ The non-destructive `20261120090000_align_foundation_contract_enums` migration a
 
 Contract-alignment migration status: **APPLIED AND VERIFIED LOCALLY — 2026-11-20**.
 Database schema status: **2 MIGRATIONS APPLIED; IN SYNC FOR THE LOCAL FOUNDATION DATABASE**.
+
+## Backend Phase 2 additive migration — 2026-11-30
+
+D-030 and [DB-P2-001](proposals/DB-P2-001-health-profile-medical-records.md)
+record the user's follow-up authorization after the proposal/gate report.
+`20261130090000_phase2_profiles_documents` adds HealthProfileEntry,
+MedicalUploadOperation, two private persistence enums and HealthProfile.version.
+Legacy arrays remain intact and backfill preserves order; preflight refuses
+unrepresentable values without truncation. MedicalDocument storage remains
+private and only metadata is soft-deleted; OQ-005 physical retention is open.
+
+Migration status: **APPLIED LOCALLY — 3 MIGRATIONS; PRISMA DIFF EMPTY** on
+localhost:5432/healthtrack, schema public. The Foundation two-migration status
+above is historical. Isolated migration/backfill/preflight tests and owner/
+concurrency/recovery evidence are in the [Phase 2 report](../development/backend-phase-2.md).
+No reset, destructive cleanup or shared history rewrite was performed.
+
+## Backend Phase 3 additive migration — 2026-11-30
+
+D-031 and [DB-P3-001](proposals/DB-P3-001-measurement-version-idempotency.md)
+record the user's confirmation that Backend and Android approved the concrete
+proposals. `20261130120000_phase3_measurement_metadata` adds version (default 1),
+deletedAt, idempotencyKey and immutable creationDigest to BodyMetric/VitalSign.
+Each table retains source deduplication and measuredAt indexes and gains owner/
+retry-key uniqueness plus positive-version and paired manual-metadata checks.
+Existing numeric values, nulls, provenance and timestamps are not rewritten.
+
+Migration status: **APPLIED LOCALLY — 4 MIGRATIONS; PRISMA DIFF EMPTY** on
+localhost:5432/healthtrack, schema public. Prior counts above are historical.
+Migration preservation is tested on synthetic partial records from all four
+sources, including timestamps with microsecond precision. No physical purge,
+reset or destructive cleanup was performed. See the
+[Phase 3 verification](../development/backend-phase-3.md).
+
+## Backend Phase 4 additive migration — 2026-11-30
+
+D-032 and [DB-P4-001](proposals/DB-P4-001-reminder-revisions-water-intake.md)
+record confirmed Backend/Android approval. Migration
+`20261130150000_phase4_reminder_revisions_water` adds retry/version/deletion
+metadata to Reminder/WaterIntakeLog, review-state metadata to Reminder, optional
+legacy-safe action metadata to ReminderOccurrence and one minimal effective
+ReminderScheduleRevision table. Revision contents exclude medication dose,
+instructions, names, notes and location. One open revision per reminder,
+ordered effective intervals, metadata checks and nullable revision FK are enforced.
+
+Reminder.title widens from 120 to the approved API capacity 150. New water
+updatedAt is initialized from its own createdAt without altering the originals.
+Existing JSON, statuses, children, quantities, nulls, unique task keys and
+microsecond timestamps remain intact. Uncontracted old schedules require an
+explicit reviewed edit; no historical revision/delivery is fabricated.
+
+Migration status: **APPLIED LOCALLY — 5 MIGRATIONS; PRISMA DIFF EMPTY** on
+localhost:5432/healthtrack, schema public. Earlier phase counts are historical.
+All existing Reminders table row counts remained zero and the new revision
+table is empty. No reset or purge. Complete preservation/constraint and real
+transaction evidence: [Phase 4 report](../development/backend-phase-4.md).
+
+## Backend Phase 5 additive migration — 2026-11-30
+
+D-033 and [DB-P5-001](proposals/DB-P5-001-nutrition-mood-metadata.md) record
+confirmed Backend/Android approval. Migration
+`20261130180000_phase5_nutrition_mood_metadata` adds version (default 1),
+deletedAt, idempotencyKey and creationDigest to FoodEntry and MoodEntry.
+Each table gains owner/key uniqueness, positive-version and paired-key/digest
+checks. Existing Decimal(10,2), portion-unit strings, MealType/MoodType, notes,
+owner/time indexes and timestamps remain intact; no original-value backfill.
+
+Migration status: **APPLIED LOCALLY — 6 MIGRATIONS; PRISMA DIFF EMPTY** on
+localhost:5432/healthtrack, schema public. Food/mood row counts remained zero;
+synthetic migrations verify all original columns including invalid legacy
+business values and microseconds. No stored totals/mood scores or physical purge.
+See the [Phase 5 report](../development/backend-phase-5.md).

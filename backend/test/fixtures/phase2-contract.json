@@ -1,0 +1,56 @@
+{
+  "status": "CCR-003 Backend integration candidate; Android review pending",
+  "maxFileBytes": 10000000,
+  "healthSex": ["FEMALE", "MALE", "OTHER", "UNSPECIFIED"],
+  "documentTypes": ["PRESCRIPTION", "LAB_RESULT", "MEDICAL_VISIT", "MEDICAL_IMAGE", "OTHER"],
+  "emptyProfile": {
+    "data": {
+      "birthDate": null,
+      "sex": "UNSPECIFIED",
+      "bloodType": null,
+      "allergies": [],
+      "medicalHistory": [],
+      "currentMedications": [],
+      "notes": null,
+      "version": 0,
+      "createdAt": null,
+      "updatedAt": null
+    }
+  },
+  "profilePatch": {
+    "expectedVersion": 0,
+    "birthDate": "2000-02-29",
+    "sex": "UNSPECIFIED",
+    "allergies": [{ "name": "Example allergy", "notes": null }],
+    "currentMedications": [{ "name": "Example medication", "startDate": "2026-11-01" }]
+  },
+  "upload": {
+    "idempotencyKey": "11111111-1111-4111-8111-111111111111",
+    "contentType": "multipart/form-data",
+    "metadata": { "title": "Example document", "type": "LAB_RESULT", "documentDate": "2026-11-01" },
+    "file": { "fieldName": "file", "name": "example.pdf", "mime": "application/pdf" }
+  },
+  "document": {
+    "data": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "Example document",
+      "type": "LAB_RESULT",
+      "documentDate": "2026-11-01",
+      "originalName": "example.pdf",
+      "contentType": "application/pdf",
+      "sizeBytes": 1024,
+      "createdAt": "2026-11-30T03:00:00.000Z",
+      "updatedAt": "2026-11-30T03:00:00.000Z"
+    }
+  },
+  "emptyList": { "data": [], "meta": { "page": 1, "pageSize": 20, "total": 0 } },
+  "errors": {
+    "versionConflict": { "httpStatus": 409, "code": "VERSION_CONFLICT" },
+    "differentUpload": { "httpStatus": 409, "code": "IDEMPOTENCY_CONFLICT" },
+    "runningUpload": { "httpStatus": 409, "code": "UPLOAD_IN_PROGRESS" },
+    "deletedUpload": { "httpStatus": 410, "code": "RESOURCE_DELETED" },
+    "transferLimit": { "httpStatus": 429, "code": "FILE_TRANSFER_LIMITED", "retryAfterSeconds": 5 },
+    "fileLimit": { "httpStatus": 413, "code": "FILE_TOO_LARGE" },
+    "bodyLimit": { "httpStatus": 413, "code": "REQUEST_TOO_LARGE" }
+  }
+}

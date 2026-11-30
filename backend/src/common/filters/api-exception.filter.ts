@@ -29,14 +29,19 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const request = context.getRequest<RequestWithId>();
     const response = context.getResponse<Response>();
     const traceId = request.requestId ?? randomUUID();
+    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries)(?:\/|$)/.test(request.path);
+    if (privateResource) response.setHeader('Cache-Control', 'no-store');
+    const parserType = exception && typeof exception === 'object' && 'type' in exception ? exception.type : null;
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+        : parserType === 'entity.too.large' ? HttpStatus.PAYLOAD_TOO_LARGE
+          : parserType === 'entity.parse.failed' ? HttpStatus.BAD_REQUEST
+            : HttpStatus.INTERNAL_SERVER_ERROR;
     const payload = this.getPayload(exception);
     const code = payload.code ?? this.defaultCode(status);
     const details = Array.isArray(payload.message)
-      ? { validationErrors: payload.message }
+      ? privateResource ? null : { validationErrors: payload.message }
       : (payload.details ?? null);
     const message =
       status === HttpStatus.INTERNAL_SERVER_ERROR
@@ -47,7 +52,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
       code,
       method: request.method,
       // Query strings may contain secrets even when an endpoint rejects them.
-      path: request.path,
+      path: privateResource
+        ? request.path.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries))\/.*$/, '$1/:id')
+        : request.path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id'),
       status,
       traceId,
     });
@@ -91,6 +98,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (status === HttpStatus.BAD_REQUEST) return 'VALIDATION_FAILED';
     if (status === HttpStatus.NOT_FOUND) return 'RESOURCE_NOT_FOUND';
     if (status === HttpStatus.FORBIDDEN) return 'FORBIDDEN_RESOURCE';
+    if (status === HttpStatus.PAYLOAD_TOO_LARGE) return 'REQUEST_TOO_LARGE';
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) return 'INTERNAL_SERVER_ERROR';
     return `HTTP_${status}`;
   }

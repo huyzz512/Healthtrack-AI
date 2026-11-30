@@ -1,0 +1,118 @@
+{
+  "foodCreate": {
+    "foodName": "Synthetic rice",
+    "portion": 1.5,
+    "portionUnit": "SERVING",
+    "caloriesKcal": 210.25,
+    "mealType": "LUNCH",
+    "consumedAt": "2026-11-30T05:00:00.000Z"
+  },
+  "food": {
+    "data": {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "version": 1,
+      "createdAt": "2026-11-30T06:00:00.000Z",
+      "updatedAt": "2026-11-30T06:00:00.000Z",
+      "foodName": "Synthetic rice",
+      "portion": 1.5,
+      "portionUnit": "SERVING",
+      "caloriesKcal": 210.25,
+      "mealType": "LUNCH",
+      "consumedAt": "2026-11-30T05:00:00.000Z"
+    }
+  },
+  "foodSummary": {
+    "data": {
+      "date": "2026-11-30",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "totalCaloriesKcal": 210.25,
+      "entryCount": 1,
+      "meals": [
+        {
+          "mealType": "BREAKFAST",
+          "caloriesKcal": 0,
+          "entryCount": 0
+        },
+        {
+          "mealType": "LUNCH",
+          "caloriesKcal": 210.25,
+          "entryCount": 1
+        },
+        {
+          "mealType": "DINNER",
+          "caloriesKcal": 0,
+          "entryCount": 0
+        },
+        {
+          "mealType": "SNACK",
+          "caloriesKcal": 0,
+          "entryCount": 0
+        }
+      ]
+    }
+  },
+  "moodCreate": {
+    "mood": "HAPPY",
+    "note": null,
+    "recordedAt": "2026-11-30T05:00:00.000Z"
+  },
+  "mood": {
+    "data": {
+      "id": "50000000-0000-4000-8000-000000000002",
+      "version": 1,
+      "createdAt": "2026-11-30T06:00:00.000Z",
+      "updatedAt": "2026-11-30T06:00:00.000Z",
+      "mood": "HAPPY",
+      "note": null,
+      "recordedAt": "2026-11-30T05:00:00.000Z"
+    }
+  },
+  "moodTrends": {
+    "data": {
+      "startDate": "2026-11-29",
+      "endDate": "2026-11-30",
+      "timezone": "UTC",
+      "entryCount": 1,
+      "days": [
+        {
+          "date": "2026-11-29",
+          "entryCount": 0,
+          "counts": {
+            "HAPPY": 0,
+            "NORMAL": 0,
+            "SAD": 0,
+            "STRESSED": 0,
+            "ANXIOUS": 0
+          },
+          "latestMood": null,
+          "latestRecordedAt": null
+        },
+        {
+          "date": "2026-11-30",
+          "entryCount": 1,
+          "counts": {
+            "HAPPY": 1,
+            "NORMAL": 0,
+            "SAD": 0,
+            "STRESSED": 0,
+            "ANXIOUS": 0
+          },
+          "latestMood": "HAPPY",
+          "latestRecordedAt": "2026-11-30T05:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "emptyList": {
+    "data": [],
+    "meta": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  "newErrors": [
+    "NUTRITION_ENTRY_INVALID",
+    "MOOD_ENTRY_INVALID"
+  ]
+}

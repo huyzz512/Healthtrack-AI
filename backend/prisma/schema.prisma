@@ -42,6 +42,19 @@ enum HealthSex {
   UNSPECIFIED
 }
 
+enum HealthProfileEntryKind {
+  ALLERGY
+  MEDICAL_HISTORY
+  MEDICATION
+}
+
+enum MedicalUploadState {
+  WRITING
+  UNCERTAIN
+  RETRYABLE
+  COMPLETED
+}
+
 enum DataSource {
   USER_INPUT
   HEALTH_CONNECT
@@ -160,6 +173,7 @@ model User {
   otpChallenges       OtpChallenge[]
   healthProfile       HealthProfile?
   medicalDocuments    MedicalDocument[]
+  medicalUploads      MedicalUploadOperation[]
   bodyMetrics         BodyMetric[]
   vitalSigns          VitalSign[]
   reminders           Reminder[]
@@ -235,43 +249,89 @@ model OtpChallenge {
 }
 
 model HealthProfile {
-  id                 String    @id @default(uuid()) @db.Uuid
-  userId             String    @unique @db.Uuid
-  birthDate          DateTime? @db.Date
-  sex                HealthSex @default(UNSPECIFIED)
-  bloodType          String?   @db.VarChar(5)
-  allergies          String[]  @default([])
-  medicalHistory     String[]  @default([])
-  currentMedications String[]  @default([])
-  notes              String?   @db.Text
-  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String               @id @default(uuid()) @db.Uuid
+  userId             String               @unique @db.Uuid
+  birthDate          DateTime?            @db.Date
+  sex                HealthSex            @default(UNSPECIFIED)
+  bloodType          String?              @db.VarChar(5)
+  allergies          String[]             @default([])
+  medicalHistory     String[]             @default([])
+  currentMedications String[]             @default([])
+  notes              String?              @db.Text
+  version            Int                  @default(1)
+  entries            HealthProfileEntry[]
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("health_profiles")
 }
 
+model HealthProfileEntry {
+  id        String                 @id @default(uuid()) @db.Uuid
+  profileId String                 @db.Uuid
+  kind      HealthProfileEntryKind
+  position  Int
+  name      String                 @db.VarChar(150)
+  notes     String?                @db.VarChar(1000)
+  startDate DateTime?              @db.Date
+  endDate   DateTime?              @db.Date
+  profile   HealthProfile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, kind, position])
+  @@map("health_profile_entries")
+}
+
 model MedicalDocument {
-  id           String              @id @default(uuid()) @db.Uuid
-  userId       String              @db.Uuid
-  title        String              @db.VarChar(150)
+  id           String                  @id @default(uuid()) @db.Uuid
+  userId       String                  @db.Uuid
+  title        String                  @db.VarChar(150)
   type         MedicalDocumentType
-  documentDate DateTime?           @db.Date
-  originalName String              @db.VarChar(255)
-  contentType  String              @db.VarChar(100)
+  documentDate DateTime?               @db.Date
+  originalName String                  @db.VarChar(255)
+  contentType  String                  @db.VarChar(100)
   sizeBytes    BigInt
-  storageKey   String              @unique @db.VarChar(512)
-  description  String?             @db.Text
-  createdAt    DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime            @updatedAt @db.Timestamptz(6)
-  deletedAt    DateTime?           @db.Timestamptz(6)
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey   String                  @unique @db.VarChar(512)
+  description  String?                 @db.Text
+  createdAt    DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime                @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime?               @db.Timestamptz(6)
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  upload       MedicalUploadOperation?
 
   @@index([userId, documentDate])
   @@map("medical_documents")
 }
 
+model MedicalUploadOperation {
+  id             String              @id @default(uuid()) @db.Uuid
+  userId         String              @db.Uuid
+  idempotencyKey String              @db.Uuid
+  requestDigest  String              @db.Char(64)
+  storageKey     String              @unique @db.VarChar(512)
+  title          String              @db.VarChar(150)
+  type           MedicalDocumentType
+  documentDate   DateTime?           @db.Date
+  originalName   String              @db.VarChar(255)
+  contentType    String              @db.VarChar(100)
+  sizeBytes      BigInt
+  state          MedicalUploadState  @default(WRITING)
+  documentId     String?             @unique @db.Uuid
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(6)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  document       MedicalDocument?    @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
+  @@index([state, updatedAt])
+  @@map("medical_upload_operations")
+}
+
 model BodyMetric {
+  version        Int        @default(1)
+  deletedAt      DateTime?  @db.Timestamptz(6)
+  idempotencyKey String?    @db.Uuid
+  creationDigest String?    @db.Char(64)
   id             String     @id @default(uuid()) @db.Uuid
   userId         String     @db.Uuid
   heightCm       Decimal?   @db.Decimal(7, 2)
@@ -287,11 +347,16 @@ model BodyMetric {
   user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, sourceType, sourceRecordId])
+  @@unique([userId, idempotencyKey])
   @@index([userId, measuredAt])
   @@map("body_metrics")
 }
 
 model VitalSign {
+  version                 Int        @default(1)
+  deletedAt               DateTime?  @db.Timestamptz(6)
+  idempotencyKey          String?    @db.Uuid
+  creationDigest          String?    @db.Char(64)
   id                      String     @id @default(uuid()) @db.Uuid
   userId                  String     @db.Uuid
   heartRateBpm            Int?
@@ -310,47 +375,78 @@ model VitalSign {
   user                    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, sourceType, sourceRecordId])
+  @@unique([userId, idempotencyKey])
   @@index([userId, measuredAt])
   @@map("vital_signs")
 }
 
 model Reminder {
-  id             String               @id @default(uuid()) @db.Uuid
-  userId         String               @db.Uuid
-  type           ReminderType
-  title          String               @db.VarChar(120)
-  notes          String?              @db.Text
-  timezone       String               @db.VarChar(100)
-  schedule       Json
-  targetAmountMl Int?
-  status         ReminderStatus       @default(ACTIVE)
-  startDate      DateTime?            @db.Date
-  endDate        DateTime?            @db.Date
-  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime             @updatedAt @db.Timestamptz(6)
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  medication     MedicationSchedule?
-  appointment    Appointment?
-  occurrences    ReminderOccurrence[]
+  version                 Int                        @default(1)
+  deletedAt               DateTime?                  @db.Timestamptz(6)
+  idempotencyKey          String?                    @db.Uuid
+  creationDigest          String?                    @db.Char(64)
+  scheduleContractVersion Int?
+  id                      String                     @id @default(uuid()) @db.Uuid
+  userId                  String                     @db.Uuid
+  type                    ReminderType
+  title                   String                     @db.VarChar(150)
+  notes                   String?                    @db.Text
+  timezone                String                     @db.VarChar(100)
+  schedule                Json
+  targetAmountMl          Int?
+  status                  ReminderStatus             @default(ACTIVE)
+  startDate               DateTime?                  @db.Date
+  endDate                 DateTime?                  @db.Date
+  createdAt               DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime                   @updatedAt @db.Timestamptz(6)
+  user                    User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medication              MedicationSchedule?
+  appointment             Appointment?
+  occurrences             ReminderOccurrence[]
+  revisions               ReminderScheduleRevision[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, type, status])
   @@map("reminders")
 }
 
 model ReminderOccurrence {
-  id          String                   @id @default(uuid()) @db.Uuid
-  userId      String                   @db.Uuid
-  reminderId  String                   @db.Uuid
-  scheduledAt DateTime                 @db.Timestamptz(6)
-  status      ReminderOccurrenceStatus @default(SCHEDULED)
-  completedAt DateTime?                @db.Timestamptz(6)
-  createdAt   DateTime                 @default(now()) @db.Timestamptz(6)
-  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reminder    Reminder                 @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  reminderVersion Int?
+  actedAt         DateTime?                 @db.Timestamptz(6)
+  actionDigest    String?                   @db.Char(64)
+  id              String                    @id @default(uuid()) @db.Uuid
+  userId          String                    @db.Uuid
+  reminderId      String                    @db.Uuid
+  scheduledAt     DateTime                  @db.Timestamptz(6)
+  status          ReminderOccurrenceStatus  @default(SCHEDULED)
+  completedAt     DateTime?                 @db.Timestamptz(6)
+  createdAt       DateTime                  @default(now()) @db.Timestamptz(6)
+  user            User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder        Reminder                  @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  revision        ReminderScheduleRevision? @relation(fields: [reminderId, reminderVersion], references: [reminderId, version], onDelete: NoAction, map: "reminder_occurrences_revision_fkey")
 
   @@unique([reminderId, scheduledAt])
   @@index([userId, scheduledAt])
   @@map("reminder_occurrences")
+}
+
+model ReminderScheduleRevision {
+  reminderId    String               @db.Uuid
+  version       Int
+  type          ReminderType
+  status        ReminderStatus
+  timezone      String               @db.VarChar(100)
+  schedule      Json
+  startDate     DateTime?            @db.Date
+  endDate       DateTime?            @db.Date
+  effectiveFrom DateTime             @db.Timestamptz(6)
+  effectiveTo   DateTime?            @db.Timestamptz(6)
+  reminder      Reminder             @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  occurrences   ReminderOccurrence[]
+
+  @@id([reminderId, version])
+  @@index([reminderId, effectiveFrom, effectiveTo], map: "reminder_schedule_revisions_effective_idx")
+  @@map("reminder_schedule_revisions")
 }
 
 model MedicationSchedule {
@@ -388,13 +484,19 @@ model Appointment {
 }
 
 model WaterIntakeLog {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @db.Uuid
-  amountMl   Int
-  consumedAt DateTime @db.Timestamptz(6)
-  createdAt  DateTime @default(now()) @db.Timestamptz(6)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version        Int       @default(1)
+  deletedAt      DateTime? @db.Timestamptz(6)
+  idempotencyKey String?   @db.Uuid
+  creationDigest String?   @db.Char(64)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  amountMl       Int
+  consumedAt     DateTime  @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, consumedAt])
   @@map("water_intake_logs")
 }
@@ -431,6 +533,12 @@ model FoodEntry {
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  version        Int       @default(1)
+  deletedAt      DateTime? @db.Timestamptz(6)
+  idempotencyKey String?   @db.Uuid
+  creationDigest String?   @db.Char(64)
+
+  @@unique([userId, idempotencyKey])
   @@index([userId, consumedAt])
   @@map("food_entries")
 }
@@ -445,6 +553,12 @@ model MoodEntry {
   updatedAt  DateTime @updatedAt @db.Timestamptz(6)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  version        Int       @default(1)
+  deletedAt      DateTime? @db.Timestamptz(6)
+  idempotencyKey String?   @db.Uuid
+  creationDigest String?   @db.Char(64)
+
+  @@unique([userId, idempotencyKey])
   @@index([userId, recordedAt])
   @@map("mood_entries")
 }

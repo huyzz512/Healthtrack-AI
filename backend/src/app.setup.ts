@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import type { ConsoleLogger, INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { OpenAPIObject } from '@nestjs/swagger';
+import type { ExpressAdapter } from '@nestjs/platform-express';
 
 import { API_PREFIX } from './common/constants/api.constants.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
@@ -12,6 +13,15 @@ export function configureApplication(
   logger: ConsoleLogger,
 ): OpenAPIObject {
   app.setGlobalPrefix(API_PREFIX);
+  // Register the larger profile parser first, then retain the pre-existing
+  // 100 KiB JSON cap for every other route. The adapter skips bodies already
+  // parsed by the matching parser. No new direct Express dependency is needed.
+  const adapter = app.getHttpAdapter() as ExpressAdapter;
+  adapter.useBodyParser('json', false, {
+    limit: 256 * 1024,
+    type: request => /^\/api\/v1\/health-profile\/?(?:\?|$)/.test(request.url ?? '') && /^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? ''),
+  });
+  adapter.useBodyParser('json', false, { limit: 100 * 1024 });
   app.useGlobalPipes(
     new ValidationPipe({
       forbidNonWhitelisted: true,
@@ -31,7 +41,7 @@ export function configureApplication(
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('HealthTrack AI API')
-    .setDescription('Foundation health and Backend Phase 1 Auth/Users. CCR-002 integration candidate; Android review pending.')
+    .setDescription('Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending.')
     .setVersion(process.env.APP_VERSION ?? 'foundation-v0.1')
     .addBearerAuth()
     .build();

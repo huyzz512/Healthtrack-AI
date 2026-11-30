@@ -35,14 +35,14 @@ before(async () => {
   const setup = new pg.Client({ connectionString, connectionTimeoutMillis: 5_000 });
   await setup.connect();
   try {
-    await setup.query('BEGIN');
     await setup.query(`CREATE SCHEMA "${schema}"`);
-    await setup.query(`SET LOCAL search_path TO "${schema}"`);
+    // Session scope survives migrations containing their own BEGIN/COMMIT.
+    // SET LOCAL would expire at that COMMIT and send later SQL to public.
+    await setup.query(`SET search_path TO "${schema}"`);
     for (const entry of (await readdir(new URL('../prisma/migrations/', import.meta.url), { withFileTypes: true })).filter(e => e.isDirectory()).sort((a,b) => a.name.localeCompare(b.name))) {
       await setup.query(await readFile(new URL(`../prisma/migrations/${entry.name}/migration.sql`, import.meta.url), 'utf8'));
     }
-    await setup.query('COMMIT');
-  } catch (error) { await setup.query('ROLLBACK'); throw error; }
+  }
   finally { await setup.end(); }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 5 }, { schema }) });
   module = await Test.createTestingModule({ imports: [AppModule] })

@@ -229,6 +229,20 @@ export class AuthApplicationService {
     await this.uow.read((accounts, scope) => this.requireSession(accounts, this.repository.in(scope), principal));
     return principal;
   }
+  // Exported application boundary for owner-scoped modules. Auth alone checks
+  // its session records; the callback receives only an opaque transaction scope.
+  readAuthorized<T>(principal: Principal, work: (scope: object) => Promise<T>): Promise<T> {
+    return this.uow.read(async (accounts, scope) => {
+      await this.requireSession(accounts, this.repository.in(scope), principal);
+      return work(scope);
+    });
+  }
+  runAuthorized<T>(principal: Principal, work: (scope: object) => Promise<T>): Promise<T> {
+    return this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
+      await this.requireSession(accounts, this.repository.in(scope), principal);
+      return work(scope);
+    });
+  }
   async logout(principal: Principal, scope: 'CURRENT' | 'ALL'): Promise<void> {
     await this.uow.run(`account:${principal.userId}`, async (accounts, transaction) => {
       const records = this.repository.in(transaction);

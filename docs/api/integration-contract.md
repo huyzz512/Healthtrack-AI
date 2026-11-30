@@ -9,6 +9,53 @@ and generated OpenAPI. The user explicitly authorized Backend implementation;
 Android review and joint integration acceptance remain pending. This notice
 does not record a new jointly approved contract release.
 
+Backend Phase 2 candidate (2026-11-30): the user explicitly instructed Backend
+implementation after the proposal/gate report. Eight Health Profile / Medical
+Records operations are described in [CCR-003](../governance/contract-changes/CCR-003-health-profile-medical-records.md)
+and generated OpenAPI. Backend schema/security choices are recorded in
+[DB-P2-001](../database/proposals/DB-P2-001-health-profile-medical-records.md).
+Android review and joint acceptance are pending; the Foundation release above
+is unchanged. See the [Phase 2 handoff](../development/backend-phase-2-handoff.md)
+and synthetic fixtures at `backend/test/fixtures/phase2-contract.json`.
+
+Backend Phase 3 approved addition (2026-11-30): the user confirmed both owners
+approved [CCR-004](../governance/contract-changes/CCR-004-body-metrics-vital-signs.md)
+and [DB-P3-001](../database/proposals/DB-P3-001-measurement-version-idempotency.md).
+Ten body-metrics/vital-signs operations are implemented with canonical units,
+server BMI, strict UTC, nullable/provenance-aware history, versions, retry keys
+and manual-only soft deletion. Wire details are in CCR-004 and generated
+OpenAPI; [handoff](../development/backend-phase-3-handoff.md) and synthetic
+fixtures at `backend/test/fixtures/phase3-contract.json` support Android work.
+Proposal approval is complete; Android/device and joint runtime acceptance
+are NOT VERIFIED. Earlier Phase 1/2 review status and Foundation release remain
+as recorded above.
+
+Backend Phase 4 approved addition (2026-11-30): the user confirmed both owners
+approved [CCR-005](../governance/contract-changes/CCR-005-reminders-water-intake.md)
+and [DB-P4-001](../database/proposals/DB-P4-001-reminder-revisions-water-intake.md).
+Thirteen reminder/outcome/water operations are implemented. The approved addition
+defines typed IANA schedules and DST gap/fold rules, private effective revisions
+for delayed reports, explicit water logging/totals, versions/retries and soft
+deletion. It accepts appointment lead=0 under UC-10 BR3, resolving the surfaced
+exception wording conflict. Shared enum values/auth remain unchanged; the one new
+error is WATER_INTAKE_INVALID. Generated OpenAPI, [handoff](../development/backend-phase-4-handoff.md)
+and `backend/test/fixtures/phase4-contract.json` accompany the contract. Android
+notification/device and joint runtime acceptance remain NOT VERIFIED; earlier
+phase approval status and Foundation release are unchanged.
+
+Backend Phase 5 approved addition (2026-11-30): the user confirmed both owners
+approved [CCR-006](../governance/contract-changes/CCR-006-nutrition-mood.md) and
+[DB-P5-001](../database/proposals/DB-P5-001-nutrition-mood-metadata.md). Twelve
+food/mood journal operations provide manual explicit-unit food entries, total
+kcal and meal/day summaries, private timestamped mood entries and descriptive
+daily counts. Writes use versions, immutable retry digests and soft deletion;
+local dates require explicit IANA zones. New errors: NUTRITION_ENTRY_INVALID,
+MOOD_ENTRY_INVALID. MealType wire values: BREAKFAST | LUNCH | DINNER | SNACK;
+MoodType is unchanged. No provider, automatic energy conversion or diagnosis.
+Generated OpenAPI, [handoff](../development/backend-phase-5-handoff.md) and
+`backend/test/fixtures/phase5-contract.json` accompany this addition. Android
+runtime/device and hosted CI remain NOT VERIFIED; earlier review statuses remain.
+
 ## Transport and root
 
 - HTTPS is mandatory outside local development.

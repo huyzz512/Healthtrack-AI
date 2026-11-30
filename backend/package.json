@@ -16,12 +16,17 @@
     "pretest": "npm run build",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "test:auth:integration": "npm run build && node --test test/auth.postgres.integration.mjs",
+    "test:phase2:integration": "npm run build && node --test test/phase2.postgres.integration.mjs",
+    "test:phase2:storage": "npm run build && node --test test/phase2.storage.integration.mjs",
+    "test:phase3:integration": "npm run build && node --test test/phase3.postgres.integration.mjs",
+    "test:phase4:integration": "npm run build && node --test test/phase4.postgres.integration.mjs",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "openapi:generate": "npm run build && node scripts/generate-openapi.mjs",
     "openapi:check": "npm run build && node scripts/generate-openapi.mjs --check",
     "integration:verify": "npm run build && node scripts/verify-integration.mjs",
-    "storage:verify": "npm run build && node scripts/verify-storage.mjs"
+    "storage:verify": "npm run build && node scripts/verify-storage.mjs",
+    "test:phase5:integration": "npm run build && node --test test/phase5.postgres.integration.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",

@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 
 import type {
   FileStorage,
+  GetPrivateObjectOptions,
   PrivateObject,
   PutPrivateObjectRequest,
   PutPrivateObjectResult,
@@ -60,21 +61,29 @@ export class S3FileStorage implements FileStorage {
         ContentType: request.contentType,
         Key: request.key,
       }),
+      request.signal ? { abortSignal: request.signal } : {},
     );
 
     return response.ETag === undefined ? {} : { etag: response.ETag };
   }
 
-  async getPrivateObject(key: string): Promise<PrivateObject> {
+  async getPrivateObject(key: string, options?: GetPrivateObjectOptions): Promise<PrivateObject> {
     assertSafeObjectKey(key);
     const response = await this.client.send(
       new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      options?.signal ? { abortSignal: options.signal } : {},
     );
     if (response.Body === undefined) {
       throw new Error('Storage returned an object without a body.');
     }
 
+    if (options?.maxBytes !== undefined && (response.ContentLength === undefined || response.ContentLength > options.maxBytes)) {
+      if ('destroy' in response.Body && typeof response.Body.destroy === 'function') response.Body.destroy();
+      throw new Error('Storage object exceeds the bounded read size.');
+    }
+
     const body = await response.Body.transformToByteArray();
+    if (options?.maxBytes !== undefined && body.length > options.maxBytes) throw new Error('Storage object exceeds the bounded read size.');
     return response.ContentType === undefined
       ? { body }
       : { body, contentType: response.ContentType };

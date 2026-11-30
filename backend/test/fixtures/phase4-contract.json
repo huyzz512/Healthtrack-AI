@@ -1,0 +1,370 @@
+{
+  "status": "Synthetic Phase 4 handoff; CCR-005/DB-P4-001 approved by Backend and Android; runtime integration pending",
+  "reminderTypes": [
+    "WATER",
+    "SLEEP",
+    "MEDICATION",
+    "APPOINTMENT"
+  ],
+  "reminderStatuses": [
+    "ACTIVE",
+    "PAUSED",
+    "ARCHIVED"
+  ],
+  "occurrenceStatuses": [
+    "SCHEDULED",
+    "COMPLETED",
+    "SKIPPED",
+    "MISSED"
+  ],
+  "create": {
+    "water": {
+      "type": "WATER",
+      "title": "Synthetic water",
+      "timezone": "UTC",
+      "startDate": "2026-01-01",
+      "targetAmountMl": 2000,
+      "schedule": {
+        "kind": "WATER_INTERVAL",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "intervalMinutes": 120
+      }
+    },
+    "sleep": {
+      "type": "SLEEP",
+      "title": "Synthetic bedtime",
+      "timezone": "UTC",
+      "startDate": "2026-01-01",
+      "schedule": {
+        "kind": "SLEEP_DAILY",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "bedtime": "22:00",
+        "wakeTime": "06:00",
+        "remindBeforeMinutes": 30
+      }
+    },
+    "medication": {
+      "type": "MEDICATION",
+      "title": "Synthetic medication",
+      "timezone": "UTC",
+      "startDate": "2026-01-01",
+      "schedule": {
+        "kind": "MEDICATION_TIMES",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "times": [
+          "08:00",
+          "20:00"
+        ]
+      },
+      "medication": {
+        "medicationName": "Synthetic medicine",
+        "dosage": "User-prescribed text",
+        "instructions": null
+      }
+    },
+    "appointment": {
+      "type": "APPOINTMENT",
+      "title": "Synthetic appointment",
+      "timezone": "UTC",
+      "schedule": {
+        "kind": "APPOINTMENT_ONCE",
+        "remindBeforeMinutes": 0
+      },
+      "appointment": {
+        "scheduledAt": "2026-12-01T08:00:00.000Z",
+        "healthcareProvider": null,
+        "location": null
+      }
+    }
+  },
+  "reminders": {
+    "water": {
+      "data": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "version": 1,
+        "createdAt": "2026-11-29T00:00:00.000Z",
+        "updatedAt": "2026-11-29T00:00:00.000Z",
+        "notes": null,
+        "startDate": "2026-01-01",
+        "endDate": null,
+        "targetAmountMl": 2000,
+        "medication": null,
+        "appointment": null,
+        "status": "ACTIVE",
+        "requiresReview": false,
+        "type": "WATER",
+        "title": "Synthetic water",
+        "timezone": "UTC",
+        "schedule": {
+          "kind": "WATER_INTERVAL",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "startTime": "08:00",
+          "endTime": "20:00",
+          "intervalMinutes": 120
+        }
+      }
+    },
+    "sleep": {
+      "data": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "version": 1,
+        "createdAt": "2026-11-29T00:00:00.000Z",
+        "updatedAt": "2026-11-29T00:00:00.000Z",
+        "notes": null,
+        "startDate": "2026-01-01",
+        "endDate": null,
+        "targetAmountMl": null,
+        "medication": null,
+        "appointment": null,
+        "status": "ACTIVE",
+        "requiresReview": false,
+        "type": "SLEEP",
+        "title": "Synthetic bedtime",
+        "timezone": "UTC",
+        "schedule": {
+          "kind": "SLEEP_DAILY",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "bedtime": "22:00",
+          "wakeTime": "06:00",
+          "remindBeforeMinutes": 30
+        }
+      }
+    },
+    "medication": {
+      "data": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "version": 1,
+        "createdAt": "2026-11-29T00:00:00.000Z",
+        "updatedAt": "2026-11-29T00:00:00.000Z",
+        "notes": null,
+        "startDate": "2026-01-01",
+        "endDate": null,
+        "targetAmountMl": null,
+        "medication": {
+          "medicationName": "Synthetic medicine",
+          "dosage": "User-prescribed text",
+          "instructions": null
+        },
+        "appointment": null,
+        "status": "ACTIVE",
+        "requiresReview": false,
+        "type": "MEDICATION",
+        "title": "Synthetic medication",
+        "timezone": "UTC",
+        "schedule": {
+          "kind": "MEDICATION_TIMES",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "times": [
+            "08:00",
+            "20:00"
+          ]
+        }
+      }
+    },
+    "appointment": {
+      "data": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "version": 1,
+        "createdAt": "2026-11-29T00:00:00.000Z",
+        "updatedAt": "2026-11-29T00:00:00.000Z",
+        "notes": null,
+        "startDate": null,
+        "endDate": null,
+        "targetAmountMl": null,
+        "medication": null,
+        "appointment": {
+          "scheduledAt": "2026-12-01T08:00:00.000Z",
+          "healthcareProvider": null,
+          "location": null
+        },
+        "status": "ACTIVE",
+        "requiresReview": false,
+        "type": "APPOINTMENT",
+        "title": "Synthetic appointment",
+        "timezone": "UTC",
+        "schedule": {
+          "kind": "APPOINTMENT_ONCE",
+          "remindBeforeMinutes": 0
+        }
+      }
+    }
+  },
+  "legacy": {
+    "data": {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "version": 1,
+      "createdAt": "2026-11-29T00:00:00.000Z",
+      "updatedAt": "2026-11-29T00:00:00.000Z",
+      "type": "WATER",
+      "title": "Synthetic water",
+      "timezone": "UTC",
+      "startDate": "2026-01-01",
+      "targetAmountMl": 2000,
+      "schedule": null,
+      "notes": null,
+      "endDate": null,
+      "status": "ACTIVE",
+      "requiresReview": true,
+      "medication": null,
+      "appointment": null
+    }
+  },
+  "report": {
+    "reminderVersion": 1,
+    "scheduledAt": "2026-11-29T08:00:00Z",
+    "status": "COMPLETED",
+    "actedAt": "2026-11-29T08:05:00Z"
+  },
+  "outcome": {
+    "data": {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "reminderId": "44444444-4444-4444-8444-444444444444",
+      "reminderVersion": 1,
+      "scheduledAt": "2026-11-29T08:00:00.000Z",
+      "status": "COMPLETED",
+      "actedAt": "2026-11-29T08:05:00.000Z",
+      "completedAt": "2026-11-29T08:05:00.000Z",
+      "createdAt": "2026-11-29T08:05:01.000Z"
+    }
+  },
+  "waterCreate": {
+    "amountMl": 250,
+    "consumedAt": "2026-11-29T08:05:00Z"
+  },
+  "water": {
+    "data": {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "version": 1,
+      "createdAt": "2026-11-29T00:00:00.000Z",
+      "updatedAt": "2026-11-29T00:00:00.000Z",
+      "amountMl": 250,
+      "consumedAt": "2026-11-29T08:05:00.000Z"
+    }
+  },
+  "summary": {
+    "data": {
+      "date": "2026-11-29",
+      "timezone": "UTC",
+      "totalAmountMl": 500,
+      "entryCount": 2,
+      "reminderId": "44444444-4444-4444-8444-444444444444",
+      "targetAmountMl": 2000,
+      "targetVersion": 1
+    }
+  },
+  "empty": {
+    "data": [],
+    "meta": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  "errors": {
+    "VALIDATION_FAILED": {
+      "httpStatus": 400,
+      "code": "VALIDATION_FAILED",
+      "details": null
+    },
+    "AUTH_TOKEN_INVALID": {
+      "httpStatus": 401,
+      "code": "AUTH_TOKEN_INVALID",
+      "details": null
+    },
+    "FORBIDDEN_RESOURCE": {
+      "httpStatus": 403,
+      "code": "FORBIDDEN_RESOURCE",
+      "details": null
+    },
+    "RESOURCE_NOT_FOUND": {
+      "httpStatus": 404,
+      "code": "RESOURCE_NOT_FOUND",
+      "details": null
+    },
+    "VERSION_CONFLICT": {
+      "httpStatus": 409,
+      "code": "VERSION_CONFLICT",
+      "details": null
+    },
+    "IDEMPOTENCY_CONFLICT": {
+      "httpStatus": 409,
+      "code": "IDEMPOTENCY_CONFLICT",
+      "details": null
+    },
+    "RESOURCE_DELETED": {
+      "httpStatus": 410,
+      "code": "RESOURCE_DELETED",
+      "details": null
+    },
+    "REQUEST_TOO_LARGE": {
+      "httpStatus": 413,
+      "code": "REQUEST_TOO_LARGE",
+      "details": null
+    },
+    "REMINDER_INVALID_SCHEDULE": {
+      "httpStatus": 422,
+      "code": "REMINDER_INVALID_SCHEDULE",
+      "details": null
+    },
+    "WATER_INTAKE_INVALID": {
+      "httpStatus": 422,
+      "code": "WATER_INTAKE_INVALID",
+      "details": null
+    },
+    "DATABASE_UNAVAILABLE": {
+      "httpStatus": 503,
+      "code": "DATABASE_UNAVAILABLE",
+      "details": null
+    }
+  }
+}

@@ -21,3 +21,63 @@ This is the initial contract baseline. Breaking changes require explicit Backend
 - No migration or dependency addition. Mock OTP and process-local IP throttling;
   joint acceptance and production readiness are not claimed.
 
+## Backend Phase 2 candidate — 2026-11-30
+
+- CCR-003: user-directed Backend UC-03/UC-04 implementation after the proposal
+  report; eight authenticated profile/document operations and generated OpenAPI.
+- Structured profile entries, medication dates, atomic version conflicts and
+  proposed demographic fields/enums; unchanged Foundation enum registry.
+- Private bounded multipart upload/download; inclusive 10,000,000-byte file cap;
+  owner-scoped idempotency, immutable file bytes, soft delete and safe replay.
+- New candidate errors: IDEMPOTENCY_CONFLICT, UPLOAD_IN_PROGRESS,
+  RESOURCE_DELETED, REQUEST_TOO_LARGE, FILE_TRANSFER_LIMITED. Existing auth and
+  health envelopes retained; lists and binary content use the declared formats.
+- Additive DB-P2-001 migration preserves legacy arrays and tracks upload intent;
+  no new dependency, physical purge or retention duration. Android review and
+  joint acceptance remain pending. See the Phase 2 handoff and verification report.
+
+## Backend Phase 3 approved addition — 2026-11-30
+
+- CCR-004/DB-P3-001: user confirmed approval by both Backend and Android.
+- Ten authenticated UC-05/UC-06 operations: manual body dimensions/server BMI,
+  vital readings, nullable history, source/metric and half-open UTC filters.
+- Integer versions and immutable original-input digests make concurrent edits
+  and create retries explicit; soft delete is restricted to owned USER_INPUT.
+- Strict canonical units/numeric precision and non-future UTC; technical limits
+  do not produce clinical warning labels. OQ-007 remains open.
+- Additive measurement metadata migration; no dependency or shared enum change.
+  Generated OpenAPI, synthetic fixtures and handoff are supplied together.
+- Local Backend verification passes; Android/device, hosted CI and runtime joint
+  acceptance remain NOT VERIFIED. Phase 1/2 approval status is not changed.
+
+## Backend Phase 4 approved addition — 2026-11-30
+
+- CCR-005/DB-P4-001 approved by Backend and Android, as explicitly confirmed by
+  the user. Thirteen owner-scoped reminder/outcome/water operations implemented.
+- Type-specific recurrence, canonical IANA zones, skip gaps/first fold policy,
+  minimal effective schedule revisions and explicit immutable terminal reports.
+- New appointments allow server-now and lead=0; identical committed replay works
+  after due time. No delivery/permission dependency or hospital booking.
+- Explicit integer-ml intake logs, safe exact local-day totals, optional current
+  selected target, versions/retries and soft deletion. No inferred intake or
+  automatic missed/adherence classification. New error WATER_INTAKE_INVALID.
+- Additive metadata/revision migration preserves old JSON/statuses/children/time;
+  title capacity widened to approved 150. No new dependency/shared enum change.
+- OpenAPI/fixtures/handoff and 245 passing local tests supplied together.
+  Android/device, hosted CI and joint runtime acceptance remain NOT VERIFIED.
+
+## Backend Phase 5 approved addition — 2026-11-30
+
+- CCR-006/DB-P5-001 approved by Backend and Android, explicitly confirmed by user.
+- Twelve authenticated food/mood journal operations; explicit G/ML/SERVING,
+  existing four MealType/five MoodType values, two-decimal total kcal and strict
+  nonfuture captured UTC event times. No food provider or calorie inference.
+- Date/zone history, exact daily meal/energy totals and up to 31 days of private
+  descriptive mood counts/latest state. Empty days do not imply NORMAL.
+- Owner-scoped UUID retries, immutable original digests, CAS and soft deletion;
+  captured offline mood times remain immutable. Notes never enter aggregates.
+- New errors NUTRITION_ENTRY_INVALID and MOOD_ENTRY_INVALID. Additive eight-column
+  migration preserves legacy values/timestamps; no dependency change.
+- OpenAPI, synthetic fixtures, handoff and 286 passing local tests delivered.
+  Android/device, hosted CI and runtime joint acceptance remain NOT VERIFIED.
+

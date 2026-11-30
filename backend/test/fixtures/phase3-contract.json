@@ -1,0 +1,154 @@
+{
+  "status": "Synthetic Phase 3 handoff: CCR-004/DB-P3-001 Backend and Android approval confirmed; runtime integration pending",
+  "sources": [
+    "USER_INPUT",
+    "HEALTH_CONNECT",
+    "IMPORTED",
+    "SYSTEM_GENERATED"
+  ],
+  "vitalMetrics": [
+    "HEART_RATE",
+    "BLOOD_PRESSURE",
+    "BODY_TEMPERATURE",
+    "RESPIRATORY_RATE",
+    "OXYGEN_SATURATION"
+  ],
+  "limits": {
+    "heightCm": [
+      80,
+      250
+    ],
+    "weightKg": [
+      5,
+      300
+    ],
+    "heartRateBpm": [
+      20,
+      250
+    ],
+    "systolicMmHg": [
+      50,
+      260
+    ],
+    "diastolicMmHg": [
+      30,
+      180
+    ],
+    "bodyTemperatureCelsius": [
+      30,
+      45
+    ],
+    "respiratoryRatePerMin": [
+      4,
+      60
+    ],
+    "oxygenSaturationPercent": [
+      50,
+      100
+    ]
+  },
+  "bodyCreate": {
+    "heightCm": 170,
+    "weightKg": 65,
+    "measuredAt": "2026-11-01T00:00:00Z"
+  },
+  "body": {
+    "data": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "measuredAt": "2026-11-01T00:00:00.000Z",
+      "sourceType": "USER_INPUT",
+      "sourceApp": null,
+      "sourceDevice": null,
+      "sourceRecordId": null,
+      "version": 1,
+      "createdAt": "2026-11-01T00:00:01.000Z",
+      "updatedAt": "2026-11-01T00:00:01.000Z",
+      "heightCm": 170,
+      "weightKg": 65,
+      "bmi": 22.49
+    }
+  },
+  "vitalCreate": {
+    "measuredAt": "2026-11-01T00:00:00Z",
+    "heartRateBpm": 70
+  },
+  "vital": {
+    "data": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "measuredAt": "2026-11-01T00:00:00.000Z",
+      "sourceType": "USER_INPUT",
+      "sourceApp": null,
+      "sourceDevice": null,
+      "sourceRecordId": null,
+      "version": 1,
+      "createdAt": "2026-11-01T00:00:01.000Z",
+      "updatedAt": "2026-11-01T00:00:01.000Z",
+      "heartRateBpm": 70,
+      "systolicMmHg": null,
+      "diastolicMmHg": null,
+      "bodyTemperatureCelsius": null,
+      "respiratoryRatePerMin": null,
+      "oxygenSaturationPercent": null
+    }
+  },
+  "emptyHistory": {
+    "data": [],
+    "meta": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 0
+    }
+  },
+  "errors": {
+    "VALIDATION_FAILED": {
+      "httpStatus": 400,
+      "code": "VALIDATION_FAILED",
+      "details": null
+    },
+    "AUTH_TOKEN_INVALID": {
+      "httpStatus": 401,
+      "code": "AUTH_TOKEN_INVALID",
+      "details": null
+    },
+    "FORBIDDEN_RESOURCE": {
+      "httpStatus": 403,
+      "code": "FORBIDDEN_RESOURCE",
+      "details": null
+    },
+    "RESOURCE_NOT_FOUND": {
+      "httpStatus": 404,
+      "code": "RESOURCE_NOT_FOUND",
+      "details": null
+    },
+    "VERSION_CONFLICT": {
+      "httpStatus": 409,
+      "code": "VERSION_CONFLICT",
+      "details": null
+    },
+    "IDEMPOTENCY_CONFLICT": {
+      "httpStatus": 409,
+      "code": "IDEMPOTENCY_CONFLICT",
+      "details": null
+    },
+    "RESOURCE_DELETED": {
+      "httpStatus": 410,
+      "code": "RESOURCE_DELETED",
+      "details": null
+    },
+    "REQUEST_TOO_LARGE": {
+      "httpStatus": 413,
+      "code": "REQUEST_TOO_LARGE",
+      "details": null
+    },
+    "HEALTH_METRIC_INVALID": {
+      "httpStatus": 422,
+      "code": "HEALTH_METRIC_INVALID",
+      "details": null
+    },
+    "DATABASE_UNAVAILABLE": {
+      "httpStatus": 503,
+      "code": "DATABASE_UNAVAILABLE",
+      "details": null
+    }
+  }
+}
