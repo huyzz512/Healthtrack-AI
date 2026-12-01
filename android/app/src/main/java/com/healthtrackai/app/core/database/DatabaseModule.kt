@@ -20,7 +20,10 @@ object DatabaseModule {
         context,
         HealthTrackDatabase::class.java,
         "healthtrack.db",
-    ).addMigrations(HealthTrackDatabase.MIGRATION_1_2).build()
+    ).addMigrations(
+        HealthTrackDatabase.MIGRATION_1_2,
+        HealthTrackDatabase.MIGRATION_2_3,
+    ).build()
 
     @Provides
     fun provideFoundationMetadataDao(
@@ -31,4 +34,9 @@ object DatabaseModule {
     fun provideLocalHealthEntryDao(
         database: HealthTrackDatabase,
     ): LocalHealthEntryDao = database.localHealthEntryDao()
+
+    @Provides
+    fun provideReminderLocalDataDao(
+        database: HealthTrackDatabase,
+    ): ReminderLocalDataDao = database.reminderLocalDataDao()
 }

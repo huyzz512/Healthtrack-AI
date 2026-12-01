@@ -164,6 +164,11 @@ totals. Errors/logs contain no submitted dose, location, schedule or intake data
 Android acceptance still needs denied-permission save state, all four forms,
 channels/deep links, cancel/reschedule, reboot/update, IANA/DST parity, retained
 offline context and retries, conflict/legacy handling, and separate intake versus
-outcome UI. Device behavior, hosted CI and production deployment are **NOT
-VERIFIED**. No Android implementation/dependency was changed. Work is uncommitted
-and unpushed alongside preserved Phase 2/3 changes.
+outcome UI. Android integration now includes the reminder/water API client,
+encrypted local cache and retry queue, local scheduling, and Compose screens.
+`:app:testDebugUnitTest`, `:app:assembleDebug`, and `:app:lintDebug` pass; the
+debug app launches on the connected LDPlayer. API/device acceptance remains
+**NOT VERIFIED**: the local backend was not listening on ports 3000, 3001, or
+8080 during this run, so authenticated requests, retry recovery, notification
+delivery, and migration from a populated v2 database were not exercised. Work
+is uncommitted and unpushed alongside preserved Phase 2/3 changes.

@@ -124,6 +124,8 @@ private class FakeAuthRepository : AuthRepository {
 
     override suspend fun currentUser(): AuthUserDto? = null
 
+    override suspend fun currentAccountId(): String? = null
+
     override suspend fun updateFullName(fullName: String): AuthUserDto =
         throw UnsupportedOperationException("Not used by this test")
 

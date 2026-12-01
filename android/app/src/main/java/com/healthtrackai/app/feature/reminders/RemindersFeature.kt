@@ -1,30 +1,347 @@
 package com.healthtrackai.app.feature.reminders
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.healthtrackai.app.core.presentation.FoundationFeature
-import com.healthtrackai.app.core.presentation.FoundationFeatureRoute
-import com.healthtrackai.app.core.presentation.FoundationFeatureScreen
-import com.healthtrackai.app.core.presentation.FoundationFeatureViewModel
-import com.healthtrackai.app.core.presentation.FoundationUiEffect
-import com.healthtrackai.app.core.presentation.FoundationUiEvent
-import com.healthtrackai.app.core.presentation.FoundationUiState
-import com.healthtrackai.app.core.presentation.foundationFeatureViewModel
-import com.healthtrackai.app.core.domain.LocalHealthEntryRepository
+import androidx.lifecycle.viewModelScope
+import com.healthtrackai.app.ui.screens.today.TodayScreen
+import com.healthtrackai.app.core.di.healthTrackEntryPoint
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 
-typealias RemindersUiState = FoundationUiState
-typealias RemindersUiEvent = FoundationUiEvent
-typealias RemindersUiEffect = FoundationUiEffect
+data class RemindersUiState(
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isOffline: Boolean = false,
+    val selectedDate: LocalDate = LocalDate.now(),
+    val reminders: List<ReminderDto> = emptyList(),
+    val waterSummary: WaterSummaryDto? = null,
+    val waterIntakes: List<WaterIntakeDto> = emptyList(),
+    val pendingOperations: Int = 0,
+    val dueSlots: Map<String, String> = emptyMap(),
+    val reportedSlots: Set<String> = emptySet(),
+    val errorMessage: String? = null,
+    val statusMessage: String? = null,
+)
 
-class RemindersViewModel(repository: LocalHealthEntryRepository) :
-    FoundationFeatureViewModel(FoundationFeature.Reminders, repository)
+sealed interface RemindersUiEvent {
+    data class Refresh(val date: LocalDate? = null) : RemindersUiEvent
+    data class Create(val draft: ReminderDraft) : RemindersUiEvent
+    data class Update(val reminder: ReminderDto, val draft: ReminderDraft) : RemindersUiEvent
+    data class SetStatus(val reminder: ReminderDto, val status: String) : RemindersUiEvent
+    data class Delete(val reminder: ReminderDto) : RemindersUiEvent
+    data class Report(val reminder: ReminderDto, val status: String) : RemindersUiEvent
+    data class AddWater(val amountMl: Int) : RemindersUiEvent
+    data class UpdateWater(val intake: WaterIntakeDto, val amountMl: Int) : RemindersUiEvent
+    data class DeleteWater(val intake: WaterIntakeDto) : RemindersUiEvent
+    data object ClearMessage : RemindersUiEvent
+}
 
-@Composable
-fun RemindersRoute(viewModel: RemindersViewModel = foundationFeatureViewModel("reminders", RemindersViewModel::class) { RemindersViewModel(it) }) {
-    FoundationFeatureRoute(viewModel) { state, onEvent -> RemindersScreen(state, onEvent) }
+class RemindersViewModel @Inject constructor(
+    private val repository: RemindersRepository,
+    private val scheduler: ReminderScheduler,
+    private val json: Json,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(RemindersUiState())
+    val uiState: StateFlow<RemindersUiState> = _uiState.asStateFlow()
+    private var requestSequence = 0
+
+    init {
+        onEvent(RemindersUiEvent.Refresh())
+    }
+
+    fun onEvent(event: RemindersUiEvent) {
+        when (event) {
+            is RemindersUiEvent.Refresh -> refresh(event.date ?: _uiState.value.selectedDate)
+            is RemindersUiEvent.Create -> create(event.draft)
+            is RemindersUiEvent.Update -> update(event.reminder, event.draft)
+            is RemindersUiEvent.SetStatus -> setStatus(event.reminder, event.status)
+            is RemindersUiEvent.Delete -> delete(event.reminder)
+            is RemindersUiEvent.Report -> report(event.reminder, event.status)
+            is RemindersUiEvent.AddWater -> addWater(event.amountMl)
+            is RemindersUiEvent.UpdateWater -> updateWater(event.intake, event.amountMl)
+            is RemindersUiEvent.DeleteWater -> deleteWater(event.intake)
+            RemindersUiEvent.ClearMessage -> _uiState.value = _uiState.value.copy(statusMessage = null)
+        }
+    }
+
+    private fun refresh(date: LocalDate) {
+        val sequence = ++requestSequence
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            selectedDate = date,
+            isOffline = false,
+            errorMessage = null,
+            waterSummary = null,
+            waterIntakes = emptyList(),
+        )
+        viewModelScope.launch {
+            val accountId = try {
+                repository.currentAccountId()
+            } catch (failure: RemindersFailure) {
+                finishOffline(sequence, date, failure.message)
+                return@launch
+            }
+            if (accountId == null) {
+                if (sequence == requestSequence) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        reminders = emptyList(),
+                        waterSummary = null,
+                        waterIntakes = emptyList(),
+                        errorMessage = "Đăng nhập để tải và đồng bộ nhắc lịch, nhật ký nước.",
+                    )
+                }
+                return@launch
+            }
+            var pendingMessage: String? = null
+            try {
+                val cachedBeforeRefresh = repository.cachedReminders()
+                try {
+                    repository.retryPendingOperations()
+                } catch (failure: RemindersFailure) {
+                    pendingMessage = failure.message
+                }
+                val reminders = repository.listAllReminders()
+                val currentReminderIds = reminders.map(ReminderDto::id).toSet()
+                cachedBeforeRefresh
+                    .filterNot { it.id in currentReminderIds }
+                    .forEach { scheduler.cancel(accountId, it.id) }
+                scheduler.scheduleAllCached()
+                val zone = ZoneId.systemDefault()
+                val matchingWater = reminders.filter {
+                    it.type == "WATER" && it.status == "ACTIVE" && !it.requiresReview && it.timezone == zone.id
+                }.singleOrNull()
+                val summary = repository.waterSummary(
+                    date.toString(),
+                    zone.id,
+                    matchingWater?.id,
+                )
+                val from = date.atStartOfDay(zone).toInstant().toString()
+                val to = date.plusDays(1).atStartOfDay(zone).toInstant().toString()
+                val waterPage = repository.listWaterIntakes(from, to)
+                val occurrencePage = repository.listOccurrences()
+                val now = Instant.now()
+                val dueSlots = reminders.mapNotNull { reminder ->
+                    val due = ReminderScheduleEngine.latestDueAtOrBefore(reminder, now, json)
+                    due?.let { reminder.id to it.toString() }
+                }.toMap()
+                val reported = occurrencePage.data.map { "${it.reminderId}:${Instant.parse(it.scheduledAt)}" }.toSet()
+                val pendingCount = repository.pendingOperationCount()
+                if (sequence == requestSequence) {
+                    _uiState.value = RemindersUiState(
+                        selectedDate = date,
+                        reminders = reminders,
+                        waterSummary = summary,
+                        waterIntakes = waterPage.data,
+                        pendingOperations = pendingCount,
+                        dueSlots = dueSlots,
+                        reportedSlots = reported,
+                        statusMessage = pendingMessage,
+                    )
+                }
+            } catch (failure: RemindersFailure) {
+                finishOffline(sequence, date, failure.message ?: "Không tải được dữ liệu từ máy chủ.")
+            } catch (failure: ReminderScheduleException) {
+                finishOffline(sequence, date, failure.message ?: "Cấu hình lịch nhắc không thể được xử lý.")
+            }
+        }
+    }
+
+    private suspend fun finishOffline(sequence: Int, date: LocalDate, message: String?) {
+        val cached = try {
+            repository.cachedReminders()
+        } catch (_: RemindersFailure) {
+            emptyList()
+        }
+        val pending = try {
+            repository.pendingOperationCount()
+        } catch (_: RemindersFailure) {
+            0
+        }
+        if (sequence == requestSequence) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                isOffline = true,
+                selectedDate = date,
+                reminders = cached,
+                waterSummary = null,
+                waterIntakes = emptyList(),
+                pendingOperations = pending,
+                errorMessage = message,
+                statusMessage = if (pending > 0) "Có $pending yêu cầu được mã hóa đang chờ đồng bộ; số tổng nước chỉ phản ánh dữ liệu máy chủ." else null,
+            )
+        }
+        try {
+            scheduler.scheduleAllCached()
+        } catch (failure: RemindersFailure) {
+            if (sequence == requestSequence) _uiState.value = _uiState.value.copy(statusMessage = failure.message)
+        }
+    }
+
+    private fun create(draft: ReminderDraft) = performAction {
+        val request = draft.toCreateRequest(json)
+        val reminder = repository.createReminder(java.util.UUID.randomUUID().toString(), request)
+        scheduler.schedule(reminder)
+        refresh(_uiState.value.selectedDate)
+        "Đã lưu nhắc lịch trên máy chủ."
+    }
+
+    private fun update(reminder: ReminderDto, draft: ReminderDraft) = performAction {
+        val body = draft.toPatchJson(reminder.version, reminder, json)
+        val updated = repository.updateReminder(reminder.id, body)
+        scheduler.schedule(updated)
+        refresh(_uiState.value.selectedDate)
+        "Đã cập nhật nhắc lịch."
+    }
+
+    private fun setStatus(reminder: ReminderDto, status: String) = performAction {
+        val updated = repository.updateReminder(
+            reminder.id,
+            kotlinx.serialization.json.buildJsonObject {
+                put("expectedVersion", kotlinx.serialization.json.JsonPrimitive(reminder.version))
+                put("status", kotlinx.serialization.json.JsonPrimitive(status))
+            },
+        )
+        scheduler.schedule(updated)
+        refresh(_uiState.value.selectedDate)
+        if (status == "ACTIVE") "Đã bật nhắc lịch." else "Đã tạm dừng nhắc lịch."
+    }
+
+    private fun delete(reminder: ReminderDto) = performAction {
+        repository.deleteReminder(reminder.id, reminder.version)
+        repository.currentAccountId()?.let { scheduler.cancel(it, reminder.id) }
+        refresh(_uiState.value.selectedDate)
+        "Đã xóa mềm nhắc lịch trên máy chủ."
+    }
+
+    private fun report(reminder: ReminderDto, status: String) = performAction {
+        val scheduledAt = _uiState.value.dueSlots[reminder.id]
+            ?: throw RemindersFailure("REMINDER_INVALID_SCHEDULE")
+        val dueKey = "${reminder.id}:${Instant.parse(scheduledAt)}"
+        if (dueKey in _uiState.value.reportedSlots) {
+            throw RemindersFailure("IDEMPOTENCY_CONFLICT")
+        }
+        val actedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS)
+        if (Instant.parse(scheduledAt).isAfter(actedAt)) throw RemindersFailure("REMINDER_INVALID_SCHEDULE")
+        repository.reportOccurrence(
+            reminder.id,
+            OccurrenceReportRequest(reminder.version, scheduledAt, status, actedAt.toString()),
+        )
+        refresh(_uiState.value.selectedDate)
+        "Đã gửi kết quả nhắc lịch."
+    }
+
+    private fun addWater(amountMl: Int) = performAction {
+        require(amountMl in 1..Int.MAX_VALUE) { "Lượng nước cần lớn hơn 0 ml." }
+        val consumedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()
+        repository.createWaterIntake(
+            java.util.UUID.randomUUID().toString(),
+            WaterIntakeCreateRequest(amountMl, consumedAt),
+        )
+        refresh(_uiState.value.selectedDate)
+        "Đã ghi nhận $amountMl ml nước."
+    }
+
+    private fun updateWater(intake: WaterIntakeDto, amountMl: Int) = performAction {
+        require(amountMl in 1..Int.MAX_VALUE) { "Lượng nước cần lớn hơn 0 ml." }
+        repository.updateWaterIntake(intake.id, WaterIntakePatchRequest(intake.version, amountMl = amountMl))
+        refresh(_uiState.value.selectedDate)
+        "Đã cập nhật lượng nước."
+    }
+
+    private fun deleteWater(intake: WaterIntakeDto) = performAction {
+        repository.deleteWaterIntake(intake.id, intake.version)
+        refresh(_uiState.value.selectedDate)
+        "Đã xóa mềm bản ghi nước."
+    }
+
+    private fun performAction(action: suspend () -> String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null, statusMessage = null)
+            try {
+                val message = action()
+                _uiState.value = _uiState.value.copy(isSaving = false, statusMessage = message)
+            } catch (failure: IllegalArgumentException) {
+                _uiState.value = _uiState.value.copy(isSaving = false, errorMessage = failure.message)
+            } catch (failure: RemindersFailure) {
+                val pendingCount = if (failure.code == "OPERATION_PENDING") {
+                    try {
+                        repository.pendingOperationCount()
+                    } catch (storageFailure: RemindersFailure) {
+                        _uiState.value.pendingOperations
+                    }
+                } else {
+                    _uiState.value.pendingOperations
+                }
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    pendingOperations = pendingCount,
+                    errorMessage = failure.message,
+                )
+            } catch (failure: ReminderScheduleException) {
+                _uiState.value = _uiState.value.copy(isSaving = false, errorMessage = failure.message)
+            }
+        }
+    }
 }
 
 @Composable
-fun RemindersScreen(state: RemindersUiState, onEvent: (RemindersUiEvent) -> Unit) {
-    FoundationFeatureScreen(FoundationFeature.Reminders, state, onEvent)
+internal fun remindersViewModel(key: String): RemindersViewModel {
+    val context = LocalContext.current.applicationContext
+    val entryPoint = remember(context) { healthTrackEntryPoint(context) }
+    val repository = remember(entryPoint) { entryPoint.remindersRepository() }
+    val scheduler = remember(entryPoint) { entryPoint.reminderScheduler() }
+    val json = remember(entryPoint) { entryPoint.json() }
+    val factory = remember(repository, scheduler, json, key) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                RemindersViewModel(repository, scheduler, json) as T
+        }
+    }
+    return viewModel(key = key, factory = factory)
+}
+
+@Composable
+fun RemindersRoute(onBack: (() -> Unit)? = null) {
+    val viewModel = remindersViewModel("reminders")
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current.applicationContext
+    val json = remember(context) { healthTrackEntryPoint(context).json() }
+    RemindersScreen(state, viewModel::onEvent, json, onBack)
+}
+
+@Composable
+fun TodayRoute() {
+    val viewModel = remindersViewModel("today")
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    TodayScreen(
+        reminderState = state,
+        onReminderEvent = viewModel::onEvent,
+    )
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RemindersRepositoryModule {
+    @Binds
+    abstract fun bindRemindersRepository(implementation: DefaultRemindersRepository): RemindersRepository
 }

@@ -37,10 +37,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,12 +58,14 @@ import com.healthtrackai.app.model.MockTimelineEntry
 import com.healthtrackai.app.model.mockTimelineEntries
 import com.healthtrackai.app.ui.components.HealthScreenHeader
 import com.healthtrackai.app.ui.components.ConfettiCelebration
+import com.healthtrackai.app.feature.reminders.RemindersUiEvent
+import com.healthtrackai.app.feature.reminders.RemindersUiState
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import com.healthtrackai.app.core.presentation.AnimatedCounter
 import com.healthtrackai.app.core.presentation.animateFromZeroFloatAsState
-import kotlinx.coroutines.launch
 
 private val Teal: Color
     @Composable get() = MaterialTheme.colorScheme.primary
@@ -73,27 +75,47 @@ private val Muted: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
-fun TodayScreen(modifier: Modifier = Modifier) {
+fun TodayScreen(
+    reminderState: RemindersUiState,
+    onReminderEvent: (RemindersUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val today = remember { LocalDate.now() }
     var selectedDate by remember { mutableStateOf(today) }
-    var waterMl by remember { mutableStateOf(1_500) }
-    var waterGoalCelebrated by remember { mutableStateOf(false) }
     var celebrationActive by remember { mutableStateOf(false) }
+    var previousWaterTotal by remember { mutableStateOf<Long?>(null) }
+    var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
-    val entries = remember { mutableStateListOf<MockTimelineEntry>().apply { addAll(mockTimelineEntries) } }
+    val entries = remember { mutableStateListOf<MockTimelineEntry>().apply { addAll(mockTimelineEntries.filterNot { it.iconKey == "water" }) } }
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val dayValue = selectedDate.dayOfMonth
     val dailySteps = if (selectedDate == today) 6_420 else 4_200 + (dayValue * 173 % 3_800)
     val dailyCalories = if (selectedDate == today) 1_450 else 1_000 + (dayValue * 47 % 900)
     val hapticFeedback = LocalHapticFeedback.current
-    fun addWater250Ml() {
-        val updatedWater = (waterMl + 250).coerceAtMost(2_000)
-        waterMl = updatedWater
-        if (updatedWater >= 2_000 && !waterGoalCelebrated) {
-            waterGoalCelebrated = true
+    val waterTotal = reminderState.waterSummary?.totalAmountMl
+    val waterGoal = reminderState.waterSummary?.targetAmountMl
+    LaunchedEffect(selectedDate, waterTotal, waterGoal) {
+        val previous = previousWaterTotal
+        if (
+            selectedDate == today &&
+            previousWaterDate == selectedDate &&
+            previous != null &&
+            waterGoal != null &&
+            previous < waterGoal &&
+            waterTotal != null &&
+            waterTotal >= waterGoal
+        ) {
             celebrationActive = true
-            scope.launch { snackbarHostState.showSnackbar("Chúc mừng! Bạn đã hoàn thành mục tiêu uống nước.") }
+            snackbarHostState.showSnackbar("Chúc mừng! Bạn đã đạt mục tiêu nước đã thiết lập.")
+        }
+        previousWaterTotal = waterTotal
+        previousWaterDate = selectedDate
+    }
+    LaunchedEffect(reminderState.statusMessage, reminderState.errorMessage) {
+        val message = reminderState.statusMessage ?: reminderState.errorMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            onReminderEvent(RemindersUiEvent.ClearMessage)
         }
     }
     val animatedCaloriesProgress by animateFromZeroFloatAsState(
@@ -101,11 +123,6 @@ fun TodayScreen(modifier: Modifier = Modifier) {
         animationKey = selectedDate,
         label = "today-calories-progress",
     )
-    val animatedWaterProgress by animateFromZeroFloatAsState(
-        targetValue = (waterMl / 2_000f).coerceIn(0f, 1f),
-        label = "today-water-progress",
-    )
-
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -116,7 +133,10 @@ fun TodayScreen(modifier: Modifier = Modifier) {
                 HealthScreenHeader("Hôm nay", "Nhật ký và tiến độ trong ngày")
             }
             item {
-                WeekCalendarStrip(today = today, selectedDate = selectedDate, onSelect = { selectedDate = it })
+                WeekCalendarStrip(today = today, selectedDate = selectedDate, onSelect = {
+                    selectedDate = it
+                    onReminderEvent(RemindersUiEvent.Refresh(it))
+                })
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -129,7 +149,7 @@ fun TodayScreen(modifier: Modifier = Modifier) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text("DỮ LIỆU MẪU", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("BƯỚC/CALO MẪU", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -183,34 +203,62 @@ fun TodayScreen(modifier: Modifier = Modifier) {
                             Icon(Icons.Rounded.WaterDrop, null, tint = Color(0xFF2563EB), modifier = Modifier.size(22.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Nước uống", fontWeight = FontWeight.SemiBold, color = Ink)
-                                AnimatedCounter(
-                                    value = waterMl,
-                                    suffix = " / 2.000 ml",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = Muted),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                if (waterTotal != null) {
+                                    AnimatedCounter(
+                                        value = waterTotal.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                                        suffix = if (waterGoal == null) " ml · máy chủ" else " / ${java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(waterGoal)} ml",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = Muted),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    Text(
+                                        when {
+                                            reminderState.isOffline -> "Ngoại tuyến · chưa xác nhận tổng"
+                                            reminderState.isLoading -> "Đang tải từ máy chủ..."
+                                            else -> "Chưa tải tổng từ máy chủ"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = Muted),
+                                    )
+                                }
                             }
                             TextButton(
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                                    addWater250Ml()
+                                    onReminderEvent(RemindersUiEvent.AddWater(250))
                                 },
-                                enabled = waterMl < 2_000,
+                                enabled = !reminderState.isSaving,
                             ) { Text("+250ml") }
                         }
-                        LinearProgressIndicator(progress = { animatedWaterProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = Color(0xFF2563EB), trackColor = Color(0xFFDBEAFE))
+                        if (waterTotal != null && waterGoal != null && waterGoal > 0) {
+                            val actualProgress by animateFromZeroFloatAsState(
+                                targetValue = (waterTotal.toFloat() / waterGoal).coerceIn(0f, 1f),
+                                label = "today-server-water-progress",
+                            )
+                            LinearProgressIndicator(progress = { actualProgress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = Color(0xFF2563EB), trackColor = Color(0xFFDBEAFE))
+                        }
                     }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Dòng thời gian", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("${entries.size} hoạt động", fontSize = 12.sp, color = Muted)
+                    Text("${entries.size + reminderState.waterIntakes.size} hoạt động", fontSize = 12.sp, color = Muted)
                 }
             }
             items(entries, key = { it.id }) { entry -> TimelineRow(entry) }
-            item { Text("Các số liệu và bản ghi trên là dữ liệu giả lập để trình diễn giao diện.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(vertical = 4.dp)) }
+            items(reminderState.waterIntakes, key = { "water-${it.id}" }) { intake ->
+                TimelineRow(
+                    MockTimelineEntry(
+                        id = intake.id.hashCode().toLong(),
+                        time = Instant.parse(intake.consumedAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                        title = "Uống nước",
+                        detail = "${java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(intake.amountMl)} ml · Đã ghi nhận",
+                        iconKey = "water",
+                    ),
+                )
+            }
+            item { Text("Bước chân, calo và hoạt động là dữ liệu mẫu; nhật ký nước được đồng bộ từ máy chủ.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(vertical = 4.dp)) }
         }
         ExtendedFloatingActionButton(
             onClick = { showAddDialog = true },
@@ -243,8 +291,7 @@ fun TodayScreen(modifier: Modifier = Modifier) {
                     }
                     AddRecordButton("Uống nước · 250 ml", Icons.Rounded.WaterDrop) {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        addWater250Ml()
-                        entries.add(MockTimelineEntry(System.currentTimeMillis(), "${java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}", "Uống nước", "250 ml · Bản ghi vừa thêm", "water"))
+                        onReminderEvent(RemindersUiEvent.AddWater(250))
                         showAddDialog = false
                     }
                 }
