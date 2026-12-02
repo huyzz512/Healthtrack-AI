@@ -8,6 +8,7 @@ export interface Environment {
   DATABASE_URL: string;
   AI_PROVIDER: 'mock';
   OTP_PROVIDER: 'mock';
+  REGISTRATION_VERIFICATION_MODE: 'required' | 'optional';
   NOTIFICATION_PROVIDER: 'mock';
   PDF_PROVIDER: 'mock';
   MINIO_ROOT_USER: string;
@@ -42,6 +43,10 @@ function mockProvider(
 }
 
 export function validateEnvironment(config: Record<string, unknown>): Environment {
+  const registrationMode = config.REGISTRATION_VERIFICATION_MODE ?? 'required';
+  if (registrationMode !== 'required' && registrationMode !== 'optional') {
+    throw new Error('REGISTRATION_VERIFICATION_MODE must be required or optional.');
+  }
   const databaseUrl = String(config.DATABASE_URL ?? '');
   if (!databaseUrl.startsWith('postgresql://') && !databaseUrl.startsWith('postgres://')) {
     throw new Error('DATABASE_URL must be a PostgreSQL connection URL.');
@@ -70,6 +75,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     DATABASE_URL: databaseUrl,
     AI_PROVIDER: mockProvider(config, 'AI_PROVIDER'),
     OTP_PROVIDER: mockProvider(config, 'OTP_PROVIDER'),
+    REGISTRATION_VERIFICATION_MODE: registrationMode,
     NOTIFICATION_PROVIDER: mockProvider(config, 'NOTIFICATION_PROVIDER'),
     PDF_PROVIDER: mockProvider(config, 'PDF_PROVIDER'),
     MINIO_ROOT_USER: requiredString(

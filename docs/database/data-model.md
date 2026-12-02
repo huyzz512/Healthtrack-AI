@@ -14,6 +14,7 @@ The user approved creation and local application of the initial migration on 202
 - Health Connect imports are idempotent through unique source/client identifiers.
 - Medical objects and generated reports remain private in S3-compatible storage; PostgreSQL stores metadata and object keys only.
 - Passwords, OTPs, and refresh tokens are represented only by hashes.
+- Approved CCR-007 (2026-12-02) permits `ACTIVE` accounts with null contact verification timestamps. Optional registration supplies the status explicitly; the schema default remains `PENDING_VERIFICATION`. Deferred contact proof uses existing `REGISTRATION` challenges and updates only the matching verification timestamp. No migration or backfill is needed.
 - AI consent is explicit; AI messages never modify source health records.
 - Audit metadata must be sanitized and must not contain passwords, OTPs, tokens, files, or raw sensitive payloads.
 

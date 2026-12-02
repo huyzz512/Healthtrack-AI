@@ -1,5 +1,11 @@
 # Backend Phase 1: run and integrate
 
+2026-12-02 update: [CCR-007](../governance/contract-changes/CCR-007-optional-registration-verification.md)
+is approved by Backend and Android. Follow the
+[optional registration handoff](optional-registration-verification.md) for the
+new registration result, configuration, Account verification and recovery policy.
+Historical Phase 1 review status below does not undo this specific approval.
+
 Backend implementation candidate, 2026-11-25. Android review and joint acceptance
 are pending. [CCR-002](../governance/contract-changes/CCR-002-auth-session.md)
 contains exact decisions and errors; [OpenAPI](../api/openapi.json) is generated
@@ -34,8 +40,10 @@ Transport must be HTTPS outside local development.
 ## OTP limitation and verification
 
 The configured OTP provider is still mock-only. It neither delivers SMS/email
-nor prints or returns the code. Therefore a manual phone/email registration
-cannot be completed just by looking at Swagger. Automated tests inject an
+nor prints or returns the code. In `required` mode a manual phone/email
+registration cannot complete OTP verification just by looking at Swagger.
+In `optional` mode registration and password login work without OTP, but later
+contact verification still requires actual delivery. Automated tests inject an
 isolated capture provider and demonstrate the complete flow without an OTP
 debug endpoint. Selecting real SMS/email delivery is the separate OQ-002 task.
 

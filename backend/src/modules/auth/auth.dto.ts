@@ -79,6 +79,12 @@ export class SessionResponseDto {
   @ApiProperty({ type: String, format: 'date-time' }) accessTokenExpiresAt!: string;
   @ApiProperty({ type: String, format: 'date-time' }) refreshTokenExpiresAt!: string;
 }
+export class RegistrationResponseDto {
+  @ApiProperty({ type: Boolean, description: 'True requires a non-null challenge; false requires challenge=null and permits password login.' }) verificationRequired!: boolean;
+  @ApiProperty({ type: ChallengeResponseDto, nullable: true }) challenge!: ChallengeResponseDto | null;
+}
+export class ContactVerificationRequestDto {}
+export class RegistrationEnvelopeDto { @ApiProperty({ type: RegistrationResponseDto }) data!: RegistrationResponseDto; }
 export class MeResponseDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) fullName!: string;

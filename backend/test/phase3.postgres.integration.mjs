@@ -34,7 +34,7 @@ let app,db,module,auth,base,a,b,legacyOwner;
 const beforeRows={},afterRows={};
 async function active() {
   const email=`phase3-${randomUUID()}@example.test`;
-  const challenge=await auth.register({email,fullName:'Synthetic Phase Three',password,confirmPassword:password});
+  const {challenge}=await auth.register({email,fullName:'Synthetic Phase Three',password,confirmPassword:password});
   await auth.verifyOtp(challenge.challengeId,deliveries.get(challenge.challengeId).code);
   const session=await auth.login({email,password});
   return {token:session.accessToken,principal:await auth.authenticate(session.accessToken)};
@@ -76,7 +76,7 @@ before(async()=>{
     .compile();
   app=module.createNestApplication({logger:false});
   configureApplication(app,{error(value){logs.push(value);}});
-  await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService);
+  await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService); module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE','required');
   a=await active();b=await active();
 },{timeout:30000});
 after(async()=>{await app?.close();await db?.$disconnect();console.log(`Isolated Phase 3 synthetic schema retained: ${schema}`);});

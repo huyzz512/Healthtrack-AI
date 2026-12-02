@@ -81,3 +81,19 @@ This is the initial contract baseline. Breaking changes require explicit Backend
 - OpenAPI, synthetic fixtures, handoff and 286 passing local tests delivered.
   Android/device, hosted CI and runtime joint acceptance remain NOT VERIFIED.
 
+## CCR-007 optional registration verification ? approved 2026-12-02
+
+- Backend and Android approval confirmed by the user. BREAKING registration
+  response: `{ data: { verificationRequired, challenge } }` in both modes.
+- Optional mode creates ACTIVE accounts without OTP or verification timestamps;
+  password login is immediately available. Default policy remains required;
+  local/example configuration selects optional. Switching back affects new users.
+- Three authenticated contact-verification operations enforce ownership, OTP
+  limits, a fresh-request quiet period and transactionally recorded proof.
+  New error: AUTH_CONTACT_ALREADY_VERIFIED. Public OTP routes stay pending-only.
+- Active unverified recovery sends no code and returns generic acknowledgements;
+  reset rechecks eligibility. Pending and verified recovery retain existing rules.
+- Android supports both registration responses and voluntary Account verification.
+  OpenAPI, shared fixtures, mocks and tests accompany the change. No schema or
+  dependency change. See the CCR-007 handoff for actual verification results;
+  real email/SMS delivery remains OQ-002 and is NOT VERIFIED.

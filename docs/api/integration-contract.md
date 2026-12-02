@@ -56,6 +56,30 @@ Generated OpenAPI, [handoff](../development/backend-phase-5-handoff.md) and
 `backend/test/fixtures/phase5-contract.json` accompany this addition. Android
 runtime/device and hosted CI remain NOT VERIFIED; earlier review statuses remain.
 
+CCR-007 approved change (2026-12-02): the user confirmed Backend and Android
+approval of [optional registration verification](../governance/contract-changes/CCR-007-optional-registration-verification.md).
+This explicitly supersedes mandatory pre-activation OTP for new registrations
+when `REGISTRATION_VERIFICATION_MODE=optional`. Both modes now return HTTP 201
+`{ data: { verificationRequired, challenge } }`; required mode contains a Challenge,
+optional mode contains null and permits immediate password login. No session is
+issued by registration and skipped verification never populates verification dates.
+
+Three authenticated operations, `POST /auth/contact-verification/request`,
+`POST /auth/contact-verification/resend` and `POST /auth/contact-verification/confirm`,
+allow active users to prove their original contact voluntarily from Account.
+They use existing Challenge/Verification shapes, enforce session ownership and
+OTP limits, and add `409 AUTH_CONTACT_ALREADY_VERIFIED`. Active unverified users
+cannot perform contact-based password recovery; generic acknowledgements retain
+enumeration protection. Pending-account recovery is unchanged. The required
+registration OTP paths remain pending-only. Existing active accounts remain
+usable if the policy switches back to required; no data migration occurs.
+
+This registration response is BREAKING for the previous Android decoder and
+requires coordinated client/server rollout. The updated Android supports both
+results and Account verification. This approval is specific to CCR-007, not a
+retroactive joint acceptance of every prior phase. See
+[implementation and verification notes](../development/optional-registration-verification.md).
+
 ## Transport and root
 
 - HTTPS is mandatory outside local development.
@@ -169,15 +193,18 @@ ConsentStatus: GRANTED | REVOKED
 - Android uses a secure token-storage abstraction and never logs tokens.
 - Register and login support either normalized email or Vietnamese phone-number policy from Business Analysis v0.2.
 - Passwords are 8–30 characters with upper, lower, digit, and special-character requirements; Backend hashes with Argon2id.
-- Registration OTP is six digits, valid for five minutes, at most five failed entries; resend after 60 seconds, at most three resends per registration request, invalidating the previous OTP.
+- When registration verification is required, OTP is six digits, valid for five minutes, at most five failed entries; resend after 60 seconds, at most three resends per registration request, invalidating the previous OTP. Optional registration skips OTP and allows password login with null verification dates. Deferred authenticated verification uses the same OTP limits plus CCR-007's 15-minute quiet period before a fresh request.
 - Five failed login attempts within 15 minutes temporarily restrict login for 15 minutes.
 
-Endpoint paths (reserved by Foundation; implemented in Backend Phase 1 candidate):
+Auth/Users paths (Phase 1 candidate plus approved CCR-007 additions):
 
 ```text
 POST /api/v1/auth/register
 POST /api/v1/auth/verify-otp
 POST /api/v1/auth/resend-otp
+POST /api/v1/auth/contact-verification/request
+POST /api/v1/auth/contact-verification/resend
+POST /api/v1/auth/contact-verification/confirm
 POST /api/v1/auth/login
 POST /api/v1/auth/refresh
 POST /api/v1/auth/logout

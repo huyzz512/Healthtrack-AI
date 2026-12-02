@@ -5,6 +5,7 @@ import type { OpenAPIObject } from '@nestjs/swagger';
 import type { ExpressAdapter } from '@nestjs/platform-express';
 
 import { API_PREFIX } from './common/constants/api.constants.js';
+import { addSwaggerExamples } from './documentation/swagger-examples.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
 
@@ -41,11 +42,12 @@ export function configureApplication(
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('HealthTrack AI API')
-    .setDescription('Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending.')
+    .setDescription('Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only.')
     .setVersion(process.env.APP_VERSION ?? 'foundation-v0.1')
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
+  addSwaggerExamples(document);
   SwaggerModule.setup('api/docs', app, document);
   return document;
 }

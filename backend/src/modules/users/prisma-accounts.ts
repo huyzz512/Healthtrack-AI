@@ -12,12 +12,15 @@ class PrismaAccounts implements Accounts {
   get(id: string) {
     return this.db.user.findUnique({ where: { id }, include: { credential: true } });
   }
-  create(input: Identity & { fullName: string; passwordHash: string }) {
+  create(input: Identity & { fullName: string; passwordHash: string; status: 'PENDING_VERIFICATION' | 'ACTIVE' }) {
     const { passwordHash, ...identity } = input;
     return this.db.user.create({ data: { ...identity, credential: { create: { passwordHash } } }, include: { credential: true } });
   }
   async activate(id: string, channel: 'EMAIL' | 'SMS', now: Date) {
     await this.db.user.update({ where: { id }, data: { status: 'ACTIVE', ...(channel === 'EMAIL' ? { emailVerifiedAt: now } : { phoneVerifiedAt: now }) } });
+  }
+  async verifyContact(id: string, channel: 'EMAIL' | 'SMS', now: Date) {
+    await this.db.user.update({ where: { id }, data: channel === 'EMAIL' ? { emailVerifiedAt: now } : { phoneVerifiedAt: now } });
   }
   async failures(userId: string, failedLoginCount: number, failedLoginWindowAt: Date | null, lockedUntil: Date | null) {
     await this.db.userCredential.update({ where: { userId }, data: { failedLoginCount, failedLoginWindowAt, lockedUntil } });

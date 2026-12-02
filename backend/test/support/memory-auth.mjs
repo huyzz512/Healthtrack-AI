@@ -11,10 +11,11 @@ export function memoryAuth(clock) {
     async get(id) { return copy(state.accounts.get(id)); },
     async create(input) {
       const now = clock.now();
-      const a = { id: randomUUID(), email: input.email ?? null, phone: input.phone ?? null, fullName: input.fullName, status: 'PENDING_VERIFICATION', emailVerifiedAt: null, phoneVerifiedAt: null, createdAt: now, updatedAt: now, deletedAt: null, credential: { passwordHash: input.passwordHash, failedLoginCount: 0, failedLoginWindowAt: null, lockedUntil: null } };
+      const a = { id: randomUUID(), email: input.email ?? null, phone: input.phone ?? null, fullName: input.fullName, status: input.status, emailVerifiedAt: null, phoneVerifiedAt: null, createdAt: now, updatedAt: now, deletedAt: null, credential: { passwordHash: input.passwordHash, failedLoginCount: 0, failedLoginWindowAt: null, lockedUntil: null } };
       state.accounts.set(a.id, a); return copy(a);
     },
     async activate(id, channel, now) { const a = state.accounts.get(id); a.status = 'ACTIVE'; a[channel === 'EMAIL' ? 'emailVerifiedAt' : 'phoneVerifiedAt'] = now; },
+    async verifyContact(id, channel, now) { const a = state.accounts.get(id); a[channel === 'EMAIL' ? 'emailVerifiedAt' : 'phoneVerifiedAt'] = now; a.updatedAt = now; },
     async failures(id, count, window, lockedUntil) { Object.assign(state.accounts.get(id).credential, { failedLoginCount: count, failedLoginWindowAt: window, lockedUntil }); },
     async password(id, hash) { Object.assign(state.accounts.get(id).credential, { passwordHash: hash, failedLoginCount: 0, failedLoginWindowAt: null, lockedUntil: null }); },
     async rename(id, fullName) { const a = state.accounts.get(id); a.fullName = fullName; a.updatedAt = clock.now(); return copy(a); },

@@ -139,12 +139,28 @@ Email hay số điện thoại và quy tắc chuẩn hóa phải đối chiếu 
 
 ### 5.2. Đăng ký và OTP
 
+CCR-007 đã được Backend và Android duyệt ngày 2026-12-02. Android xử lý hai
+nhánh theo `verificationRequired` trong phản hồi đăng ký:
+
 ```text
 Đăng ký → Thông tin tài khoản → Mật khẩu → Gửi đăng ký
-        → Nhập OTP 6 số → Xác nhận → Thành công
+        → optional: Thành công → Đăng nhập → Sử dụng ứng dụng
+        → required: Nhập OTP 6 số → Xác nhận → Đăng nhập
+Tài khoản → Chưa xác minh → Xác minh email/số điện thoại (tự chọn)
+          → Nhập OTP → Cập nhật trạng thái Đã xác minh
 ```
 
-Contract mô tả OTP 6 chữ số, thời hạn 5 phút, giới hạn nhập sai và quy tắc gửi lại. Giao diện cần thể hiện thời gian chờ và trạng thái nút gửi lại, nhưng không hiển thị hay ghi log OTP. Trường đăng ký và nội dung hướng dẫn mật khẩu cần đối chiếu tài liệu nghiệp vụ đã duyệt.
+Đăng ký optional không tự gửi OTP, không đánh dấu liên hệ đã xác minh và không
+tự cấp phiên đăng nhập. Android giữ email/số điện thoại và xóa mật khẩu sau khi
+đăng ký thành công. Xác minh trong mục Tài khoản là tự nguyện, có thể đóng lại
+để tiếp tục sử dụng. Khôi phục mật khẩu của tài khoản ACTIVE chỉ hoạt động sau
+khi đã xác minh liên hệ; mục Tài khoản giải thích điều kiện này.
+
+OTP vẫn gồm 6 chữ số, hạn 5 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây,
+tối đa 3 lần. Sau khi dùng hết lượt gửi lại, yêu cầu mới cần chờ 15 phút từ lần
+gửi gần nhất. UI hiển thị thời gian chờ do server trả về, xử lý lỗi và tải lại
+Me sau khi xác minh; không lưu hay ghi log mã. Provider hiện vẫn là mock nên
+nhận email/SMS thật chưa được kiểm chứng. Xem [hướng dẫn CCR-007](../development/optional-registration-verification.md).
 
 ### 5.3. Dashboard
 

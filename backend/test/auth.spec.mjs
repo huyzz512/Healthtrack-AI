@@ -23,7 +23,7 @@ async function http(path, body, token, method = 'POST') {
   return { status: response.status, headers: response.headers, body: response.status === 204 ? null : await response.json() };
 }
 async function register(email = `person-${randomUUID()}@example.test`) {
-  const challenge = await auth.register({ email, fullName: 'Test Person', password, confirmPassword: password });
+  const { challenge } = await auth.register({ email, fullName: 'Test Person', password, confirmPassword: password });
   return { email, challenge, code: sent.at(-1).code };
 }
 async function active(email) {
@@ -39,11 +39,13 @@ beforeEach(async () => {
   let instant = Date.parse('2026-11-25T03:00:00Z');
   clock = { now: () => new Date(instant), advance: ms => { instant += ms; } };
   memory = memoryAuth(clock); sent = []; deliveryFails = false;
+  config.set('REGISTRATION_VERIFICATION_MODE', 'required');
   crypto = new AuthCrypto(config);
   logger = { error: jest.fn() };
   const module = await Test.createTestingModule({
     controllers: [AuthController, UsersController],
     providers: [AuthApplicationService, AccessGuard, AuthThrottleGuard,
+      { provide: ConfigService, useValue: config },
       { provide: AccountUnitOfWork, useValue: memory.uow },
       { provide: AuthRepository, useValue: memory.repository },
       { provide: AuthClock, useValue: clock },
@@ -69,7 +71,7 @@ describe('Backend Phase 1 Auth', () => {
     expect(account.email).toBe('person@example.test');
     expect(account.credential.passwordHash).toMatch(/^\$argon2id\$/);
     expect([...memory.state.challenges.values()][0].codeHash).not.toBe(sent[0].code);
-    const verified = await http('auth/verify-otp', { challengeId: result.body.data.challengeId, code: sent[0].code });
+    const verified = await http('auth/verify-otp', { challengeId: result.body.data.challenge.challengeId, code: sent[0].code });
     expect(verified).toMatchObject({ status: 200, body: { data: { verified: true } } });
     expect(memory.state.tokens.size).toBe(0);
     const login = await http('auth/login', { email: account.email, password });
@@ -77,7 +79,7 @@ describe('Backend Phase 1 Auth', () => {
     expect([...memory.state.tokens.values()][0].tokenHash).not.toBe(login.body.data.refreshToken);
   });
   it('supports Vietnam phone registration and rejects mixed identities', async () => {
-    const c = await auth.register({ phone: '0912345678', fullName: 'Phone User', password, confirmPassword: password });
+    const { challenge: c } = await auth.register({ phone: '0912345678', fullName: 'Phone User', password, confirmPassword: password });
     expect(sent[0].channel).toBe('sms');
     await auth.verifyOtp(c.challengeId, sent[0].code);
     expect((await auth.login({ phone: '0912345678', password })).tokenType).toBe('Bearer');
@@ -293,7 +295,7 @@ describe('Backend Phase 1 Auth', () => {
     const u = await active(); const me = await auth.getMe(u.principal);
     expect(Object.keys(u.session).sort()).toEqual(Object.keys(fixtures.loginResponse.data).sort());
     expect(Object.keys(me).sort()).toEqual(Object.keys(fixtures.meResponse.data).sort());
-    expect(Object.keys(u.challenge).sort()).toEqual(Object.keys(fixtures.registrationResponse.data).sort());
+    expect(Object.keys(u.challenge).sort()).toEqual(Object.keys(fixtures.registrationResponse.data.challenge).sort());
     expect(spec.components.schemas.RegisterDto.required).toContain('confirmPassword');
   });
 });

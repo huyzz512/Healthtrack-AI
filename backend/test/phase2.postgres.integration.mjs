@@ -50,7 +50,7 @@ const hasCode = code => error => error?.response?.code === code;
 
 async function active() {
   const email = `phase2-${randomUUID()}@example.test`;
-  const challenge = await auth.register({ email, fullName: 'Synthetic Person', password, confirmPassword: password });
+  const { challenge } = await auth.register({ email, fullName: 'Synthetic Person', password, confirmPassword: password });
   await auth.verifyOtp(challenge.challengeId, deliveries.get(challenge.challengeId).code);
   const session = await auth.login({ email, password });
   return { token: session.accessToken, principal: await auth.authenticate(session.accessToken) };
@@ -98,7 +98,8 @@ before(async () => {
   app = module.createNestApplication({ logger: false });
   configureApplication(app, { error(value) { logs.push(value); } });
   await app.listen(0, '127.0.0.1'); base = await app.getUrl();
-  auth = module.get(AuthApplicationService); records = module.get(MedicalRecordsApplicationService);
+  auth = module.get(AuthApplicationService);
+  module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE', 'required'); records = module.get(MedicalRecordsApplicationService);
   profiles = module.get(HealthProfileApplicationService); repo = module.get(MedicalRecordsRepository); profileRepo = module.get(HealthProfileRepository);
   a = await active(); b = await active();
 }, { timeout: 30000 });

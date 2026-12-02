@@ -2,6 +2,14 @@ package com.healthtrackai.app.feature.auth
 
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -62,6 +70,39 @@ data class AuthChallengeDto(
     val resendsRemaining: Int,
 )
 
+@Serializable(with = RegistrationResultSerializer::class)
+data class RegistrationResultDto(
+    val verificationRequired: Boolean,
+    val challenge: AuthChallengeDto?,
+) {
+    fun validated(): RegistrationResultDto {
+        if (verificationRequired != (challenge != null)) throw AuthFailure("SERVER_RESPONSE_INVALID")
+        return this
+    }
+}
+
+@Serializable
+private data class RegistrationPayload(val verificationRequired: Boolean, val challenge: AuthChallengeDto?)
+
+// This response requires an explicit nullable challenge, even though other API
+// responses use the application's explicitNulls=false JSON configuration.
+object RegistrationResultSerializer : KSerializer<RegistrationResultDto> {
+    override val descriptor = RegistrationPayload.serializer().descriptor
+    override fun deserialize(decoder: Decoder): RegistrationResultDto {
+        val jsonDecoder = decoder as? JsonDecoder ?: throw SerializationException("Expected JSON")
+        val value = jsonDecoder.decodeJsonElement() as? JsonObject ?: throw SerializationException("Expected object")
+        if ("verificationRequired" !in value || "challenge" !in value) throw SerializationException("Incomplete registration response")
+        val payload = jsonDecoder.json.decodeFromJsonElement(RegistrationPayload.serializer(), value)
+        if (payload.verificationRequired != (payload.challenge != null)) throw SerializationException("Invalid registration response")
+        return RegistrationResultDto(payload.verificationRequired, payload.challenge)
+    }
+    override fun serialize(encoder: Encoder, value: RegistrationResultDto) {
+        val jsonEncoder = encoder as? JsonEncoder ?: throw SerializationException("Expected JSON")
+        val payload = jsonEncoder.json.encodeToJsonElement(RegistrationPayload.serializer(), RegistrationPayload(value.verificationRequired, value.challenge)) as JsonObject
+        jsonEncoder.encodeJsonElement(if (value.challenge == null) JsonObject(payload + ("challenge" to JsonNull)) else payload)
+    }
+}
+
 @Serializable
 data class AuthSessionDto(
     val accessToken: String,
@@ -88,7 +129,25 @@ data class VerificationDto(val verified: Boolean)
 
 interface AuthApi {
     @POST("auth/register")
-    suspend fun register(@Body request: RegisterRequest): Response<ApiDataEnvelope<AuthChallengeDto>>
+    suspend fun register(@Body request: RegisterRequest): Response<ApiDataEnvelope<RegistrationResultDto>>
+
+    @POST("auth/contact-verification/request")
+    suspend fun requestContactVerification(
+        @Header("Authorization") authorization: String,
+        @Body request: JsonObject,
+    ): Response<ApiDataEnvelope<AuthChallengeDto>>
+
+    @POST("auth/contact-verification/resend")
+    suspend fun resendContactVerification(
+        @Header("Authorization") authorization: String,
+        @Body request: ChallengeIdRequest,
+    ): Response<ApiDataEnvelope<AuthChallengeDto>>
+
+    @POST("auth/contact-verification/confirm")
+    suspend fun confirmContactVerification(
+        @Header("Authorization") authorization: String,
+        @Body request: VerifyOtpRequest,
+    ): Response<ApiDataEnvelope<VerificationDto>>
 
     @POST("auth/verify-otp")
     suspend fun verifyOtp(@Body request: VerifyOtpRequest): Response<ApiDataEnvelope<VerificationDto>>

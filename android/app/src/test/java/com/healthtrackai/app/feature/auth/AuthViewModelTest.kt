@@ -16,6 +16,42 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
     @Test
+    fun `optional registration returns to sign in and clears secrets without verification`() = runAuthTest {
+        val repository = FakeAuthRepository().apply { registrationResult = RegistrationResultDto(false, null) }
+        val viewModel = AuthViewModel(repository)
+        viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER))
+        viewModel.onEvent(AuthUiEvent.IdentifierChanged("optional@example.test"))
+        viewModel.onEvent(AuthUiEvent.FullNameChanged("Optional Person"))
+        viewModel.onEvent(AuthUiEvent.PasswordChanged("StrongPass1!"))
+        viewModel.onEvent(AuthUiEvent.ConfirmPasswordChanged("StrongPass1!"))
+        viewModel.onEvent(AuthUiEvent.Submit)
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(AuthStage.SIGN_IN, state.stage)
+        assertEquals("optional@example.test", state.identifier)
+        assertEquals("", state.password)
+        assertEquals("", state.confirmPassword)
+        assertEquals(null, state.challengeId)
+        assertEquals(0, repository.verificationCalls)
+        assertEquals(0, repository.registrationResendCount)
+    }
+
+    @Test
+    fun `inconsistent registration response does not bypass verification`() = runAuthTest {
+        val repository = FakeAuthRepository().apply { registrationResult = RegistrationResultDto(true, null) }
+        val viewModel = AuthViewModel(repository)
+        viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER))
+        viewModel.onEvent(AuthUiEvent.IdentifierChanged("optional@example.test"))
+        viewModel.onEvent(AuthUiEvent.FullNameChanged("Optional Person"))
+        viewModel.onEvent(AuthUiEvent.PasswordChanged("StrongPass1!"))
+        viewModel.onEvent(AuthUiEvent.ConfirmPasswordChanged("StrongPass1!"))
+        viewModel.onEvent(AuthUiEvent.Submit)
+        advanceUntilIdle()
+        assertEquals(AuthStage.REGISTER, viewModel.uiState.value.stage)
+        org.junit.Assert.assertNotNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
     fun `password recovery requests a new recovery challenge after cooldown`() = runAuthTest {
         val repository = FakeAuthRepository()
         val viewModel = AuthViewModel(repository)
@@ -85,7 +121,9 @@ private fun runAuthTest(block: suspend TestScope.() -> Unit) = runTest {
     }
 }
 
-private class FakeAuthRepository : AuthRepository {
+internal open class FakeAuthRepository : AuthRepository {
+    var registrationResult: RegistrationResultDto? = null
+    var verificationCalls = 0
     val passwordResetIdentifiers = mutableListOf<String>()
     var registrationResendCount = 0
     var recoveryResendAvailableAt = Instant.now().minus(1, ChronoUnit.SECONDS).toString()
@@ -97,7 +135,11 @@ private class FakeAuthRepository : AuthRepository {
         identifier: String,
         password: String,
         confirmPassword: String,
-    ): AuthChallengeDto = challenge("registration-1", resendsRemaining = 1)
+    ): RegistrationResultDto = registrationResult ?: RegistrationResultDto(true, challenge("registration-1", resendsRemaining = 1))
+
+    override suspend fun requestContactVerification(): AuthChallengeDto { verificationCalls++; return challenge("contact-1", resendsRemaining = 3) }
+    override suspend fun resendContactVerification(challengeId: String): AuthChallengeDto { verificationCalls++; return challenge(challengeId, resendsRemaining = 2) }
+    override suspend fun confirmContactVerification(challengeId: String, code: String): Boolean { verificationCalls++; return true }
 
     override suspend fun verifyRegistrationOtp(challengeId: String, code: String): Boolean = true
 

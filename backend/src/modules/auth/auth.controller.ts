@@ -4,7 +4,7 @@ import { ApiErrorEnvelopeDto } from '../health/health.dto.js';
 import { AuthApplicationService } from './auth.service.js';
 import { AccessGuard, AuthThrottleGuard } from './auth.guard.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
-import { ChallengeEnvelopeDto, ChallengeIdDto, IdentityDto, LoginDto, LogoutDto, MeEnvelopeDto, RefreshDto, RegisterDto, ResetPasswordDto, SessionEnvelopeDto, UpdateMeDto, VerificationEnvelopeDto, VerifyOtpDto } from './auth.dto.js';
+import { ChallengeEnvelopeDto, ChallengeIdDto, ContactVerificationRequestDto, IdentityDto, LoginDto, LogoutDto, MeEnvelopeDto, RefreshDto, RegisterDto, RegistrationEnvelopeDto, ResetPasswordDto, SessionEnvelopeDto, UpdateMeDto, VerificationEnvelopeDto, VerifyOtpDto } from './auth.dto.js';
 
 @ApiTags('auth')
 @ApiResponse({ status: 400, type: ApiErrorEnvelopeDto })
@@ -19,7 +19,7 @@ import { ChallengeEnvelopeDto, ChallengeIdDto, IdentityDto, LoginDto, LogoutDto,
 export class AuthController {
   constructor(@Inject(AuthApplicationService) private readonly auth: AuthApplicationService) {}
 
-  @Post('register') @ApiBody({ type: RegisterDto }) @ApiCreatedResponse({ type: ChallengeEnvelopeDto })
+  @Post('register') @ApiBody({ type: RegisterDto }) @ApiCreatedResponse({ type: RegistrationEnvelopeDto })
   register(@Body() body: RegisterDto) { return this.auth.register(body); }
 
   @Post('verify-otp') @ApiBody({ type: VerifyOtpDto }) @HttpCode(200) @ApiOkResponse({ type: VerificationEnvelopeDto })
@@ -27,6 +27,19 @@ export class AuthController {
 
   @Post('resend-otp') @ApiBody({ type: ChallengeIdDto }) @HttpCode(200) @ApiOkResponse({ type: ChallengeEnvelopeDto })
   resendOtp(@Body() body: ChallengeIdDto) { return this.auth.resendOtp(body.challengeId); }
+
+  @Post('contact-verification/request') @UseGuards(AccessGuard) @ApiBearerAuth() @ApiBody({ type: ContactVerificationRequestDto }) @HttpCode(200) @ApiOkResponse({ type: ChallengeEnvelopeDto })
+  requestContactVerification(@Req() request: AuthenticatedRequest, @Body() body: ContactVerificationRequestDto) {
+    // Binding the empty DTO applies the global whitelist to this request too.
+    void body;
+    return this.auth.requestContactVerification(request.principal);
+  }
+
+  @Post('contact-verification/resend') @UseGuards(AccessGuard) @ApiBearerAuth() @ApiBody({ type: ChallengeIdDto }) @HttpCode(200) @ApiOkResponse({ type: ChallengeEnvelopeDto })
+  resendContactVerification(@Req() request: AuthenticatedRequest, @Body() body: ChallengeIdDto) { return this.auth.resendContactVerification(request.principal, body.challengeId); }
+
+  @Post('contact-verification/confirm') @UseGuards(AccessGuard) @ApiBearerAuth() @ApiBody({ type: VerifyOtpDto }) @HttpCode(200) @ApiOkResponse({ type: VerificationEnvelopeDto })
+  confirmContactVerification(@Req() request: AuthenticatedRequest, @Body() body: VerifyOtpDto) { return this.auth.confirmContactVerification(request.principal, body.challengeId, body.code); }
 
   @Post('login') @ApiBody({ type: LoginDto }) @HttpCode(200) @ApiOkResponse({ type: SessionEnvelopeDto })
   login(@Body() body: LoginDto) { return this.auth.login(body); }

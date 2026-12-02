@@ -2,6 +2,12 @@
 
 Status: **BACKEND IMPLEMENTATION CANDIDATE — Android review pending — 2026-11-25**.
 
+Superseded in part on 2026-12-02 by approved [CCR-007](CCR-007-optional-registration-verification.md):
+registration returns a required/optional result, optional accounts are usable
+before contact verification, and active recovery requires verified contact.
+CCR-007 adds authenticated voluntary contact verification. The sections below
+record the original Phase 1 candidate; follow CCR-007 for these changed behaviors.
+
 After the initial approval-gate report, the user explicitly instructed Backend
 to proceed. This records authorization for Backend implementation; it does not
 impersonate the Android reviewer or mark joint acceptance complete. The choices

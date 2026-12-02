@@ -55,6 +55,7 @@ before(async () => {
   configureApplication(app, { error() {} });
   await app.listen(0, '127.0.0.1'); base = await app.getUrl();
   auth = module.get(AuthApplicationService);
+  module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE', 'required');
 }, { timeout: 30_000 });
 
 after(async () => {
@@ -64,7 +65,7 @@ after(async () => {
 });
 async function createActive() {
   const email = `test-${randomUUID()}@example.test`;
-  const c = await auth.register({ email, fullName: 'Integration Person', password, confirmPassword: password });
+  const { challenge: c } = await auth.register({ email, fullName: 'Integration Person', password, confirmPassword: password });
   await auth.verifyOtp(c.challengeId, deliveries.get(c.challengeId).code);
   const session = await auth.login({ email, password });
   return { email, session, principal: await auth.authenticate(session.accessToken) };
@@ -79,7 +80,7 @@ test('HTTP registration/OTP/login/profile use real persistence and retain the he
   const email = `http-${randomUUID()}@example.test`;
   const registration = await request('auth/register', { email, fullName: 'HTTP User', password, confirmPassword: password });
   assert.equal(registration.status, 201);
-  const challengeId = registration.body.data.challengeId;
+  const challengeId = registration.body.data.challenge.challengeId;
   assert.equal((await request('auth/verify-otp', { challengeId, code: deliveries.get(challengeId).code })).status, 200);
   const login = await request('auth/login', { email, password }); assert.equal(login.status, 200);
   const me = await request('users/me', undefined, login.body.data.accessToken, 'GET');
@@ -93,14 +94,14 @@ test('concurrent duplicate registration and OTP consumption each produce one win
   const input = { email: `race-${randomUUID()}@example.test`, fullName: 'Race User', password, confirmPassword: password };
   const results = await Promise.allSettled([auth.register(input), auth.register(input)]);
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
-  const challenge = results.find(r => r.status === 'fulfilled').value;
+  const { challenge } = results.find(r => r.status === 'fulfilled').value;
   const verifies = await Promise.allSettled([auth.verifyOtp(challenge.challengeId, deliveries.get(challenge.challengeId).code), auth.verifyOtp(challenge.challengeId, deliveries.get(challenge.challengeId).code)]);
   assert.equal(verifies.filter(r => r.status === 'fulfilled').length, 1);
   assert.equal(await db.user.count({ where: { email: input.email } }), 1);
 });
 
 test('concurrent invalid OTP attempts persist exactly five attempts', async () => {
-  const c = await auth.register({ email: `otp-${randomUUID()}@example.test`, fullName: 'OTP User', password, confirmPassword: password });
+  const { challenge: c } = await auth.register({ email: `otp-${randomUUID()}@example.test`, fullName: 'OTP User', password, confirmPassword: password });
   const code = deliveries.get(c.challengeId).code;
   const wrong = code === '000000' ? '000001' : '000000';
   const attempts = await Promise.allSettled(Array.from({ length: 8 }, () => auth.verifyOtp(c.challengeId, wrong)));
@@ -125,7 +126,7 @@ test('logout ALL racing refresh leaves no active family', async () => {
 });
 
 test('activation failure rolls back OTP consumption and account status', async () => {
-  const c = await auth.register({ email: `rollback-${randomUUID()}@example.test`, fullName: 'Rollback User', password, confirmPassword: password });
+  const { challenge: c } = await auth.register({ email: `rollback-${randomUUID()}@example.test`, fullName: 'Rollback User', password, confirmPassword: password });
   const realUow = module.get(AccountUnitOfWork);
   const failing = {
     read: work => realUow.read(work),
@@ -134,7 +135,7 @@ test('activation failure rolls back OTP consumption and account status', async (
       const value = Reflect.get(target, prop); return typeof value === 'function' ? value.bind(target) : value;
     } }), scope)),
   };
-  const service = new AuthApplicationService(failing, module.get(AuthRepository), crypto, clock, {});
+  const service = new AuthApplicationService(failing, module.get(AuthRepository), crypto, clock, {}, module.get(ConfigService));
   await assert.rejects(service.verifyOtp(c.challengeId, deliveries.get(c.challengeId).code), /injected activation failure/);
   const stored = await db.otpChallenge.findUnique({ where: { id: c.challengeId } });
   assert.equal(stored.consumedAt, null);
@@ -173,3 +174,92 @@ test('profile update touches only the authenticated account and disabled account
   await assert.rejects(auth.authenticate(a.session.accessToken), hasCode('AUTH_ACCOUNT_DISABLED'));
   await assert.rejects(auth.refresh(a.session.refreshToken), hasCode('AUTH_REFRESH_INVALID'));
 });
+
+async function createOptional(identity = { email: `optional-${randomUUID()}@example.test` }) {
+  const configuration = module.get(ConfigService);
+  configuration.set('REGISTRATION_VERIFICATION_MODE', 'optional');
+  try {
+    const count = deliveries.size;
+    const result = await auth.register({ ...identity, fullName: 'Optional Person', password, confirmPassword: password });
+    assert.deepEqual(result, { verificationRequired: false, challenge: null });
+    assert.equal(deliveries.size, count);
+  } finally { configuration.set('REGISTRATION_VERIFICATION_MODE', 'required'); }
+  const session = await auth.login({ ...identity, password });
+  return { ...identity, session, principal: await auth.authenticate(session.accessToken) };
+}
+
+test('optional email and phone accounts persist no verification proof and work after policy restoration', async () => {
+  for (const identity of [{ email: `optional-${randomUUID()}@example.test` }, { phone: '0987654321' }]) {
+    const u = await createOptional(identity);
+    const account = await db.user.findUnique({ where: { id: u.principal.userId } });
+    assert.equal(account.status, 'ACTIVE'); assert.equal(account.emailVerifiedAt, null); assert.equal(account.phoneVerifiedAt, null);
+    assert.equal(await db.otpChallenge.count({ where: { userId: account.id } }), 0);
+    assert.ok((await auth.refresh(u.session.refreshToken)).accessToken);
+    const c = await auth.requestContactVerification(u.principal);
+    await auth.confirmContactVerification(u.principal, c.challengeId, deliveries.get(c.challengeId).code);
+    const me = await auth.getMe(u.principal);
+    assert.equal(me[identity.email ? 'emailVerifiedAt' : 'phoneVerifiedAt'], clock.now().toISOString());
+    assert.equal(me[identity.email ? 'phoneVerifiedAt' : 'emailVerifiedAt'], null);
+  }
+});
+
+test('deferred verification serializes requests, wrong codes, resends and confirmations in PostgreSQL', async () => {
+  const u = await createOptional(); const count = deliveries.size;
+  const [c, duplicate] = await Promise.all([auth.requestContactVerification(u.principal), auth.requestContactVerification(u.principal)]);
+  assert.deepEqual(duplicate, c); assert.equal(deliveries.size, count + 1);
+  const code = deliveries.get(c.challengeId).code; const wrong = code === '000000' ? '000001' : '000000';
+  await Promise.allSettled(Array.from({ length: 8 }, () => auth.confirmContactVerification(u.principal, c.challengeId, wrong)));
+  assert.equal((await db.otpChallenge.findUnique({ where: { id: c.challengeId } })).failedAttempts, 5);
+  clock.advance(60_000);
+  const sends = await Promise.allSettled([auth.resendContactVerification(u.principal, c.challengeId), auth.resendContactVerification(u.principal, c.challengeId)]);
+  assert.equal(sends.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal((await db.otpChallenge.findUnique({ where: { id: c.challengeId } })).resendCount, 1);
+  const newCode = deliveries.get(c.challengeId).code;
+  const results = await Promise.allSettled([auth.confirmContactVerification(u.principal, c.challengeId, newCode), auth.confirmContactVerification(u.principal, c.challengeId, newCode)]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.response.code, 'AUTH_CONTACT_ALREADY_VERIFIED');
+  assert.equal((await db.user.findUnique({ where: { id: u.principal.userId } })).emailVerifiedAt.toISOString(), clock.now().toISOString());
+  assert.ok((await auth.getMe(u.principal)).emailVerifiedAt);
+});
+
+test('deferred verification rolls back timestamp and consumption together', async () => {
+  const u = await createOptional(); const c = await auth.requestContactVerification(u.principal);
+  const realUow = module.get(AccountUnitOfWork);
+  const failing = {
+    read: work => realUow.read(work),
+    run: (key, work) => realUow.run(key, (accounts, scope) => work(new Proxy(accounts, { get(target, prop) {
+      if (prop === 'verifyContact') return async (...args) => { await target.verifyContact(...args); throw new Error('injected verification failure'); };
+      const value = Reflect.get(target, prop); return typeof value === 'function' ? value.bind(target) : value;
+    } }), scope)),
+  };
+  const service = new AuthApplicationService(failing, module.get(AuthRepository), crypto, clock, {}, module.get(ConfigService));
+  await assert.rejects(service.confirmContactVerification(u.principal, c.challengeId, deliveries.get(c.challengeId).code), /injected verification failure/);
+  assert.equal((await db.otpChallenge.findUnique({ where: { id: c.challengeId } })).consumedAt, null);
+  const account = await db.user.findUnique({ where: { id: u.principal.userId } });
+  assert.equal(account.emailVerifiedAt, null); assert.equal(account.status, 'ACTIVE');
+});
+
+test('deferred OTP cannot cross owners or public routes and is rechecked after revocation', async () => {
+  const a = await createOptional(); const b = await createOptional();
+  const c = await auth.requestContactVerification(a.principal); const code = deliveries.get(c.challengeId).code;
+  await assert.rejects(auth.confirmContactVerification(b.principal, c.challengeId, code), hasCode('AUTH_OTP_INVALID'));
+  await assert.rejects(auth.resendContactVerification(b.principal, c.challengeId), hasCode('AUTH_OTP_INVALID'));
+  await assert.rejects(auth.verifyOtp(c.challengeId, code), hasCode('AUTH_OTP_INVALID'));
+  await assert.rejects(auth.resendOtp(c.challengeId), hasCode('AUTH_OTP_INVALID'));
+  assert.equal((await db.otpChallenge.findUnique({ where: { id: c.challengeId } })).failedAttempts, 0);
+  await auth.logout(a.principal, 'ALL');
+  await assert.rejects(auth.confirmContactVerification(a.principal, c.challengeId, code), hasCode('AUTH_TOKEN_INVALID'));
+  assert.equal((await db.user.findUnique({ where: { id: a.principal.userId } })).emailVerifiedAt, null);
+});
+
+test('unverified active recovery delivers no OTP until contact verification succeeds', async () => {
+  const u = await createOptional(); const count = deliveries.size;
+  const decoy = await auth.forgotPassword({ email: u.email }); assert.equal(deliveries.size, count);
+  await assert.rejects(auth.resetPassword({ challengeId: decoy.challengeId, code: '123456', password, confirmPassword: password }), hasCode('AUTH_OTP_INVALID'));
+  const c = await auth.requestContactVerification(u.principal);
+  await auth.confirmContactVerification(u.principal, c.challengeId, deliveries.get(c.challengeId).code);
+  const recovery = await auth.forgotPassword({ email: u.email }); const id = crypto.openRecovery(recovery.challengeId, clock.now());
+  await auth.resetPassword({ challengeId: recovery.challengeId, code: deliveries.get(id).code, password: 'Changed!234', confirmPassword: 'Changed!234' });
+  await assert.rejects(auth.authenticate(u.session.accessToken), hasCode('AUTH_TOKEN_INVALID'));
+  assert.ok((await auth.login({ email: u.email, password: 'Changed!234' })).accessToken);
+}, { timeout: 10_000 });

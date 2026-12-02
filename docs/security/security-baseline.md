@@ -13,6 +13,18 @@ Status: Foundation v0.1 baseline. This is not a claim of production readiness, r
 - Password, OTP, and refresh-token persistence is hash-only by contract and schema.
 - `.env` and build outputs are ignored; `.env.example` contains local placeholders only.
 
+## Optional contact verification
+
+CCR-007 (Backend/Android approval confirmed 2026-12-02) separates account
+eligibility from contact proof. Optional registration creates an ACTIVE user
+with null contact verification timestamps. Authenticated deferred verification
+derives contact/owner from the live session, enforces persistent OTP limits and
+updates only the proven contact timestamp. Active users with unverified contact
+receive generic decoy password-recovery acknowledgements; reset also checks
+eligibility. This prevents a mistyped/third-party contact from becoming an
+automatic password-recovery path to health data. Pending registration recovery
+remains available before the account can store authenticated health data.
+
 ## Foundation verification
 
 - Environment validation rejects missing PostgreSQL configuration and unsupported non-mock providers.

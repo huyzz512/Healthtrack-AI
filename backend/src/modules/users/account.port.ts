@@ -24,8 +24,9 @@ export interface Identity { email?: string; phone?: string }
 export interface Accounts {
   find(identity: Identity): Promise<Account | null>;
   get(id: string): Promise<Account | null>;
-  create(input: Identity & { fullName: string; passwordHash: string }): Promise<Account>;
+  create(input: Identity & { fullName: string; passwordHash: string; status: 'PENDING_VERIFICATION' | 'ACTIVE' }): Promise<Account>;
   activate(id: string, channel: 'EMAIL' | 'SMS', now: Date): Promise<void>;
+  verifyContact(id: string, channel: 'EMAIL' | 'SMS', now: Date): Promise<void>;
   failures(id: string, count: number, window: Date | null, lockedUntil: Date | null): Promise<void>;
   password(id: string, hash: string, now: Date): Promise<void>;
   rename(id: string, fullName: string): Promise<Account>;

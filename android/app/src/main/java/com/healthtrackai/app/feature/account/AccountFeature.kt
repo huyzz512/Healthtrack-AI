@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import java.time.Instant
 
 private val Teal: Color
     @Composable get() = MaterialTheme.colorScheme.primary
@@ -67,6 +69,7 @@ data class AccountUiState(
     val isSaving: Boolean = false,
     val isSigningOut: Boolean = false,
     val errorMessage: String? = null,
+    val verification: ContactVerificationState = ContactVerificationState(),
 )
 
 sealed interface AccountUiEvent {
@@ -74,6 +77,11 @@ sealed interface AccountUiEvent {
     data object Refresh : AccountUiEvent
     data class SaveFullName(val fullName: String) : AccountUiEvent
     data object SignOut : AccountUiEvent
+    data object RequestVerification : AccountUiEvent
+    data object ResendVerification : AccountUiEvent
+    data object ConfirmVerification : AccountUiEvent
+    data object CancelVerification : AccountUiEvent
+    data class VerificationCodeChanged(val code: String) : AccountUiEvent
 }
 
 sealed interface AccountUiEffect {
@@ -82,11 +90,13 @@ sealed interface AccountUiEffect {
 
 class AccountViewModel(
     private val repository: AuthRepository,
+    private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
     private val effectChannel = Channel<AccountUiEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
+    private var verificationJob: Job? = null
 
     init {
         onEvent(AccountUiEvent.Load)
@@ -97,11 +107,21 @@ class AccountViewModel(
             AccountUiEvent.Load, AccountUiEvent.Refresh -> load()
             is AccountUiEvent.SaveFullName -> saveFullName(event.fullName)
             AccountUiEvent.SignOut -> signOut()
+            AccountUiEvent.RequestVerification -> verifyContact(requestNew = true)
+            AccountUiEvent.ResendVerification -> verifyContact(requestNew = false)
+            AccountUiEvent.ConfirmVerification -> confirmContact()
+            AccountUiEvent.CancelVerification -> cancelVerification()
+            is AccountUiEvent.VerificationCodeChanged -> {
+                if (!_uiState.value.verification.isWorking) updateVerification {
+                    copy(code = event.code.filter { it in '0'..'9' }.take(6), errorMessage = null)
+                }
+            }
         }
     }
 
     private fun load() {
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.isLoading || _uiState.value.isSigningOut || _uiState.value.verification.isWorking) return
+        cancelVerification()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             try {
@@ -131,10 +151,12 @@ class AccountViewModel(
 
     private fun signOut() {
         if (_uiState.value.isSigningOut) return
+        cancelVerification()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSigningOut = true, errorMessage = null)
             try {
                 repository.signOut()
+                _uiState.value = AccountUiState()
                 effectChannel.send(AccountUiEffect.SignedOut(null))
             } catch (failure: AuthFailure) {
                 _uiState.value = AccountUiState(
@@ -142,6 +164,86 @@ class AccountViewModel(
                     errorMessage = failure.message,
                 )
             }
+        }
+    }
+
+    private fun updateVerification(update: ContactVerificationState.() -> ContactVerificationState) {
+        _uiState.value = _uiState.value.copy(verification = _uiState.value.verification.update())
+    }
+
+    private fun cancelVerification() {
+        verificationJob?.cancel()
+        verificationJob = null
+        updateVerification { ContactVerificationState() }
+    }
+
+    private fun verifyContact(requestNew: Boolean) {
+        val state = _uiState.value
+        if (state.user == null || state.isSigningOut || state.isLoading || state.verification.isWorking) return
+        val current = state.verification
+        val challenge = current.challenge
+        if (!requestNew && challenge == null) return
+        val nextAllowed = if (requestNew && challenge != null) current.newRequestAvailableAt() else current.resendAvailableAt()
+        if (nextAllowed != null && now().isBefore(nextAllowed)) return
+        updateVerification { copy(isOpen = true, isWorking = true, code = "", errorMessage = null) }
+        verificationJob = viewModelScope.launch {
+            try {
+                val result = if (requestNew) repository.requestContactVerification()
+                    else repository.resendContactVerification(challenge!!.challengeId)
+                updateVerification { copy(challenge = result, isWorking = false, retryAt = null) }
+            } catch (failure: AuthFailure) {
+                verificationFailure(failure)
+            }
+        }
+    }
+
+    private fun confirmContact() {
+        val state = _uiState.value
+        val verification = state.verification
+        val challenge = verification.challenge ?: return
+        if (state.isSigningOut || verification.isWorking) return
+        if (!Regex("^[0-9]{6}$").matches(verification.code)) {
+            updateVerification { copy(errorMessage = "Mã xác minh cần gồm đúng 6 chữ số.") }
+            return
+        }
+        updateVerification { copy(isWorking = true, errorMessage = null) }
+        verificationJob = viewModelScope.launch {
+            try {
+                if (!repository.confirmContactVerification(challenge.challengeId, verification.code)) throw AuthFailure("SERVER_RESPONSE_INVALID")
+                refreshVerifiedContact()
+            } catch (failure: AuthFailure) {
+                verificationFailure(failure)
+            }
+        }
+    }
+
+    private suspend fun refreshVerifiedContact() {
+        // Clear the entered code even if reloading Me fails after a successful confirmation.
+        updateVerification { ContactVerificationState() }
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        try {
+            val user = repository.currentUser()
+            _uiState.value = _uiState.value.copy(user = user)
+            if (user == null) effectChannel.send(AccountUiEffect.SignedOut("Vui lòng đăng nhập lại."))
+        } finally {
+            _uiState.value = _uiState.value.copy(isLoading = false)
+        }
+    }
+
+    private suspend fun verificationFailure(failure: AuthFailure) {
+        when {
+            failure.code == "AUTH_CONTACT_ALREADY_VERIFIED" -> {
+                try { refreshVerifiedContact() } catch (reloadFailure: AuthFailure) { verificationFailure(reloadFailure) }
+            }
+            failure.httpStatus == 401 || failure.code in setOf("AUTH_REQUIRED", "AUTH_REFRESH_INVALID", "AUTH_TOKEN_INVALID", "AUTH_TOKEN_EXPIRED", "AUTH_ACCOUNT_LOCKED", "AUTH_ACCOUNT_DISABLED") -> {
+                _uiState.value = AccountUiState(errorMessage = failure.message)
+                effectChannel.send(AccountUiEffect.SignedOut(failure.message))
+            }
+            _uiState.value.verification.isOpen -> updateVerification {
+                copy(isWorking = false, errorMessage = failure.message,
+                    retryAt = failure.retryAfterSeconds?.let { now().plusSeconds(it.coerceIn(0, 86_400)) })
+            }
+            else -> _uiState.value = _uiState.value.copy(errorMessage = failure.message)
         }
     }
 }
@@ -289,12 +391,23 @@ private fun AccountScreen(
                                 "Trạng thái điện thoại",
                                 if (user.phoneVerifiedAt != null) "Đã xác minh" else "Chưa xác minh",
                             )
+                            val contactUnverified = if (user.email != null) user.emailVerifiedAt == null
+                                else user.phone != null && user.phoneVerifiedAt == null
+                            if (contactUnverified) {
+                                Text("Xác minh email/số điện thoại để có thể khôi phục mật khẩu.", color = Muted)
+                                Button(
+                                    onClick = { onEvent(AccountUiEvent.RequestVerification) },
+                                    enabled = !state.isSigningOut && !state.verification.isWorking,
+                                ) {
+                                    Text(if (user.email != null) "Xác minh email" else "Xác minh số điện thoại")
+                                }
+                            }
                         }
                     }
                 }
                 item {
                     Text(
-                        "Thông tin cá nhân được tải từ API tài khoản. Chỉ tên hiển thị có thể cập nhật ở phiên bản này.",
+                        "Bạn có thể cập nhật tên hiển thị và xác minh thông tin liên hệ tại đây.",
                         fontSize = 12.sp,
                         color = Muted,
                         lineHeight = 18.sp,
@@ -317,6 +430,10 @@ private fun AccountScreen(
                 }
             }
         }
+    }
+
+    if (state.verification.isOpen && state.user != null) {
+        ContactVerificationDialog(state.verification, onEvent)
     }
 
     if (editDialogVisible && state.user != null) {

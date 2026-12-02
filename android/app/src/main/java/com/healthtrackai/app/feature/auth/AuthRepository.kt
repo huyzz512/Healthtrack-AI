@@ -28,7 +28,10 @@ class AuthFailure(
 
 interface AuthRepository {
     suspend fun signIn(identifier: String, password: String)
-    suspend fun register(fullName: String, identifier: String, password: String, confirmPassword: String): AuthChallengeDto
+    suspend fun register(fullName: String, identifier: String, password: String, confirmPassword: String): RegistrationResultDto
+    suspend fun requestContactVerification(): AuthChallengeDto
+    suspend fun resendContactVerification(challengeId: String): AuthChallengeDto
+    suspend fun confirmContactVerification(challengeId: String, code: String): Boolean
     suspend fun verifyRegistrationOtp(challengeId: String, code: String): Boolean
     suspend fun resendOtp(challengeId: String): AuthChallengeDto
     suspend fun requestPasswordReset(identifier: String): AuthChallengeDto
@@ -65,7 +68,7 @@ class DefaultAuthRepository @Inject constructor(
         identifier: String,
         password: String,
         confirmPassword: String,
-    ): AuthChallengeDto {
+    ): RegistrationResultDto {
         val identity = identityRequest(identifier)
         return requestData {
             api.register(
@@ -77,6 +80,31 @@ class DefaultAuthRepository @Inject constructor(
                     confirmPassword = confirmPassword,
                 ),
             )
+        }.validated()
+    }
+
+    override suspend fun requestContactVerification(): AuthChallengeDto = authenticatedData { authorization ->
+        api.requestContactVerification(authorization, JsonObject(emptyMap()))
+    }
+
+    override suspend fun resendContactVerification(challengeId: String): AuthChallengeDto = authenticatedData { authorization ->
+        api.resendContactVerification(authorization, ChallengeIdRequest(challengeId))
+    }
+
+    override suspend fun confirmContactVerification(challengeId: String, code: String): Boolean = authenticatedData { authorization ->
+        api.confirmContactVerification(authorization, VerifyOtpRequest(challengeId, code))
+    }.verified
+
+    private suspend fun <T> authenticatedData(
+        request: suspend (String) -> Response<com.healthtrackai.app.core.network.contract.ApiDataEnvelope<T>>,
+    ): T {
+        val session = usableSession(readStoredSession() ?: throw AuthFailure("AUTH_REQUIRED"))
+        return try {
+            requestData { request(bearer(session.accessToken)) }
+        } catch (failure: AuthFailure) {
+            if (failure.code !in TOKEN_FAILURES) throw failure
+            val refreshed = refreshSession(session)
+            requestData { request(bearer(refreshed.accessToken)) }
         }
     }
 
@@ -303,6 +331,7 @@ private fun authFailureMessage(code: String): String = when (code) {
     "AUTH_OTP_ATTEMPTS_EXCEEDED" -> "Bạn đã nhập sai OTP quá số lần cho phép."
     "AUTH_OTP_RESEND_LIMIT" -> "Bạn đã yêu cầu gửi lại OTP quá số lần cho phép."
     "AUTH_OTP_UNAVAILABLE" -> "Dịch vụ gửi OTP hiện không khả dụng. Vui lòng thử lại sau."
+    "AUTH_CONTACT_ALREADY_VERIFIED" -> "Thông tin liên hệ đã được xác minh."
     "AUTH_RATE_LIMITED" -> "Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại."
     "AUTH_REFRESH_INVALID", "AUTH_TOKEN_INVALID", "AUTH_TOKEN_EXPIRED", "AUTH_REQUIRED" ->
         "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."

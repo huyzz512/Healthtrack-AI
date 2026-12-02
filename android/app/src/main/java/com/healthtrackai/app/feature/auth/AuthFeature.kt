@@ -182,17 +182,19 @@ class AuthViewModel(
             return
         }
         performRequest {
-            val challenge = repository.register(name, state.identifier, state.password, state.confirmPassword)
+            val result = repository.register(name, state.identifier, state.password, state.confirmPassword).validated()
+            val challenge = result.challenge
             update {
                 copy(
-                    stage = AuthStage.VERIFY_REGISTRATION,
-                    challengeId = challenge.challengeId,
-                    resendAvailableAt = challenge.resendAvailableAt,
-                    resendsRemaining = challenge.resendsRemaining,
+                    stage = if (result.verificationRequired) AuthStage.VERIFY_REGISTRATION else AuthStage.SIGN_IN,
+                    challengeId = challenge?.challengeId,
+                    resendAvailableAt = challenge?.resendAvailableAt,
+                    resendsRemaining = challenge?.resendsRemaining ?: 0,
                     otpCode = "",
                     password = "",
                     confirmPassword = "",
-                    statusMessage = "Đã gửi yêu cầu xác minh. Hãy nhập mã OTP do hệ thống gửi đến bạn.",
+                    statusMessage = if (result.verificationRequired) "Đã gửi yêu cầu xác minh. Hãy nhập mã OTP do hệ thống gửi đến bạn."
+                        else "Đăng ký thành công. Hãy đăng nhập; bạn có thể xác minh liên hệ sau trong mục Tài khoản.",
                 )
             }
         }

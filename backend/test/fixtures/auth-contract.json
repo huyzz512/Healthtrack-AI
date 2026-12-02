@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "status": "CCR-002 backend candidate; Android review pending",
+    "status": "CCR-007 approved by Backend and Android; runtime acceptance tracked separately",
     "synthetic": true,
     "note": "Example credentials and tokens are non-operational. Never use as real credentials."
   },
@@ -12,13 +12,20 @@
   },
   "registrationResponse": {
     "data": {
-      "challengeId": "00000000-0000-4000-8000-000000000001",
-      "expiresAt": "2026-11-25T03:05:00.000Z",
-      "resendAvailableAt": "2026-11-25T03:01:00.000Z",
-      "resendsRemaining": 3
+      "verificationRequired": true,
+      "challenge": {
+        "challengeId": "00000000-0000-4000-8000-000000000001",
+        "expiresAt": "2026-11-25T03:05:00.000Z",
+        "resendAvailableAt": "2026-11-25T03:01:00.000Z",
+        "resendsRemaining": 3
+      }
     }
   },
-  "verifiedResponse": { "data": { "verified": true } },
+  "verifiedResponse": {
+    "data": {
+      "verified": true
+    }
+  },
   "loginResponse": {
     "data": {
       "accessToken": "example-header.example-payload.example-signature",
@@ -44,7 +51,9 @@
     "error": {
       "code": "AUTH_RATE_LIMITED",
       "message": "auth rate limited",
-      "details": { "retryAfterSeconds": 60 },
+      "details": {
+        "retryAfterSeconds": 60
+      },
       "traceId": "example-trace"
     }
   },
@@ -54,6 +63,32 @@
       "message": "auth refresh invalid",
       "details": null,
       "traceId": "example-trace"
+    }
+  },
+  "optionalRegistrationResponse": {
+    "data": {
+      "verificationRequired": false,
+      "challenge": null
+    }
+  },
+  "contactVerificationResponse": {
+    "data": {
+      "challengeId": "00000000-0000-4000-8000-000000000001",
+      "expiresAt": "2026-11-25T03:05:00.000Z",
+      "resendAvailableAt": "2026-11-25T03:01:00.000Z",
+      "resendsRemaining": 3
+    }
+  },
+  "unverifiedMeResponse": {
+    "data": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "fullName": "Test Person",
+      "email": "person@example.test",
+      "phone": null,
+      "emailVerifiedAt": null,
+      "phoneVerifiedAt": null,
+      "createdAt": "2026-11-25T03:00:00.000Z",
+      "updatedAt": "2026-11-25T03:00:00.000Z"
     }
   }
 }

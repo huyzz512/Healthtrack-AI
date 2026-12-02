@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { isEmail } from 'class-validator';
 import { OTP_PROVIDER } from '../../infrastructure/providers/provider.tokens.js';
 import type { OTPProvider } from '../../infrastructure/providers/otp/otp-provider.js';
@@ -12,6 +13,7 @@ import type { Principal } from './auth.crypto.js';
 
 type Registration = Identity & { fullName: string; password: string; confirmPassword: string };
 type ChallengeResult = { challengeId: string; expiresAt: string; resendAvailableAt: string; resendsRemaining: number };
+type RegistrationResult = { verificationRequired: true; challenge: ChallengeResult } | { verificationRequired: false; challenge: null };
 
 @Injectable()
 export class SystemAuthClock extends AuthClock { now(): Date { return new Date(); } }
@@ -29,6 +31,7 @@ export class AuthApplicationService {
     @Inject(AuthCrypto) private readonly crypto: AuthCrypto,
     @Inject(AuthClock) private readonly clock: AuthClock,
     @Inject(OTP_PROVIDER) private readonly otp: OTPProvider,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   private identity(input: Identity): Identity {
@@ -78,22 +81,25 @@ export class AuthApplicationService {
     return false;
   }
 
-  async register(input: Registration): Promise<ChallengeResult> {
+  async register(input: Registration): Promise<RegistrationResult> {
     this.crypto.ready();
     const identity = this.identity(input);
     const fullName = this.name(input.fullName);
     this.password(input.password, input.confirmPassword);
     const passwordHash = await this.crypto.hashPassword(input.password);
+    const verificationRequired = this.config.get<string>('REGISTRATION_VERIFICATION_MODE', 'required') === 'required';
     const pending = unwrap(await this.uow.run(`identity:${identity.email ?? identity.phone}`, async (accounts, scope) => {
       const existing = await accounts.find(identity);
       if (existing) return authError(409, 'AUTH_IDENTITY_UNAVAILABLE');
-      const account = await accounts.create({ ...identity, fullName, passwordHash });
+      const account = await accounts.create({ ...identity, fullName, passwordHash, status: verificationRequired ? 'PENDING_VERIFICATION' : 'ACTIVE' });
+      if (!verificationRequired) return null;
       const pending = this.makeChallenge(account, 'REGISTRATION', this.clock.now());
       await this.repository.in(scope).createChallenge(pending.challenge);
       return pending;
     }));
+    if (!pending) return { verificationRequired: false, challenge: null };
     if (!await this.deliver(pending)) throw authError(503, 'AUTH_OTP_UNAVAILABLE', { challengeId: pending.challenge.id });
-    return this.viewChallenge(pending.challenge);
+    return { verificationRequired: true, challenge: this.viewChallenge(pending.challenge) };
   }
 
   private otpFailure(challenge: Challenge, code: string, now: Date): HttpException | null {
@@ -144,6 +150,76 @@ export class AuthApplicationService {
     }));
     if (!await this.deliver(pending)) throw authError(503, 'AUTH_OTP_UNAVAILABLE', { challengeId });
     return this.viewChallenge(pending.challenge);
+  }
+
+  private contactVerified(account: Account): boolean {
+    return Boolean(account.email ? account.emailVerifiedAt : account.phone && account.phoneVerifiedAt);
+  }
+  private recoveryEligible(account: Account | null): account is Account {
+    return Boolean(account && !account.deletedAt && (account.status === 'PENDING_VERIFICATION' || (account.status === 'ACTIVE' && this.contactVerified(account))));
+  }
+  private async ownedContactChallenge(records: AuthRecords, account: Account, challengeId: string): Promise<Challenge> {
+    const challenge = await records.challenge(challengeId);
+    if (!challenge || challenge.userId !== account.id || challenge.purpose !== 'REGISTRATION' || challenge.channel !== (account.email ? 'EMAIL' : 'SMS')) throw authError(422, 'AUTH_OTP_INVALID');
+    return challenge;
+  }
+  async requestContactVerification(principal: Principal): Promise<ChallengeResult> {
+    this.crypto.ready();
+    const result = await this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
+      const records = this.repository.in(scope);
+      const account = await this.requireSession(accounts, records, principal);
+      if (this.contactVerified(account)) throw authError(409, 'AUTH_CONTACT_ALREADY_VERIFIED');
+      const now = this.clock.now();
+      const old = await records.latest(account.id, 'REGISTRATION');
+      if (old && now.getTime() - (old.expiresAt.getTime() - OTP_MS) < 15 * 60_000) {
+        if (old.consumedAt) throw authError(422, 'AUTH_OTP_INVALID');
+        return { challenge: old, delivery: null };
+      }
+      const pending = this.makeChallenge(account, 'REGISTRATION', now);
+      await records.invalidateChallenges(account.id, 'REGISTRATION', now);
+      await records.createChallenge(pending.challenge);
+      return { challenge: pending.challenge, delivery: pending };
+    });
+    if (result.delivery && !await this.deliver(result.delivery)) throw authError(503, 'AUTH_OTP_UNAVAILABLE', { challengeId: result.challenge.id });
+    return this.viewChallenge(result.challenge);
+  }
+  async resendContactVerification(principal: Principal, challengeId: string): Promise<ChallengeResult> {
+    this.crypto.ready();
+    const pending = await this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
+      const records = this.repository.in(scope);
+      const account = await this.requireSession(accounts, records, principal);
+      const old = await this.ownedContactChallenge(records, account, challengeId);
+      if (this.contactVerified(account)) throw authError(409, 'AUTH_CONTACT_ALREADY_VERIFIED');
+      if (old.consumedAt || (await records.latest(account.id, 'REGISTRATION'))?.id !== old.id) throw authError(422, 'AUTH_OTP_INVALID');
+      if (old.resendCount >= 3) throw authError(422, 'AUTH_OTP_RESEND_LIMIT');
+      const now = this.clock.now();
+      const wait = old.expiresAt.getTime() - OTP_MS + 60_000 - now.getTime();
+      if (wait > 0) throw authError(429, 'AUTH_RATE_LIMITED', { retryAfterSeconds: Math.ceil(wait / 1000) });
+      const code = this.crypto.newCode();
+      const challenge = { ...old, codeHash: this.crypto.codeHash(old.id, code), failedAttempts: 0, resendCount: old.resendCount + 1, expiresAt: new Date(now.getTime() + OTP_MS), invalidatedAt: null };
+      await records.updateChallenge(old.id, { codeHash: challenge.codeHash, failedAttempts: 0, resendCount: challenge.resendCount, expiresAt: challenge.expiresAt, invalidatedAt: null });
+      return { challenge, code, recipient: account.email ?? account.phone! };
+    });
+    if (!await this.deliver(pending)) throw authError(503, 'AUTH_OTP_UNAVAILABLE', { challengeId });
+    return this.viewChallenge(pending.challenge);
+  }
+  async confirmContactVerification(principal: Principal, challengeId: string, code: string) {
+    return unwrap(await this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
+      const records = this.repository.in(scope);
+      const account = await this.requireSession(accounts, records, principal);
+      const challenge = await this.ownedContactChallenge(records, account, challengeId);
+      if (this.contactVerified(account)) return authError(409, 'AUTH_CONTACT_ALREADY_VERIFIED');
+      const now = this.clock.now();
+      const failure = this.otpFailure(challenge, code, now);
+      if (failure) {
+        if (!challenge.consumedAt && !challenge.invalidatedAt && challenge.expiresAt > now && challenge.failedAttempts < 5) await records.updateChallenge(challenge.id, { failedAttempts: challenge.failedAttempts + 1 });
+        return failure;
+      }
+      await accounts.verifyContact(account.id, challenge.channel, now);
+      await records.updateChallenge(challenge.id, { consumedAt: now });
+      await records.invalidateChallenges(account.id, 'REGISTRATION', now);
+      return { verified: true };
+    }));
   }
 
   private accountFailure(account: Account | null): HttpException | null {
@@ -273,10 +349,10 @@ export class AuthApplicationService {
     let id: string = randomUUID();
     // Both paths return fixed-shape encrypted handles; no eligibility detail.
     // Within cooldown return a decoy handle, never reveal an existing challenge.
-    if (account && !account.deletedAt && (account.status === 'ACTIVE' || account.status === 'PENDING_VERIFICATION')) {
+    if (this.recoveryEligible(account)) {
       const pending = await this.uow.run(`account:${account.id}`, async (accounts, scope) => {
         const current = await accounts.get(account.id);
-        if (!current || current.deletedAt || !['ACTIVE', 'PENDING_VERIFICATION'].includes(current.status)) return null;
+        if (!this.recoveryEligible(current)) return null;
         const records = this.repository.in(scope);
         const latest = await records.latest(account.id, 'PASSWORD_RESET');
         if (latest && now.getTime() - latest.createdAt.getTime() < 60_000) return null;
@@ -311,7 +387,7 @@ export class AuthApplicationService {
       const challenge = await records.challenge(id);
       const account = await accounts.get(known.userId);
       const now = this.clock.now();
-      if (!challenge || challenge.purpose !== 'PASSWORD_RESET' || !account || account.deletedAt || !['ACTIVE', 'PENDING_VERIFICATION'].includes(account.status)) return failure();
+      if (!challenge || challenge.purpose !== 'PASSWORD_RESET' || !this.recoveryEligible(account)) return failure();
       if (this.otpFailure(challenge, input.code, now)) {
         if (!challenge.consumedAt && !challenge.invalidatedAt && challenge.expiresAt > now && challenge.failedAttempts < 5) await records.updateChallenge(challenge.id, { failedAttempts: challenge.failedAttempts + 1 });
         return failure();

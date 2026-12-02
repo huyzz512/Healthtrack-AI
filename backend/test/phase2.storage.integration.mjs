@@ -39,10 +39,10 @@ before(async () => {
     .overrideProvider(OTP_PROVIDER).useValue({async deliver(request){deliveries.set(request.challengeId,request);return {accepted:true,provider:'test-only'};}}).compile();
   app=module.createNestApplication({logger:false});configureApplication(app,{error(){}});await app.listen(0,'127.0.0.1');base=await app.getUrl();
   realStorage=module.get(FILE_STORAGE);storageConfig=module.get(ConfigService);
-  const auth=module.get(AuthApplicationService);
+  const auth=module.get(AuthApplicationService); module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE','required');
   async function active(){
     const email=`storage-${randomUUID()}@example.test`,password='StorageTesting!234';
-    const challenge=await auth.register({email,fullName:'Synthetic Storage User',password,confirmPassword:password});
+    const {challenge}=await auth.register({email,fullName:'Synthetic Storage User',password,confirmPassword:password});
     await auth.verifyOtp(challenge.challengeId,deliveries.get(challenge.challengeId).code);return (await auth.login({email,password})).accessToken;
   }
   token=await active();foreign=await active();

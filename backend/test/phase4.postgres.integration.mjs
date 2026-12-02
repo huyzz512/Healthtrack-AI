@@ -32,7 +32,7 @@ const crypto=new AuthCrypto(new ConfigService({JWT_ACCESS_SECRET:randomBytes(48)
 let app,db,module,base,auth,repo,a,b,legacyOwner,notificationCalls=0;
 const original={},migrated={};
 const additions={reminders:['version','deletedAt','idempotencyKey','creationDigest','scheduleContractVersion'],reminder_occurrences:['reminderVersion','actedAt','actionDigest'],water_intake_logs:['version','deletedAt','idempotencyKey','creationDigest','updatedAt'],medication_schedules:[],appointments:[]};
-async function active(){const email=`phase4-${randomUUID()}@example.test`;const challenge=await auth.register({email,fullName:'Synthetic Phase Four',password,confirmPassword:password});await auth.verifyOtp(challenge.challengeId,deliveries.get(challenge.challengeId).code);const session=await auth.login({email,password});return {token:session.accessToken,principal:await auth.authenticate(session.accessToken)};}
+async function active(){const email=`phase4-${randomUUID()}@example.test`;const {challenge}=await auth.register({email,fullName:'Synthetic Phase Four',password,confirmPassword:password});await auth.verifyOtp(challenge.challengeId,deliveries.get(challenge.challengeId).code);const session=await auth.login({email,password});return {token:session.accessToken,principal:await auth.authenticate(session.accessToken)};}
 async function request(path,owner=a,method='GET',input,key){const response=await fetch(`${base}/api/v1/${path}`,{method,headers:{'Content-Type':'application/json',...(owner?{Authorization:`Bearer ${owner.token}`} : {}),...(key?{'Idempotency-Key':key}:{})},...(input===undefined?{}:{body:JSON.stringify(input)})});return {status:response.status,headers:response.headers,body:response.status===204?null:await response.json()};}
 const post=(path,input,owner=a,key=randomUUID())=>request(path,owner,'POST',input,key);
 function ok(r,status=201){assert.equal(r.status,status,JSON.stringify(r.body));return r.body?.data;}
@@ -64,7 +64,7 @@ before(async()=>{
   module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PrismaService).useValue(db).overrideProvider(AuthCrypto).useValue(crypto).overrideProvider(ReminderClock).useValue(clock)
     .overrideProvider(OTP_PROVIDER).useValue({async deliver(r){deliveries.set(r.challengeId,r);return {accepted:true,provider:'test-only'};}})
     .overrideProvider(NOTIFICATION_PROVIDER).useValue({async deliver(){notificationCalls++;throw new Error('synthetic-notifications-unavailable');}}).compile();
-  app=module.createNestApplication({logger:false});configureApplication(app,{error(value){logs.push(value);}});await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService);repo=module.get(RemindersRepository);a=await active();b=await active();
+  app=module.createNestApplication({logger:false});configureApplication(app,{error(value){logs.push(value);}});await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService); module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE','required');repo=module.get(RemindersRepository);a=await active();b=await active();
 },{timeout:30000});
 after(async()=>{await app?.close();await db?.$disconnect();console.log(`Isolated Phase 4 synthetic schema retained: ${schema}`);});
 

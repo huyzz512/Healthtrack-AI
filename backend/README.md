@@ -16,6 +16,11 @@ acceptance remains pending. Other business modules remain Foundation shells.
 
 See [Auth run/handoff guide](../docs/development/backend-auth-handoff.md) for
 secrets, mock OTP limitations, contract and integration instructions.
+
+Approved CCR-007 adds optional registration and voluntary verification from
+Android Account. Local/example configuration uses `REGISTRATION_VERIFICATION_MODE=optional`;
+restart Backend after changing it. See the [CCR-007 handoff](../docs/development/optional-registration-verification.md)
+for the breaking registration response, recovery policy, rollout and verification.
 See [Phase 2 handoff](../docs/development/backend-phase-2-handoff.md) for
 profile versions, multipart/binary formats, retry keys and retention limits.
 See [Phase 3 handoff](../docs/development/backend-phase-3-handoff.md) for
@@ -40,6 +45,14 @@ npm run start:dev
 The process reads configuration from `../.env` when run from the repository root or from `backend/.env` when run inside this directory. Never commit real credentials.
 
 Swagger is exposed at `/api/docs`; the Foundation health endpoint is `GET /api/v1/health`.
+
+Swagger includes synthetic request examples for Phase 1–5. Use **Try it out**
+to load JSON examples, and the **Examples** selector for reminder types. Replace
+credential/token placeholders, resource IDs and expected versions with values
+from your local session. Generate a new `Idempotency-Key` for each intended
+create; retain the key and body for retries. Appointment and occurrence examples
+need times matching the current clock and the saved reminder revision. OTP
+examples do not bypass the mock provider. Example values do not seed database rows.
 
 Database/integration verification additionally requires local PostgreSQL:
 

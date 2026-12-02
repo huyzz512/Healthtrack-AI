@@ -28,7 +28,7 @@ const mood={mood:'HAPPY',note:'Synthetic note',recordedAt:food.consumedAt};
 const password='Phase5Synthetic!234',deliveries=new Map(),logs=[];
 const crypto=new AuthCrypto(new ConfigService({JWT_ACCESS_SECRET:randomBytes(48).toString('hex'),JWT_REFRESH_SECRET:randomBytes(48).toString('hex')}));
 let app,db,module,base,auth,a,b,legacyOwner;const original={},migrated={};
-async function active(){const email=`phase5-${randomUUID()}@example.test`;const c=await auth.register({email,fullName:'Synthetic Phase Five',password,confirmPassword:password});await auth.verifyOtp(c.challengeId,deliveries.get(c.challengeId).code);const session=await auth.login({email,password});return {token:session.accessToken,principal:await auth.authenticate(session.accessToken)};}
+async function active(){const email=`phase5-${randomUUID()}@example.test`;const {challenge:c}=await auth.register({email,fullName:'Synthetic Phase Five',password,confirmPassword:password});await auth.verifyOtp(c.challengeId,deliveries.get(c.challengeId).code);const session=await auth.login({email,password});return {token:session.accessToken,principal:await auth.authenticate(session.accessToken)};}
 async function request(path,owner=a,method='GET',input,key){const r=await fetch(`${base}/api/v1/${path}`,{method,headers:{'Content-Type':'application/json',...(owner?{Authorization:`Bearer ${owner.token}`} : {}),...(key?{'Idempotency-Key':key}:{})},...(input===undefined?{}:{body:JSON.stringify(input)})});return {status:r.status,headers:r.headers,body:r.status===204?null:await r.json()};}
 const post=(path,input,owner=a,key=randomUUID())=>request(path,owner,'POST',input,key);
 function ok(r,status=201){assert.equal(r.status,status,JSON.stringify(r.body));return r.body?.data;}
@@ -53,7 +53,7 @@ before(async()=>{
  db=new PrismaClient({adapter:new PrismaPg({connectionString,max:5},{schema})});
  module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PrismaService).useValue(db).overrideProvider(AuthCrypto).useValue(crypto).overrideProvider(JournalClock).useValue(clock)
   .overrideProvider(OTP_PROVIDER).useValue({async deliver(r){deliveries.set(r.challengeId,r);return {accepted:true,provider:'test-only'};}}).compile();
- app=module.createNestApplication({logger:false});configureApplication(app,{error(value){logs.push(value);}});await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService);a=await active();b=await active();
+ app=module.createNestApplication({logger:false});configureApplication(app,{error(value){logs.push(value);}});await app.listen(0,'127.0.0.1');base=await app.getUrl();auth=module.get(AuthApplicationService); module.get(ConfigService).set('REGISTRATION_VERIFICATION_MODE','required');a=await active();b=await active();
 },{timeout:30000});
 after(async()=>{await app?.close();await db?.$disconnect();console.log(`Isolated Phase 5 synthetic schema retained: ${schema}`);});
 
