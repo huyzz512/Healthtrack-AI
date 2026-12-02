@@ -1,14 +1,6 @@
-package com.healthtrackai.app.model
+package com.healthtrackai.app.ui.screens.insights
 
-data class MockTimelineEntry(
-    val id: Long,
-    val time: String,
-    val title: String,
-    val detail: String,
-    val iconKey: String,
-)
-
-data class MockHealthArticle(
+data class HealthArticle(
     val title: String,
     val summary: String,
     val readingMinutes: Int,
@@ -17,19 +9,8 @@ data class MockHealthArticle(
     val body: String,
 )
 
-val mockTimelineEntries = listOf(
-    MockTimelineEntry(1, "07:30", "Chạy bộ", "30 phút · 3,2 km", "activity"),
-    MockTimelineEntry(2, "08:15", "Bữa sáng", "450 kcal · Bánh mì trứng", "nutrition"),
-    MockTimelineEntry(3, "12:30", "Uống nước", "500 ml", "water"),
-)
-
-val mockWeeklySteps = listOf(5_200, 7_400, 6_100, 8_800, 6_420, 9_300, 7_100)
-val mockWeeklySleep = listOf(6.2f, 7.1f, 6.8f, 7.8f, 7.5f, 8.1f, 7.3f)
-val mockMonthlySteps = listOf(48_200f, 51_400f, 47_900f, 53_100f)
-val mockMonthlySleep = listOf(7.0f, 7.2f, 7.4f, 7.3f)
-
-val mockHealthArticles = listOf(
-    MockHealthArticle(
+val healthArticles = listOf(
+    HealthArticle(
         title = "Bắt đầu ngày mới với vận động nhẹ",
         summary = "Một vài phút giãn cơ giúp cơ thể tỉnh táo hơn.",
         readingMinutes = 4,
@@ -37,7 +18,7 @@ val mockHealthArticles = listOf(
         tintEnd = 0xFFDBEAFE,
         body = "Bạn có thể bắt đầu bằng động tác xoay vai, vươn người và đi bộ nhẹ. Hãy chọn nhịp độ thoải mái, dừng lại nếu thấy khó chịu và duy trì thói quen phù hợp với thể trạng.",
     ),
-    MockHealthArticle(
+    HealthArticle(
         title = "Uống nước đều trong ngày",
         summary = "Chia lượng nước thành những lần uống nhỏ.",
         readingMinutes = 3,
@@ -45,7 +26,7 @@ val mockHealthArticles = listOf(
         tintEnd = 0xFFFCE7F3,
         body = "Đặt nhắc nhở nhẹ nhàng và để nước ở nơi dễ nhìn thấy. Nhu cầu mỗi người khác nhau; hãy điều chỉnh theo hoạt động, thời tiết và hướng dẫn của chuyên gia y tế.",
     ),
-    MockHealthArticle(
+    HealthArticle(
         title = "Tạo thói quen ngủ ổn định",
         summary = "Giữ giờ ngủ và thức dậy nhất quán.",
         readingMinutes = 5,

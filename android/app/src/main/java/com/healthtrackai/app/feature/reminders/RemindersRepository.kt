@@ -1,8 +1,9 @@
 package com.healthtrackai.app.feature.reminders
 
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
-import com.healthtrackai.app.core.network.contract.ApiErrorEnvelope
+import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
+import com.healthtrackai.app.core.network.contract.parseApiFailure
 import com.healthtrackai.app.core.network.ServerTimeProvider
 import com.healthtrackai.app.feature.auth.AuthFailure
 import com.healthtrackai.app.feature.auth.AuthRepository
@@ -18,10 +19,13 @@ import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 
 class RemindersFailure(
-    val code: String,
-    val httpStatus: Int? = null,
+    code: String,
+    httpStatus: Int? = null,
     cause: Throwable? = null,
-) : Exception(remindersFailureMessage(code), cause)
+    traceId: String? = null,
+    details: kotlinx.serialization.json.JsonElement? = null,
+    retryAfterSeconds: Long? = null,
+) : ApiFailure(code, httpStatus, traceId, details, retryAfterSeconds, cause)
 
 private sealed interface PendingResult {
     data class Reminder(val value: ReminderDto) : PendingResult
@@ -65,7 +69,7 @@ class DefaultRemindersRepository @Inject constructor(
     override suspend fun currentAccountId() = execute { authRepository.currentAccountId() }
 
     override suspend fun listReminders(type: String?, status: String?, page: Int) =
-        page { token -> api.listReminders(token, type, status, page) }.also { result ->
+        page { api.listReminders(type, status, page) }.also { result ->
             val accountId = accountId()
             result.data.forEach { localStore.cacheReminder(accountId, it) }
         }
@@ -76,8 +80,8 @@ class DefaultRemindersRepository @Inject constructor(
             var currentPage = 1
             var total = Int.MAX_VALUE
             while (result.size < total) {
-                val response = page { token ->
-                    api.listReminders(token, page = currentPage, pageSize = REMINDER_PAGE_SIZE)
+                val response = page {
+                    api.listReminders(page = currentPage, pageSize = REMINDER_PAGE_SIZE)
                 }
                 if (response.data.isEmpty() && result.size < response.meta.total) {
                     throw RemindersFailure("SERVER_RESPONSE_INVALID")
@@ -105,7 +109,7 @@ class DefaultRemindersRepository @Inject constructor(
     }
 
     override suspend fun getReminder(id: String): ReminderDto =
-        data { token -> api.getReminder(token, id) }.also { localStore.cacheReminder(accountId(), it) }
+        data { api.getReminder(id) }.also { localStore.cacheReminder(accountId(), it) }
 
     override suspend fun updateReminder(id: String, request: JsonObject): ReminderDto {
         val accountId = accountId()
@@ -147,10 +151,10 @@ class DefaultRemindersRepository @Inject constructor(
     }
 
     override suspend fun listOccurrences(reminderId: String?, page: Int) =
-        page { token -> api.listOccurrences(token, reminderId = reminderId, page = page) }
+        page { api.listOccurrences(reminderId = reminderId, page = page) }
 
     override suspend fun listWaterIntakes(from: String?, to: String?, page: Int) =
-        page { token -> api.listWaterIntakes(token, from, to, page) }
+        page { api.listWaterIntakes(from, to, page) }
 
     override suspend fun createWaterIntake(key: String, request: WaterIntakeCreateRequest): WaterIntakeDto {
         val accountId = accountId()
@@ -165,7 +169,7 @@ class DefaultRemindersRepository @Inject constructor(
     }
 
     override suspend fun getWaterIntake(id: String) =
-        data { token -> api.getWaterIntake(token, id) }
+        data { api.getWaterIntake(id) }
 
     override suspend fun updateWaterIntake(id: String, request: WaterIntakePatchRequest): WaterIntakeDto {
         val accountId = accountId()
@@ -195,7 +199,7 @@ class DefaultRemindersRepository @Inject constructor(
     }
 
     override suspend fun waterSummary(date: String, timezone: String, reminderId: String?) =
-        data { token -> api.waterSummary(token, date, timezone, reminderId) }
+        data { api.waterSummary(date, timezone, reminderId) }
 
     override suspend fun cachedReminders(): List<ReminderDto> =
         localStore.cachedReminders(accountId())
@@ -222,57 +226,50 @@ class DefaultRemindersRepository @Inject constructor(
 
     private suspend fun runPending(accountId: String, call: PendingReminderCall): PendingResult = try {
         val result = when (call.kind) {
-            CREATE_REMINDER -> PendingResult.Reminder(data { token ->
+            CREATE_REMINDER -> PendingResult.Reminder(data {
                 api.createReminder(
-                    token,
                     call.idempotencyKey ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                     json.decodeFromString<ReminderCreateRequest>(call.request.toString()),
                 )
             })
-            CREATE_WATER_INTAKE -> PendingResult.WaterIntake(data { token ->
+            CREATE_WATER_INTAKE -> PendingResult.WaterIntake(data {
                 api.createWaterIntake(
-                    token,
                     call.idempotencyKey ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                     json.decodeFromString<WaterIntakeCreateRequest>(call.request.toString()),
                 )
             })
-            UPDATE_REMINDER -> PendingResult.Reminder(data { token ->
+            UPDATE_REMINDER -> PendingResult.Reminder(data {
                 api.updateReminder(
-                    token,
                     call.reminderId ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                     json.decodeFromString<JsonObject>(call.request.toString()),
                 )
             })
             DELETE_REMINDER -> {
-                unit { token ->
+                unit {
                     api.deleteReminder(
-                        token,
                         call.reminderId ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                         json.decodeFromString<ExpectedVersionRequest>(call.request.toString()),
                     )
                 }
                 PendingResult.Completed
             }
-            UPDATE_WATER_INTAKE -> PendingResult.WaterIntake(data { token ->
+            UPDATE_WATER_INTAKE -> PendingResult.WaterIntake(data {
                 api.updateWaterIntake(
-                    token,
                     call.reminderId ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                     json.decodeFromString<WaterIntakePatchRequest>(call.request.toString()),
                 )
             })
             DELETE_WATER_INTAKE -> {
-                unit { token ->
+                unit {
                     api.deleteWaterIntake(
-                        token,
                         call.reminderId ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                         json.decodeFromString<ExpectedVersionRequest>(call.request.toString()),
                     )
                 }
                 PendingResult.Completed
             }
-            REPORT_OCCURRENCE -> PendingResult.Occurrence(data { token ->
+            REPORT_OCCURRENCE -> PendingResult.Occurrence(data {
                 api.reportOccurrence(
-                    token,
                     call.reminderId ?: throw RemindersFailure("LOCAL_DATA_UNAVAILABLE"),
                     json.decodeFromString<OccurrenceReportRequest>(call.request.toString()),
                 )
@@ -298,24 +295,30 @@ class DefaultRemindersRepository @Inject constructor(
     }
 
     private suspend fun <T> data(
-        request: suspend (String) -> Response<ApiDataEnvelope<T>>,
+        request: suspend () -> Response<ApiDataEnvelope<T>>,
     ): T = execute {
         val response = authRepository.authorizedRequest(request)
-        if (!response.isSuccessful) throw failure(response.code(), response.errorBody()?.string())
+        if (!response.isSuccessful) {
+            throw failure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
+        }
         response.body()?.data ?: throw RemindersFailure("SERVER_RESPONSE_INVALID", response.code())
     }
 
     private suspend fun <T> page(
-        request: suspend (String) -> Response<ApiPageEnvelope<T>>,
+        request: suspend () -> Response<ApiPageEnvelope<T>>,
     ): ApiPageEnvelope<T> = execute {
         val response = authRepository.authorizedRequest(request)
-        if (!response.isSuccessful) throw failure(response.code(), response.errorBody()?.string())
+        if (!response.isSuccessful) {
+            throw failure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
+        }
         response.body() ?: throw RemindersFailure("SERVER_RESPONSE_INVALID", response.code())
     }
 
-    private suspend fun unit(request: suspend (String) -> Response<Unit>) = execute {
+    private suspend fun unit(request: suspend () -> Response<Unit>) = execute {
         val response = authRepository.authorizedRequest(request)
-        if (!response.isSuccessful) throw failure(response.code(), response.errorBody()?.string())
+        if (!response.isSuccessful) {
+            throw failure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
+        }
     }
 
     private suspend fun <T> execute(action: suspend () -> T): T = try {
@@ -323,31 +326,29 @@ class DefaultRemindersRepository @Inject constructor(
     } catch (failure: RemindersFailure) {
         throw failure
     } catch (failure: AuthFailure) {
-        throw RemindersFailure(failure.code, failure.httpStatus, failure)
+        throw RemindersFailure(
+            failure.code,
+            failure.httpStatus,
+            failure,
+            failure.traceId,
+            failure.details,
+            failure.retryAfterSeconds,
+        )
     } catch (failure: IOException) {
         throw RemindersFailure("NETWORK_UNAVAILABLE", cause = failure)
     } catch (failure: SerializationException) {
         throw RemindersFailure("SERVER_RESPONSE_INVALID", cause = failure)
     }
 
-    private fun failure(status: Int, body: String?): RemindersFailure {
-        val code = if (body.isNullOrBlank()) {
-            null
-        } else {
-            runCatching { json.decodeFromString<ApiErrorEnvelope>(body).error.code }.getOrNull()
-        }
+    private fun failure(status: Int, body: String?, retryAfterHeader: String?): RemindersFailure {
+        val failure = parseApiFailure(status, body, json, retryAfterHeader)
         return RemindersFailure(
-            code = code ?: when (status) {
-                401 -> "AUTH_TOKEN_INVALID"
-                403 -> "FORBIDDEN_RESOURCE"
-                404 -> "RESOURCE_NOT_FOUND"
-                409 -> "VERSION_CONFLICT"
-                410 -> "RESOURCE_DELETED"
-                413 -> "REQUEST_TOO_LARGE"
-                in 500..599 -> "SERVER_UNAVAILABLE"
-                else -> "REQUEST_REJECTED"
-            },
-            httpStatus = status,
+            code = failure.code,
+            httpStatus = failure.httpStatus,
+            cause = failure,
+            traceId = failure.traceId,
+            details = failure.details,
+            retryAfterSeconds = failure.retryAfterSeconds,
         )
     }
 
@@ -380,23 +381,3 @@ private fun PendingResult.requireWaterIntake(): WaterIntakeDto =
 
 private fun PendingResult.requireOccurrence(): ReminderOccurrenceDto =
     (this as? PendingResult.Occurrence)?.value ?: throw RemindersFailure("SERVER_RESPONSE_INVALID")
-
-private fun remindersFailureMessage(code: String): String = when (code) {
-    "AUTH_REQUIRED", "AUTH_TOKEN_INVALID", "AUTH_TOKEN_EXPIRED", "AUTH_REFRESH_INVALID" ->
-        "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-    "NETWORK_UNAVAILABLE" -> "Không thể kết nối máy chủ. Dữ liệu chưa được đồng bộ."
-    "OPERATION_PENDING" -> "Đã lưu yêu cầu được mã hóa trên thiết bị; sẽ gửi lại khi bạn đồng bộ."
-    "LOCAL_DATA_UNAVAILABLE" -> "Không thể đọc dữ liệu nhắc lịch đã mã hóa. Dữ liệu vẫn được giữ nguyên."
-    "SERVER_UNAVAILABLE", "DATABASE_UNAVAILABLE" -> "Máy chủ tạm thời không khả dụng. Vui lòng thử lại."
-    "SERVER_RESPONSE_INVALID" -> "Máy chủ trả về dữ liệu không hợp lệ."
-    "VERSION_CONFLICT" -> "Dữ liệu đã thay đổi ở nơi khác. Hãy tải lại trước khi sửa."
-    "IDEMPOTENCY_CONFLICT" -> "Yêu cầu trước đó có dữ liệu khác. Hãy tải lại và thử lại."
-    "RESOURCE_DELETED" -> "Bản ghi này đã được xóa trên máy chủ."
-    "RESOURCE_NOT_FOUND" -> "Không tìm thấy bản ghi hoặc bạn không có quyền truy cập."
-    "FORBIDDEN_RESOURCE" -> "Bản ghi cần được xem xét trước khi có thể thực hiện thao tác này."
-    "REMINDER_INVALID_SCHEDULE" -> "Lịch nhắc không hợp lệ hoặc thời điểm không còn phù hợp."
-    "WATER_INTAKE_INVALID" -> "Lượng nước hoặc ngày được chọn không hợp lệ."
-    "VALIDATION_FAILED" -> "Thông tin chưa hợp lệ. Hãy kiểm tra lại các trường."
-    "REQUEST_TOO_LARGE" -> "Dữ liệu gửi lên vượt quá giới hạn cho phép."
-    else -> "Không thể hoàn tất thao tác. Vui lòng thử lại."
-}

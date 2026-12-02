@@ -32,8 +32,8 @@ class SessionStorageException(cause: Throwable? = null) : Exception(
 @Singleton
 class EncryptedSessionStore @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) {
-    suspend fun read(): StoredSession? {
+) : SessionStore {
+    override suspend fun read(): StoredSession? {
         return try {
             val preferences = dataStore.data.first()
             val storedValues = listOf(
@@ -57,7 +57,7 @@ class EncryptedSessionStore @Inject constructor(
         }
     }
 
-    suspend fun write(session: StoredSession) {
+    override suspend fun write(session: StoredSession) {
         try {
             val encryptedAccess = encrypt(session.accessToken)
             val encryptedRefresh = encrypt(session.refreshToken)
@@ -74,7 +74,7 @@ class EncryptedSessionStore @Inject constructor(
         }
     }
 
-    suspend fun readAccountId(): String? {
+    override suspend fun readAccountId(): String? {
         return try {
             dataStore.data.first()[ACCOUNT_ID]?.let(::decrypt)
         } catch (failure: SessionStorageException) {
@@ -84,7 +84,7 @@ class EncryptedSessionStore @Inject constructor(
         }
     }
 
-    suspend fun writeAccountId(accountId: String) {
+    override suspend fun writeAccountId(accountId: String) {
         try {
             dataStore.edit { preferences -> preferences[ACCOUNT_ID] = encrypt(accountId) }
         } catch (failure: SessionStorageException) {
@@ -94,7 +94,7 @@ class EncryptedSessionStore @Inject constructor(
         }
     }
 
-    suspend fun clear() {
+    override suspend fun clear() {
         try {
             dataStore.edit { preferences ->
                 preferences.remove(ACCESS_TOKEN)

@@ -1,12 +1,13 @@
 # [CONTRACT] CCR-003 — Health Profile & Medical Records
 
-Status: **BACKEND IMPLEMENTATION AUTHORIZED — Android review pending — 2026-11-30**.
+Status: **BACKEND IMPLEMENTATION AUTHORIZED — ANDROID APPROVED — 2026-12-02**.
 
 After the kickoff/gate report and concrete contract/schema proposals, the user
 explicitly instructed "triển khai phase 2". This authorizes this Backend
-candidate and its additive migration/design. It does not record Android approval,
-a new jointly released contract, or joint Phase 2 acceptance. The implementation
-retains completed and uncertain upload objects privately; same-key recovery
+candidate and its additive migration/design. The Android Owner subsequently
+confirmed review and approval of CCR-003 against this document and
+`docs/api/openapi.json` on 2026-12-02. This records Android contract approval,
+not joint runtime acceptance. The implementation retains completed and uncertain upload objects privately; same-key recovery
 repeats only identical bytes. No online orphan purge or retention duration is
 introduced. This refines the initial cleanup proposal to avoid deleting an
 object while a timed-out storage write might still finish.
@@ -23,7 +24,7 @@ Migration: DB-P2-001 additive migration authorized for Backend candidate; local 
 Backward compatibility: Retain existing routes/envelopes/enums; no change to released auth behavior
 Tests required: Ownership, validation, versions, upload limits/content, retry/failure recovery, PostgreSQL, contract/OpenAPI, Android
 Backend approval: User explicitly instructed implementation after the proposal/gate report on 2026-11-30
-Android approval: PENDING; incoming Android commits do not constitute CCR-003 approval
+Android approval: APPROVED by Android Owner on 2026-12-02; confirmation referenced this CCR and generated OpenAPI
 ```
 
 Source traceability and the implementation sequence are in the
@@ -219,4 +220,4 @@ parser/scanner dependency requires its own documented review.
 Backend updates the candidate notice, changelog, generated OpenAPI, synthetic
 fixtures and tests together. Android mock/UI changes remain the collaborator's
 work; use backend/test/fixtures/phase2-contract.json for their review. Neither
-this implementation nor passing Backend checks records Android approval.
+this implementation nor passing Backend checks alone records joint runtime acceptance.

@@ -6,7 +6,25 @@ import com.healthtrackai.app.feature.auth.AuthApi
 import com.healthtrackai.app.feature.bodymetrics.BodyMetricsApi
 import com.healthtrackai.app.feature.bodymetrics.BodyMetricsRepository
 import com.healthtrackai.app.feature.bodymetrics.DefaultBodyMetricsRepository
+import com.healthtrackai.app.feature.healthprofile.HealthProfileApi
+import com.healthtrackai.app.feature.healthprofile.HealthProfileRepository
+import com.healthtrackai.app.feature.healthprofile.DefaultHealthProfileRepository
+import com.healthtrackai.app.feature.medicalrecords.DefaultMedicalRecordsRepository
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsApi
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsFileCache
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsCache
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsRepository
+import com.healthtrackai.app.feature.mood.DefaultMoodRepository
+import com.healthtrackai.app.feature.mood.MoodApi
+import com.healthtrackai.app.feature.mood.MoodRepository
+import com.healthtrackai.app.feature.nutrition.DefaultNutritionRepository
+import com.healthtrackai.app.feature.nutrition.NutritionApi
+import com.healthtrackai.app.feature.nutrition.NutritionRepository
+import com.healthtrackai.app.feature.journals.JournalPendingStore
 import com.healthtrackai.app.feature.reminders.RemindersApi
+import com.healthtrackai.app.feature.vitals.DefaultVitalSignsRepository
+import com.healthtrackai.app.feature.vitals.VitalSignsApi
+import com.healthtrackai.app.feature.vitals.VitalSignsRepository
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -33,11 +51,15 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(serverTimeProvider: ServerTimeProvider): OkHttpClient =
+    fun provideOkHttpClient(
+        serverTimeProvider: ServerTimeProvider,
+        authorizationHeaderInterceptor: AuthorizationHeaderInterceptor,
+    ): OkHttpClient =
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(authorizationHeaderInterceptor)
             .addNetworkInterceptor { chain ->
                 val requestStartedAtMillis = System.currentTimeMillis()
                 val response = chain.proceed(chain.request())
@@ -86,5 +108,84 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideHealthProfileApi(retrofit: Retrofit): HealthProfileApi =
+        retrofit.create(HealthProfileApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideHealthProfileRepository(
+        api: HealthProfileApi,
+        authRepository: AuthRepository,
+        json: Json,
+        serverTimeProvider: ServerTimeProvider,
+    ): HealthProfileRepository = DefaultHealthProfileRepository(api, authRepository, json, serverTimeProvider)
+
+    @Provides
+    @Singleton
+    fun provideMedicalRecordsApi(retrofit: Retrofit): MedicalRecordsApi =
+        retrofit.create(MedicalRecordsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideMedicalRecordsRepository(
+        api: MedicalRecordsApi,
+        authRepository: AuthRepository,
+        json: Json,
+        serverTimeProvider: ServerTimeProvider,
+        fileCache: MedicalRecordsFileCache,
+    ): MedicalRecordsRepository =
+        DefaultMedicalRecordsRepository(api, authRepository, json, serverTimeProvider, fileCache)
+
+    @Provides
+    @Singleton
+    fun provideMedicalRecordsCache(fileCache: MedicalRecordsFileCache): MedicalRecordsCache = fileCache
+
+    @Provides
+    @Singleton
+    fun provideNutritionApi(retrofit: Retrofit): NutritionApi =
+        retrofit.create(NutritionApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideNutritionRepository(
+        api: NutritionApi,
+        authRepository: AuthRepository,
+        journalPendingStore: JournalPendingStore,
+        json: Json,
+        serverTimeProvider: ServerTimeProvider,
+    ): NutritionRepository =
+        DefaultNutritionRepository(api, authRepository, journalPendingStore, json, serverTimeProvider)
+
+    @Provides
+    @Singleton
+    fun provideMoodApi(retrofit: Retrofit): MoodApi = retrofit.create(MoodApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideMoodRepository(
+        api: MoodApi,
+        authRepository: AuthRepository,
+        journalPendingStore: JournalPendingStore,
+        json: Json,
+        serverTimeProvider: ServerTimeProvider,
+    ): MoodRepository =
+        DefaultMoodRepository(api, authRepository, journalPendingStore, json, serverTimeProvider)
+
+    @Provides
+    @Singleton
     fun provideRemindersApi(retrofit: Retrofit): RemindersApi = retrofit.create(RemindersApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideVitalSignsApi(retrofit: Retrofit): VitalSignsApi =
+        retrofit.create(VitalSignsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideVitalSignsRepository(
+        api: VitalSignsApi,
+        authRepository: AuthRepository,
+        json: Json,
+        serverTimeProvider: ServerTimeProvider,
+    ): VitalSignsRepository = DefaultVitalSignsRepository(api, authRepository, json, serverTimeProvider)
 }

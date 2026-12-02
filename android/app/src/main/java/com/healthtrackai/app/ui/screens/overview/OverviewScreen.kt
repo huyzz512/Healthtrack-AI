@@ -62,7 +62,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,16 +84,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.healthtrackai.app.core.presentation.FoundationFeature
+import com.healthtrackai.app.core.presentation.availability
 import com.healthtrackai.app.core.presentation.AnimatedCounter
 import com.healthtrackai.app.core.presentation.animateFromZeroFloatAsState
 import com.healthtrackai.app.core.presentation.bouncyClick
 import com.healthtrackai.app.core.presentation.formatVietnameseInteger
 import com.healthtrackai.app.ui.components.ConfettiCelebration
-import com.healthtrackai.app.ui.components.HealthCoachSheet
-import com.healthtrackai.app.ui.components.PulseSimulatorSheet
 import com.healthtrackai.app.feature.dashboard.DashboardUiEvent
 import com.healthtrackai.app.feature.dashboard.DashboardUiState
 import com.healthtrackai.app.feature.dashboard.BackendStatus
+import com.healthtrackai.app.feature.mood.moodTypeLabel
+import com.healthtrackai.app.feature.nutrition.formatFoodDecimal
 import com.healthtrackai.app.feature.reminders.RemindersUiEvent
 import com.healthtrackai.app.feature.reminders.RemindersUiState
 import java.time.LocalDate
@@ -128,25 +128,13 @@ fun OverviewScreen(
     modifier: Modifier = Modifier,
 ) {
     var quickAddVisible by remember { mutableStateOf(false) }
-    var selectedQuickAdd by remember { mutableStateOf<String?>(null) }
-    var steps by remember { mutableStateOf(6_420) }
-    var sleepMinutes by remember { mutableStateOf(450) }
-    var mood by remember { mutableStateOf("Tích cực") }
     var weightDialogVisible by remember { mutableStateOf(false) }
     var heightInput by remember { mutableStateOf("") }
     var weightInput by remember { mutableStateOf("") }
     var weightInputError by remember { mutableStateOf(false) }
-    var heartRateSheetVisible by remember { mutableStateOf(false) }
-    var aiCoachVisible by remember { mutableStateOf(false) }
     var celebrationActive by remember { mutableStateOf(false) }
-    var stepGoalCelebrated by remember { mutableStateOf(false) }
     var previousServerWaterTotal by remember { mutableStateOf<Long?>(null) }
-    var reminderDialogVisible by remember { mutableStateOf(false) }
-    var reminderInput by remember { mutableStateOf("") }
-    var reminderInputError by remember { mutableStateOf(false) }
-    var savedReminder by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     LaunchedEffect(reminderState?.waterSummary?.totalAmountMl, reminderState?.waterSummary?.targetAmountMl) {
         val total = reminderState?.waterSummary?.totalAmountMl
@@ -165,9 +153,14 @@ fun OverviewScreen(
             onReminderEvent?.invoke(RemindersUiEvent.ClearMessage)
         }
     }
-    val quickActions = listOf(
-        QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, Color(0xFF2563EB)) {
-            onReminderEvent?.invoke(RemindersUiEvent.AddWater(250))
+    val quickActions = listOfNotNull(
+        if (onReminderEvent != null) {
+            QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, Color(0xFF2563EB)) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                onReminderEvent(RemindersUiEvent.AddWater(250))
+            }
+        } else {
+            null
         },
         QuickAction("+ Ghi cân nặng", Icons.Rounded.MonitorWeight, Teal) {
             heightInput = state.latestBodyMetric?.heightCm?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
@@ -175,12 +168,11 @@ fun OverviewScreen(
             weightInputError = false
             weightDialogVisible = true
         },
-        QuickAction("Đo nhịp tim", Icons.Rounded.FavoriteBorder, Color(0xFFE11D48)) {
-            heartRateSheetVisible = true
+        QuickAction("+ Ghi bữa ăn", Icons.Rounded.Restaurant, Color(0xFF2563EB)) {
+            onNavigate(FoundationFeature.Nutrition)
         },
-        QuickAction("Thêm nhắc nhở", Icons.Rounded.NotificationsActive, Color(0xFFD97706)) {
-            reminderInputError = false
-            reminderDialogVisible = true
+        QuickAction("+ Ghi tâm trạng", Icons.Rounded.Mood, Color(0xFF059669)) {
+            onNavigate(FoundationFeature.Mood)
         },
     )
 
@@ -197,40 +189,97 @@ fun OverviewScreen(
                     onRetry = { onEvent(DashboardUiEvent.Retry) },
                 )
             }
-            item { AiInsightCard(onAskAi = { aiCoachVisible = true }) }
+            item {
+                AiInsightCard(onAskAi = { onNavigate(FoundationFeature.AiAssistant) })
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricCard(
                             title = "Hoạt động",
-                            value = formatVietnameseInteger(steps),
-                            subtitle = "/ 8.000 bước",
+                            value = FoundationFeature.Activity.availability()?.status?.label ?: "Chưa có dữ liệu",
+                            subtitle = null,
                             icon = Icons.AutoMirrored.Rounded.DirectionsRun,
                             background = metricCardColor(Color(0xFFFFF1F2), Color(0xFF3B1020)),
                             accent = metricAccentColor(Color(0xFFE11D48), Color(0xFFFB7185)),
-                            progress = (steps / 8_000f).coerceIn(0f, 1f),
+                            progress = null,
                             modifier = Modifier.weight(1f),
-                            animatedValue = steps,
                         ) { onNavigate(FoundationFeature.Activity) }
-                        MetricCard("Tâm trạng", mood, null, Icons.Rounded.Mood, metricCardColor(Color(0xFFECFDF5), Color(0xFF103227)), metricAccentColor(Color(0xFF059669), Color(0xFF34D399)), null, Modifier.weight(1f), badge = "Ổn định") { onNavigate(FoundationFeature.Mood) }
+                        val moodValue = when {
+                            state.isAuthenticated == false -> "Chưa đăng nhập"
+                            state.todayMood != null -> {
+                                if (state.todayMood.entryCount > 0) {
+                                    state.todayMood.latestMood?.let(::moodTypeLabel) ?: "Không xác định"
+                                } else {
+                                    "Chưa ghi"
+                                }
+                            }
+                            state.isLoadingMood -> "Đang tải…"
+                            state.moodError != null -> "Chưa tải được"
+                            else -> "Chưa ghi"
+                        }
+                        val moodSubtitle = when {
+                            state.isAuthenticated == false -> "Đăng nhập để ghi tâm trạng"
+                            state.todayMood != null && state.todayMood.entryCount > 0 ->
+                                "${state.todayMood.entryCount} lần hôm nay"
+                            state.todayMood != null -> "Chạm để ghi nhận"
+                            else -> state.moodError
+                        }
+                        MetricCard(
+                            title = "Tâm trạng",
+                            value = moodValue,
+                            subtitle = moodSubtitle,
+                            icon = Icons.Rounded.Mood,
+                            background = metricCardColor(Color(0xFFECFDF5), Color(0xFF103227)),
+                            accent = metricAccentColor(Color(0xFF059669), Color(0xFF34D399)),
+                            progress = null,
+                            modifier = Modifier.weight(1f),
+                        ) { onNavigate(FoundationFeature.Mood) }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val waterSummary = reminderState?.waterSummary
+                        val waterProgress = waterSummary?.let { summary ->
+                            val goal = summary.targetAmountMl
+                            if (goal != null && goal > 0) (summary.totalAmountMl.toFloat() / goal).coerceIn(0f, 1f) else null
+                        }
+                        val waterSubtitle = waterSummary?.let { summary ->
+                            val goal = summary.targetAmountMl
+                            if (goal != null) {
+                                "Nước: ${formatVietnameseInteger(summary.totalAmountMl.toInt())}/${formatVietnameseInteger(goal)} ml"
+                            } else {
+                                "Nước: ${formatVietnameseInteger(summary.totalAmountMl.toInt())} ml"
+                            }
+                        }
+                        val nutritionValue = when {
+                            state.isAuthenticated == false -> "Chưa đăng nhập"
+                            state.foodSummary != null -> "${formatFoodDecimal(state.foodSummary.totalCaloriesKcal)} kcal"
+                            state.isLoadingFoodSummary -> "Đang tải…"
+                            state.foodSummaryError != null -> "Chưa tải được"
+                            else -> "Chưa có dữ liệu"
+                        }
+                        val mealPart = state.foodSummary?.let { "${it.entryCount} bữa" }
+                        val nutritionSubtitle = listOfNotNull(mealPart, waterSubtitle)
+                            .joinToString(" · ")
+                            .ifBlank { state.foodSummaryError }
                         MetricCard(
                             title = "Dinh dưỡng",
-                            value = "1.450",
-                            subtitle = "/ 2.000 kcal",
+                            value = nutritionValue,
+                            subtitle = nutritionSubtitle,
                             icon = Icons.Rounded.Restaurant,
                             background = metricCardColor(Color(0xFFEFF6FF), Color(0xFF112742)),
                             accent = metricAccentColor(Color(0xFF2563EB), Color(0xFF60A5FA)),
-                            progress = .725f,
+                            progress = waterProgress,
                             modifier = Modifier.weight(1f),
-                            animatedValue = 1_450,
                         ) { onNavigate(FoundationFeature.Nutrition) }
-                        SleepMetricCard(
-                            sleepMinutes,
-                            Modifier.weight(1f),
-                            metricCardColor(Color(0xFFF5F3FF), Color(0xFF24193B)),
-                            metricAccentColor(Color(0xFF7C3AED), Color(0xFFA78BFA)),
+                        MetricCard(
+                            title = "Giấc ngủ",
+                            value = FoundationFeature.Sleep.availability()?.status?.label ?: "Chưa có dữ liệu",
+                            subtitle = null,
+                            icon = Icons.Rounded.Bedtime,
+                            background = metricCardColor(Color(0xFFF5F3FF), Color(0xFF24193B)),
+                            accent = metricAccentColor(Color(0xFF7C3AED), Color(0xFFA78BFA)),
+                            progress = null,
+                            modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Sleep) }
                     }
                 }
@@ -270,23 +319,24 @@ fun OverviewScreen(
                             listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { "Số đo đã đồng bộ từ máy chủ" }
                         } ?: if (state.isLoadingBodyMetric) {
                             "Đang tải số đo từ máy chủ..."
+                        } else if (state.bodyMetricError != null) {
+                            "Không tải được số đo từ máy chủ"
                         } else {
                             "Chưa có số đo trên máy chủ"
                         }
                         QuickAccessRow("Chỉ số cơ thể", bodyMetricSubtitle, Icons.Rounded.Straighten, Color(0xFF2563EB), Color(0xFFEFF6FF), "Xem") { onNavigate(FoundationFeature.BodyMetrics) }
                         DividerInset()
-                        QuickAccessRow("Dấu hiệu sinh tồn", "Nhịp tim, huyết áp, SpO2", Icons.Rounded.FavoriteBorder, Color(0xFFE11D48), Color(0xFFFFF1F2), "Cập nhật") { onNavigate(FoundationFeature.Vitals) }
+                        QuickAccessRow("Dấu hiệu sinh tồn", FoundationFeature.Vitals.availability()?.status?.label.orEmpty(), Icons.Rounded.FavoriteBorder, Color(0xFFE11D48), Color(0xFFFFF1F2), "Xem") { onNavigate(FoundationFeature.Vitals) }
                         DividerInset()
-                        QuickAccessRow("Hồ sơ y tế", "Đơn thuốc, lịch sử khám, dị ứng", Icons.Rounded.MedicalInformation, Color(0xFF0F766E), Color(0xFFCCFBF1), "Xem") { onNavigate(FoundationFeature.MedicalRecords) }
+                        QuickAccessRow("Hồ sơ y tế", FoundationFeature.MedicalRecords.availability()?.status?.label.orEmpty(), Icons.Rounded.MedicalInformation, Color(0xFF0F766E), Color(0xFFCCFBF1), "Xem") { onNavigate(FoundationFeature.MedicalRecords) }
                         DividerInset()
-                        QuickAccessRow("Health Connect", "Quản lý nguồn dữ liệu sức khỏe", Icons.Rounded.HealthAndSafety, Color(0xFF0F766E), Color(0xFFECFDF5), "Kết nối") { onNavigate(FoundationFeature.HealthConnect) }
+                        QuickAccessRow("Health Connect", FoundationFeature.HealthConnect.availability()?.status?.label.orEmpty(), Icons.Rounded.HealthAndSafety, Color(0xFF0F766E), Color(0xFFECFDF5), "Xem") { onNavigate(FoundationFeature.HealthConnect) }
                     }
                 }
             }
             item {
                 Text(
-                    savedReminder?.let { "Nhắc nhở mẫu: $it" }
-                        ?: "Nước uống và số đo cơ thể đồng bộ từ máy chủ; bước chân, calo, giấc ngủ, tâm trạng và dinh dưỡng là dữ liệu mẫu.",
+                    "Dinh dưỡng, tâm trạng, nước uống và số đo cơ thể được đồng bộ từ máy chủ. Các mục chưa có API hiển thị trạng thái chưa khả dụng.",
                     Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     fontSize = 11.sp,
                     color = Muted,
@@ -306,37 +356,41 @@ fun OverviewScreen(
         ModalBottomSheet(onDismissRequest = { quickAddVisible = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ghi nhanh sức khỏe", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Ly nước được đồng bộ với máy chủ; các mục còn lại là dữ liệu mẫu.", color = Muted)
-                listOf("Bước chân", "Ly nước", "Giấc ngủ", "Tâm trạng").forEach { option ->
-                    Button(onClick = {
-                        when (option) {
-                            "Bước chân" -> {
-                                val previousSteps = steps
-                                steps = (steps + 500).coerceAtMost(12_000)
-                                if (previousSteps < 8_000 && steps >= 8_000 && !stepGoalCelebrated) {
-                                    stepGoalCelebrated = true
-                                    celebrationActive = true
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("Chúc mừng! Bạn đã hoàn thành mục tiêu bước chân.")
-                                    }
-                                }
-                            }
-                            "Ly nước" -> {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                                onReminderEvent?.invoke(RemindersUiEvent.AddWater(250))
-                            }
-                            "Giấc ngủ" -> sleepMinutes = (sleepMinutes + 30).coerceAtMost(12 * 60)
-                            else -> mood = if (mood == "Tích cực") "Thư thái" else "Tích cực"
-                        }
-                        selectedQuickAdd = if (option == "Ly nước") null else option
+                Text("Các thao tác bên dưới lưu dữ liệu lên máy chủ.", color = Muted)
+                if (onReminderEvent != null) {
+                    Button(
+                        onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            onReminderEvent(RemindersUiEvent.AddWater(250))
+                            quickAddVisible = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Teal,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Text("+250 ml nước")
+                    }
+                }
+                Button(
+                    onClick = {
                         quickAddVisible = false
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (option == "Ly nước") Teal else MaterialTheme.colorScheme.surfaceVariant, contentColor = if (option == "Ly nước") MaterialTheme.colorScheme.onPrimary else Ink)) { Text(option) }
+                        heightInput = state.latestBodyMetric?.heightCm?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
+                        weightInput = state.latestBodyMetric?.weightKg?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
+                        weightInputError = false
+                        weightDialogVisible = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = Ink,
+                    ),
+                ) {
+                    Text("Ghi cân nặng")
                 }
             }
         }
-    }
-    selectedQuickAdd?.let { label ->
-        AlertDialog(onDismissRequest = { selectedQuickAdd = null }, title = { Text("Đã cập nhật") }, text = { Text("Số liệu mẫu đã được cập nhật ngay trên giao diện.") }, confirmButton = { TextButton(onClick = { selectedQuickAdd = null }) { Text("Đóng") } })
     }
 
     if (weightDialogVisible) {
@@ -389,43 +443,6 @@ fun OverviewScreen(
         )
     }
 
-    if (reminderDialogVisible) {
-        AlertDialog(
-            onDismissRequest = { reminderDialogVisible = false },
-            title = { Text("Thêm nhắc nhở") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tạo một nhắc nhở mẫu trên giao diện.", color = Muted)
-                    OutlinedTextField(
-                        value = reminderInput,
-                        onValueChange = { reminderInput = it; reminderInputError = false },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Nội dung nhắc nhở") },
-                        isError = reminderInputError,
-                    )
-                    if (reminderInputError) Text("Vui lòng nhập nội dung nhắc nhở.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val reminder = reminderInput.trim()
-                    if (reminder.isNotEmpty()) {
-                        savedReminder = reminder
-                        reminderInput = ""
-                        reminderDialogVisible = false
-                        scope.launch { snackbarHostState.showSnackbar("Đã thêm nhắc nhở mẫu: $reminder") }
-                    } else {
-                        reminderInputError = true
-                    }
-                }) { Text("Tạo nhắc nhở") }
-            },
-            dismissButton = { TextButton(onClick = { reminderDialogVisible = false }) { Text("Hủy") } },
-        )
-    }
-
-    if (heartRateSheetVisible) PulseSimulatorSheet(onDismiss = { heartRateSheetVisible = false })
-    if (aiCoachVisible) HealthCoachSheet(onDismiss = { aiCoachVisible = false })
 }
 
 @Composable
@@ -502,13 +519,13 @@ private fun AiInsightCard(onAskAi: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(.85f), modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) } }
-                Text("Gợi ý từ HealthTrack AI", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Trợ lý HealthTrack AI", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(.85f)) { Text("Dữ liệu mẫu", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Teal, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(.85f)) { Text("Chưa khả dụng", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Teal, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bạn đã đạt 75% mục tiêu vận động. Hãy uống đủ nước và nghỉ ngơi đúng giờ nhé!", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextButton(onClick = onAskAi) { Text("Hỏi AI", maxLines = 1) }
+            Text("Chưa có API để tạo phân tích cá nhân hóa. Không có khuyến nghị tự động.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextButton(onClick = onAskAi) { Text("Chi tiết", maxLines = 1) }
         }
     }
 }
@@ -556,23 +573,6 @@ private fun MetricCard(
             if (progress != null) {
                 val animatedProgress by animateFromZeroFloatAsState(progress, label = "metric-progress-$title")
                 LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape), color = accent, trackColor = accent.copy(.14f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SleepMetricCard(sleepMinutes: Int, modifier: Modifier, background: Color, accent: Color, onClick: () -> Unit) {
-    Card(modifier = modifier.height(138.dp).bouncyClick(onClick), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = background), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(.16f))) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(.12f), modifier = Modifier.size(29.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Bedtime, null, tint = accent, modifier = Modifier.size(18.dp)) } }
-                Text("Giấc ngủ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink)
-            }
-            Text("${sleepMinutes / 60}g ${sleepMinutes % 60}p", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = accent)
-            Text("Chất lượng tốt · 85%", fontSize = 10.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                listOf(11, 20, 15, 17).forEach { height -> Box(Modifier.weight(1f).height(height.dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(accent.copy(.65f))) }
             }
         }
     }

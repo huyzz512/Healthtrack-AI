@@ -1,30 +1,50 @@
 package com.healthtrackai.app.feature.vitals
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.healthtrackai.app.core.presentation.FoundationFeature
-import com.healthtrackai.app.core.presentation.FoundationFeatureRoute
-import com.healthtrackai.app.core.presentation.FoundationFeatureScreen
-import com.healthtrackai.app.core.presentation.FoundationFeatureViewModel
-import com.healthtrackai.app.core.presentation.FoundationUiEffect
-import com.healthtrackai.app.core.presentation.FoundationUiEvent
-import com.healthtrackai.app.core.presentation.FoundationUiState
-import com.healthtrackai.app.core.presentation.foundationFeatureViewModel
-import com.healthtrackai.app.core.domain.LocalHealthEntryRepository
-
-typealias VitalsUiState = FoundationUiState
-typealias VitalsUiEvent = FoundationUiEvent
-typealias VitalsUiEffect = FoundationUiEffect
-
-class VitalsViewModel(repository: LocalHealthEntryRepository) :
-    FoundationFeatureViewModel(FoundationFeature.Vitals, repository)
+import com.healthtrackai.app.core.di.healthTrackEntryPoint
 
 @Composable
-fun VitalsRoute(viewModel: VitalsViewModel = foundationFeatureViewModel("vitals", VitalsViewModel::class) { VitalsViewModel(it) }) {
-    FoundationFeatureRoute(viewModel) { state, onEvent -> VitalsScreen(state, onEvent) }
-}
+fun VitalsRoute(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val entryPoint = remember(context) { healthTrackEntryPoint(context) }
+    val repository = entryPoint.vitalSignsRepository()
+    val serverTimeProvider = entryPoint.serverTimeProvider()
+    val factory = remember(repository, serverTimeProvider) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                VitalSignsViewModel(repository, serverTimeProvider) as T
+        }
+    }
+    val viewModel: VitalSignsViewModel = viewModel(factory = factory)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-@Composable
-fun VitalsScreen(state: VitalsUiState, onEvent: (VitalsUiEvent) -> Unit) {
-    FoundationFeatureScreen(FoundationFeature.Vitals, state, onEvent)
+    VitalsScreen(
+        state = state,
+        onBack = onBack,
+        onRefresh = viewModel::refresh,
+        onLoadMore = viewModel::loadMore,
+        onSelectMetric = viewModel::selectMetric,
+        onSelectSource = viewModel::selectSource,
+        onSetFromDate = viewModel::setFromDate,
+        onSetToDate = viewModel::setToDate,
+        onClearDateRange = viewModel::clearDateRange,
+        onOpenDetail = viewModel::openDetail,
+        onCloseDetail = viewModel::closeDetail,
+        onStartCreate = viewModel::startCreate,
+        onStartEdit = viewModel::startEdit,
+        onUpdateDraft = viewModel::updateDraft,
+        onCancelEditor = viewModel::cancelEditor,
+        onSave = viewModel::save,
+        onRequestDelete = viewModel::requestDelete,
+        onCancelDelete = viewModel::cancelDelete,
+        onConfirmDelete = viewModel::confirmDelete,
+    )
 }

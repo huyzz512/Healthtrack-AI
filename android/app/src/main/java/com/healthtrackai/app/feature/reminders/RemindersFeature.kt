@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewModelScope
 import com.healthtrackai.app.ui.screens.today.TodayScreen
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
+import com.healthtrackai.app.feature.nutrition.nutritionViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,6 +40,14 @@ data class RemindersUiState(
     val reportedSlots: Set<String> = emptySet(),
     val errorMessage: String? = null,
     val statusMessage: String? = null,
+)
+
+private val REMINDER_AUTH_FAILURE_CODES = setOf(
+    "AUTH_REQUIRED",
+    "AUTH_REFRESH_INVALID",
+    "AUTH_TOKEN_EXPIRED",
+    "AUTH_TOKEN_INVALID",
+    "SESSION_STORAGE_ERROR",
 )
 
 sealed interface RemindersUiEvent {
@@ -96,7 +105,7 @@ class RemindersViewModel @Inject constructor(
             val accountId = try {
                 repository.currentAccountId()
             } catch (failure: RemindersFailure) {
-                finishOffline(sequence, date, failure.message)
+                finishOffline(sequence, date, failure.message, failure.code in REMINDER_AUTH_FAILURE_CODES)
                 return@launch
             }
             if (accountId == null) {
@@ -106,7 +115,7 @@ class RemindersViewModel @Inject constructor(
                         reminders = emptyList(),
                         waterSummary = null,
                         waterIntakes = emptyList(),
-                        errorMessage = "Đăng nhập để tải và đồng bộ nhắc lịch, nhật ký nước.",
+                        errorMessage = null,
                     )
                 }
                 return@launch
@@ -158,41 +167,53 @@ class RemindersViewModel @Inject constructor(
                     )
                 }
             } catch (failure: RemindersFailure) {
-                finishOffline(sequence, date, failure.message ?: "Không tải được dữ liệu từ máy chủ.")
+                finishOffline(
+                    sequence,
+                    date,
+                    failure.message ?: "Không tải được dữ liệu từ máy chủ.",
+                    failure.code in REMINDER_AUTH_FAILURE_CODES,
+                )
             } catch (failure: ReminderScheduleException) {
                 finishOffline(sequence, date, failure.message ?: "Cấu hình lịch nhắc không thể được xử lý.")
             }
         }
     }
 
-    private suspend fun finishOffline(sequence: Int, date: LocalDate, message: String?) {
+    private suspend fun finishOffline(
+        sequence: Int,
+        date: LocalDate,
+        message: String?,
+        requiresSignIn: Boolean = false,
+    ) {
         val cached = try {
-            repository.cachedReminders()
+            if (requiresSignIn) emptyList() else repository.cachedReminders()
         } catch (_: RemindersFailure) {
             emptyList()
         }
         val pending = try {
-            repository.pendingOperationCount()
+            if (requiresSignIn) 0 else repository.pendingOperationCount()
         } catch (_: RemindersFailure) {
             0
         }
         if (sequence == requestSequence) {
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                isOffline = true,
+                isOffline = !requiresSignIn,
                 selectedDate = date,
                 reminders = cached,
                 waterSummary = null,
                 waterIntakes = emptyList(),
                 pendingOperations = pending,
-                errorMessage = message,
-                statusMessage = if (pending > 0) "Có $pending yêu cầu được mã hóa đang chờ đồng bộ; số tổng nước chỉ phản ánh dữ liệu máy chủ." else null,
+                errorMessage = if (requiresSignIn) null else message,
+                statusMessage = if (!requiresSignIn && pending > 0) "Có $pending yêu cầu được mã hóa đang chờ đồng bộ; số tổng nước chỉ phản ánh dữ liệu máy chủ." else null,
             )
         }
-        try {
-            scheduler.scheduleAllCached()
-        } catch (failure: RemindersFailure) {
-            if (sequence == requestSequence) _uiState.value = _uiState.value.copy(statusMessage = failure.message)
+        if (!requiresSignIn) {
+            try {
+                scheduler.scheduleAllCached()
+            } catch (failure: RemindersFailure) {
+                if (sequence == requestSequence) _uiState.value = _uiState.value.copy(statusMessage = failure.message)
+            }
         }
     }
 
@@ -282,6 +303,7 @@ class RemindersViewModel @Inject constructor(
             } catch (failure: IllegalArgumentException) {
                 _uiState.value = _uiState.value.copy(isSaving = false, errorMessage = failure.message)
             } catch (failure: RemindersFailure) {
+                val requiresSignIn = failure.code in REMINDER_AUTH_FAILURE_CODES
                 val pendingCount = if (failure.code == "OPERATION_PENDING") {
                     try {
                         repository.pendingOperationCount()
@@ -294,11 +316,12 @@ class RemindersViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     pendingOperations = pendingCount,
-                    errorMessage = failure.message,
+                    errorMessage = if (requiresSignIn) null else failure.message,
                 )
             } catch (failure: ReminderScheduleException) {
                 _uiState.value = _uiState.value.copy(isSaving = false, errorMessage = failure.message)
             }
+
         }
     }
 }
@@ -330,12 +353,17 @@ fun RemindersRoute(onBack: (() -> Unit)? = null) {
 }
 
 @Composable
-fun TodayRoute() {
-    val viewModel = remindersViewModel("today")
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+fun TodayRoute(onOpenNutrition: () -> Unit = {}) {
+    val remindersVm = remindersViewModel("today")
+    val reminderState by remindersVm.uiState.collectAsStateWithLifecycle()
+    val nutritionVm = nutritionViewModel("today-nutrition")
+    val nutritionState by nutritionVm.uiState.collectAsStateWithLifecycle()
     TodayScreen(
-        reminderState = state,
-        onReminderEvent = viewModel::onEvent,
+        reminderState = reminderState,
+        onReminderEvent = remindersVm::onEvent,
+        nutritionState = nutritionState,
+        onNutritionEvent = nutritionVm::onEvent,
+        onOpenNutrition = onOpenNutrition,
     )
 }
 

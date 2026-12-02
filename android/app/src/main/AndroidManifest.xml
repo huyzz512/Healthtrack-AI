@@ -22,6 +22,15 @@
         <receiver
             android:name=".feature.reminders.ReminderAlarmReceiver"
             android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.medicalrecords.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/medical_record_file_paths" />
+        </provider>
         <receiver
             android:name=".feature.reminders.ReminderSystemEventReceiver"
             android:exported="true">
