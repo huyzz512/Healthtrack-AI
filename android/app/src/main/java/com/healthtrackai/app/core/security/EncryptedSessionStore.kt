@@ -74,6 +74,26 @@ class EncryptedSessionStore @Inject constructor(
         }
     }
 
+    suspend fun readAccountId(): String? {
+        return try {
+            dataStore.data.first()[ACCOUNT_ID]?.let(::decrypt)
+        } catch (failure: SessionStorageException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw SessionStorageException(failure)
+        }
+    }
+
+    suspend fun writeAccountId(accountId: String) {
+        try {
+            dataStore.edit { preferences -> preferences[ACCOUNT_ID] = encrypt(accountId) }
+        } catch (failure: SessionStorageException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw SessionStorageException(failure)
+        }
+    }
+
     suspend fun clear() {
         try {
             dataStore.edit { preferences ->
@@ -81,6 +101,7 @@ class EncryptedSessionStore @Inject constructor(
                 preferences.remove(REFRESH_TOKEN)
                 preferences.remove(ACCESS_EXPIRES_AT)
                 preferences.remove(REFRESH_EXPIRES_AT)
+                preferences.remove(ACCOUNT_ID)
             }
         } catch (failure: Exception) {
             throw SessionStorageException(failure)
@@ -138,5 +159,6 @@ class EncryptedSessionStore @Inject constructor(
         val REFRESH_TOKEN = stringPreferencesKey("session_refresh_token")
         val ACCESS_EXPIRES_AT = stringPreferencesKey("session_access_expires_at")
         val REFRESH_EXPIRES_AT = stringPreferencesKey("session_refresh_expires_at")
+        val ACCOUNT_ID = stringPreferencesKey("session_account_id")
     }
 }

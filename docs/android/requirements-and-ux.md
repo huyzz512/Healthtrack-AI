@@ -96,7 +96,7 @@ Debug Android mặc định dùng `http://127.0.0.1:3001/api/v1/`; có thể tha
 ```text
 Mở ứng dụng
 ├── Chưa có phiên → Đăng nhập
-│   ├── Tạo tài khoản → Nhập thông tin → Xác thực OTP
+│   ├── Tạo tài khoản → Nhập thông tin → Đăng nhập (optional) / OTP (required)
 │   └── Quên mật khẩu → Đặt lại mật khẩu → Đăng nhập
 └── Đã có phiên → Dashboard
     ├── Hồ sơ sức khỏe

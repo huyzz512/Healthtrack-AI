@@ -27,6 +27,9 @@ class AuthFailure(
 ) : Exception(authFailureMessage(code), cause)
 
 interface AuthRepository {
+    suspend fun <T> authorizedRequest(request: suspend (String) -> Response<T>): Response<T> =
+        throw AuthFailure("AUTH_REQUIRED")
+    suspend fun currentAccountId(): String?
     suspend fun signIn(identifier: String, password: String)
     suspend fun register(fullName: String, identifier: String, password: String, confirmPassword: String): RegistrationResultDto
     suspend fun requestContactVerification(): AuthChallengeDto
@@ -48,6 +51,15 @@ class DefaultAuthRepository @Inject constructor(
     private val json: Json,
 ) : AuthRepository {
     private val refreshMutex = Mutex()
+
+    override suspend fun <T> authorizedRequest(request: suspend (String) -> Response<T>): Response<T> {
+        val session = usableSession(readStoredSession() ?: throw AuthFailure("AUTH_REQUIRED"))
+        val response = execute { request(bearer(session.accessToken)) }
+        if (response.code() != 401) return response
+        response.errorBody()?.close()
+        val refreshed = refreshSession(session)
+        return execute { request(bearer(refreshed.accessToken)) }
+    }
 
     override suspend fun signIn(identifier: String, password: String) {
         val identity = identityRequest(identifier)
@@ -138,13 +150,31 @@ class DefaultAuthRepository @Inject constructor(
     override suspend fun currentUser(): AuthUserDto? {
         val storedSession = readStoredSession() ?: return null
         val activeSession = usableSession(storedSession)
-        return try {
+        val user = try {
             requestData { api.getMe(bearer(activeSession.accessToken)) }
         } catch (failure: AuthFailure) {
             if (failure.code !in TOKEN_FAILURES) throw failure
             val refreshed = refreshSession(activeSession)
             requestData { api.getMe(bearer(refreshed.accessToken)) }
         }
+        writeAccountId(user.id)
+        return user
+    }
+
+    override suspend fun currentAccountId(): String? {
+        val session = readStoredSession() ?: return null
+        val existingId = readAccountId()
+        if (existingId != null) return existingId
+        val activeSession = usableSession(session)
+        val user = try {
+            requestData { api.getMe(bearer(activeSession.accessToken)) }
+        } catch (failure: AuthFailure) {
+            if (failure.code !in TOKEN_FAILURES) throw failure
+            val refreshed = refreshSession(activeSession)
+            requestData { api.getMe(bearer(refreshed.accessToken)) }
+        }
+        writeAccountId(user.id)
+        return user.id
     }
 
     override suspend fun updateFullName(fullName: String): AuthUserDto {
@@ -231,6 +261,20 @@ class DefaultAuthRepository @Inject constructor(
     private suspend fun clearStoredSession() {
         try {
             sessionStore.clear()
+        } catch (failure: SessionStorageException) {
+            throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
+        }
+    }
+
+    private suspend fun readAccountId(): String? = try {
+        sessionStore.readAccountId()
+    } catch (failure: SessionStorageException) {
+        throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
+    }
+
+    private suspend fun writeAccountId(accountId: String) {
+        try {
+            sessionStore.writeAccountId(accountId)
         } catch (failure: SessionStorageException) {
             throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
         }

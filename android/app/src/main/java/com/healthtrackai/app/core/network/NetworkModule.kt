@@ -3,6 +3,7 @@ package com.healthtrackai.app.core.network
 import com.healthtrackai.app.BuildConfig
 import com.healthtrackai.app.core.network.contract.FoundationHealthApi
 import com.healthtrackai.app.feature.auth.AuthApi
+import com.healthtrackai.app.feature.reminders.RemindersApi
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -53,4 +54,8 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideAuthApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideRemindersApi(retrofit: Retrofit): RemindersApi = retrofit.create(RemindersApi::class.java)
 }

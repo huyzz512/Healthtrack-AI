@@ -84,7 +84,7 @@ Local verification on 2026-12-02:
 |---|---|
 | Backend `npm.cmd run lint`, `npm.cmd run typecheck` | PASS |
 | Backend `npm.cmd test` (includes the TypeScript build) | PASS, 197 tests across 13 suites |
-| PostgreSQL Auth, Phases 2?5 and real Silo storage suites | PASS, 114 tests; fresh synthetic schemas retained, no application-data reset |
+| PostgreSQL Auth, Phases 2–5 and real Silo storage suites | PASS, 114 tests; fresh synthetic schemas retained, no application-data reset |
 | `npm.cmd run openapi:generate` and `npm.cmd run openapi:check` | PASS; generated contract matches source |
 | Android `assembleDebug` | PASS; APK at `android/app/build/outputs/apk/debug/app-debug.apk` |
 | Android `testDebugUnitTest` | PASS, 24 tests including both registration results and Account verification |
@@ -105,10 +105,27 @@ Changed areas: Backend Auth/Users and environment validation; Android Auth
 API/repository/navigation and Account verification state/UI; generated OpenAPI,
 shared fixtures, auth/integration mocks and tests; contract/security/database/UX
 documentation. Pre-existing Swagger example work remains present. No new
-migration, dependency, commit, push or deployment was performed.
+migration or dependency was introduced. Git publication is recorded separately
+below; no deployment was performed.
 
 For manual use, restart Backend to load the optional setting and install the
 updated Android build. Existing clients need the updated registration decoder.
 Verify a new email/phone registration goes to Sign In, then Account displays
-?Ch?a x?c minh? with an optional verification action. Actual OTP receipt requires
+“Chưa xác minh” with an optional verification action. Actual OTP receipt requires
 the separately approved provider integration.
+
+## Integration and Git publication
+
+Feature commit `cc05ca1` records CCR-007 with a detailed implementation and
+verification message. Before publication to
+`origin/feature/backend-phase-2-health-records`, upstream commit `c03481c` was
+merged without rewriting either history. Its reminder, pagination, water-recording
+and account-session changes are retained alongside optional registration and
+Account contact verification.
+
+Post-merge Android verification on 2026-12-02:
+`gradlew.bat --no-daemon assembleDebug testDebugUnitTest lintDebug` passed,
+with 27 tests, zero failures/errors, and lint reporting zero errors,
+24 warnings and 5 hints. Backend files were unchanged by the merge; the 311
+passing Backend tests above remain the applicable verification. Device testing,
+real OTP delivery and deployment remain NOT VERIFIED.

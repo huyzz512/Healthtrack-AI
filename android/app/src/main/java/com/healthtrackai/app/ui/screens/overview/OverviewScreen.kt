@@ -95,6 +95,8 @@ import com.healthtrackai.app.ui.components.PulseSimulatorSheet
 import com.healthtrackai.app.feature.dashboard.DashboardUiEvent
 import com.healthtrackai.app.feature.dashboard.DashboardUiState
 import com.healthtrackai.app.feature.dashboard.BackendStatus
+import com.healthtrackai.app.feature.reminders.RemindersUiEvent
+import com.healthtrackai.app.feature.reminders.RemindersUiState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -117,7 +119,14 @@ private fun metricAccentColor(light: Color, dark: Color): Color =
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun OverviewScreen(state: DashboardUiState, onEvent: (DashboardUiEvent) -> Unit, onNavigate: (FoundationFeature) -> Unit, modifier: Modifier = Modifier) {
+fun OverviewScreen(
+    state: DashboardUiState,
+    onEvent: (DashboardUiEvent) -> Unit,
+    onNavigate: (FoundationFeature) -> Unit,
+    reminderState: RemindersUiState? = null,
+    onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     var quickAddVisible by remember { mutableStateOf(false) }
     var selectedQuickAdd by remember { mutableStateOf<String?>(null) }
     var steps by remember { mutableStateOf(6_420) }
@@ -130,8 +139,7 @@ fun OverviewScreen(state: DashboardUiState, onEvent: (DashboardUiEvent) -> Unit,
     var aiCoachVisible by remember { mutableStateOf(false) }
     var celebrationActive by remember { mutableStateOf(false) }
     var stepGoalCelebrated by remember { mutableStateOf(false) }
-    var waterWasBelowGoal by remember { mutableStateOf(state.waterIntakeMl < 2_000) }
-    var waterGoalCelebrated by remember { mutableStateOf(false) }
+    var previousServerWaterTotal by remember { mutableStateOf<Long?>(null) }
     var reminderDialogVisible by remember { mutableStateOf(false) }
     var reminderInput by remember { mutableStateOf("") }
     var reminderInputError by remember { mutableStateOf(false) }
@@ -139,21 +147,26 @@ fun OverviewScreen(state: DashboardUiState, onEvent: (DashboardUiEvent) -> Unit,
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
-    LaunchedEffect(state.waterIntakeMl) {
-        if (state.waterIntakeMl < 2_000) {
-            waterWasBelowGoal = true
-        } else if (waterWasBelowGoal && !waterGoalCelebrated) {
-            waterGoalCelebrated = true
+    LaunchedEffect(reminderState?.waterSummary?.totalAmountMl, reminderState?.waterSummary?.targetAmountMl) {
+        val total = reminderState?.waterSummary?.totalAmountMl
+        val target = reminderState?.waterSummary?.targetAmountMl
+        val previous = previousServerWaterTotal
+        if (previous != null && target != null && previous < target && total != null && total >= target) {
             celebrationActive = true
-            snackbarHostState.showSnackbar("Chúc mừng! Bạn đã hoàn thành mục tiêu uống nước.")
+            snackbarHostState.showSnackbar("Chúc mừng! Bạn đã đạt mục tiêu nước đã thiết lập.")
+        }
+        previousServerWaterTotal = total
+    }
+    LaunchedEffect(reminderState?.statusMessage, reminderState?.errorMessage) {
+        val message = reminderState?.statusMessage ?: reminderState?.errorMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            onReminderEvent?.invoke(RemindersUiEvent.ClearMessage)
         }
     }
     val quickActions = listOf(
         QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, Color(0xFF2563EB)) {
-            onEvent(DashboardUiEvent.AddWater250Ml)
-            scope.launch {
-                snackbarHostState.showSnackbar("Đã thêm 250 ml nước vào nhật ký mẫu.")
-            }
+            onReminderEvent?.invoke(RemindersUiEvent.AddWater(250))
         },
         QuickAction("+ Ghi cân nặng", Icons.Rounded.MonitorWeight, Teal) {
             weightInputError = false
@@ -297,7 +310,7 @@ fun OverviewScreen(state: DashboardUiState, onEvent: (DashboardUiEvent) -> Unit,
                             }
                             "Ly nước" -> {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                                onEvent(DashboardUiEvent.AddWater250Ml)
+                                onReminderEvent?.invoke(RemindersUiEvent.AddWater(250))
                             }
                             "Giấc ngủ" -> sleepMinutes = (sleepMinutes + 30).coerceAtMost(12 * 60)
                             else -> mood = if (mood == "Tích cực") "Thư thái" else "Tích cực"

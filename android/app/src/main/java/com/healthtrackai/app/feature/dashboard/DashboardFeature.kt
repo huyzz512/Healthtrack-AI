@@ -86,6 +86,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import com.healthtrackai.app.core.network.contract.FoundationHealthApi
 import com.healthtrackai.app.core.presentation.FoundationFeature
+import com.healthtrackai.app.feature.reminders.RemindersRoute
+import com.healthtrackai.app.feature.reminders.RemindersUiEvent
+import com.healthtrackai.app.feature.reminders.RemindersUiState
+import com.healthtrackai.app.feature.reminders.TodayRoute
+import com.healthtrackai.app.feature.reminders.remindersViewModel
 import com.healthtrackai.app.ui.screens.insights.InsightsScreen
 import com.healthtrackai.app.ui.screens.detail.HealthDetailScreen
 import com.healthtrackai.app.ui.screens.overview.OverviewScreen
@@ -123,7 +128,6 @@ data class DashboardUiState(
     val backendStatus: BackendStatus = BackendStatus.CHECKING,
     val selectedTab: DashboardTab = DashboardTab.HOME,
     val selectedDayOffset: Int = 0,
-    val waterIntakeMl: Int = 1_500,
     val isQuickAddOpen: Boolean = false,
 )
 
@@ -133,7 +137,6 @@ sealed interface DashboardUiEvent {
     data class SelectFeature(val feature: FoundationFeature) : DashboardUiEvent
     data class SelectTab(val tab: DashboardTab) : DashboardUiEvent
     data class SelectDay(val offset: Int) : DashboardUiEvent
-    data object AddWater250Ml : DashboardUiEvent
     data object OpenQuickAdd : DashboardUiEvent
     data object CloseQuickAdd : DashboardUiEvent
     data object Retry : DashboardUiEvent
@@ -157,7 +160,6 @@ class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel
             is DashboardUiEvent.SelectFeature -> effectChannel.trySend(DashboardUiEffect.NavigateToFeature(event.feature))
             is DashboardUiEvent.SelectTab -> _uiState.value = _uiState.value.copy(selectedTab = event.tab)
             is DashboardUiEvent.SelectDay -> _uiState.value = _uiState.value.copy(selectedDayOffset = event.offset)
-            DashboardUiEvent.AddWater250Ml -> _uiState.value = _uiState.value.copy(waterIntakeMl = (_uiState.value.waterIntakeMl + 250).coerceAtMost(2_000))
             DashboardUiEvent.OpenQuickAdd -> _uiState.value = _uiState.value.copy(isQuickAddOpen = true)
             DashboardUiEvent.CloseQuickAdd -> _uiState.value = _uiState.value.copy(isQuickAddOpen = false)
             DashboardUiEvent.Retry -> {
@@ -202,6 +204,8 @@ fun DashboardRoute(
     viewModel: DashboardViewModel = dashboardViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val remindersViewModel = remindersViewModel("dashboard-reminders")
+    val remindersState by remindersViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(viewModel, onNavigate) {
         viewModel.effects.collect { effect ->
@@ -215,6 +219,8 @@ fun DashboardRoute(
         DashboardScreen(
             state = state,
             onEvent = viewModel::onEvent,
+            reminderState = remindersState,
+            onReminderEvent = remindersViewModel::onEvent,
             isDarkMode = isDarkMode,
             onDarkModeChange = onDarkModeChange,
             modifier = Modifier.padding(padding),
@@ -226,6 +232,8 @@ fun DashboardRoute(
 fun DashboardScreen(
     state: DashboardUiState,
     onEvent: (DashboardUiEvent) -> Unit,
+    reminderState: RemindersUiState? = null,
+    onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
     isDarkMode: Boolean = false,
     onDarkModeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -328,8 +336,16 @@ fun DashboardScreen(
             popEnterTransition = { fadeIn(animationSpec = tween(220)) },
             popExitTransition = { fadeOut(animationSpec = tween(220)) },
         ) {
-            composable(DashboardTab.HOME.route) { OverviewScreen(state, onEvent, navigateToFeature) }
-            composable(DashboardTab.TODAY.route) { TodayScreen() }
+            composable(DashboardTab.HOME.route) {
+                OverviewScreen(
+                    state = state,
+                    onEvent = onEvent,
+                    onNavigate = navigateToFeature,
+                    reminderState = reminderState,
+                    onReminderEvent = onReminderEvent,
+                )
+            }
+            composable(DashboardTab.TODAY.route) { TodayRoute() }
             composable(DashboardTab.SOURCES.route) { InsightsScreen() }
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
@@ -343,7 +359,11 @@ fun DashboardScreen(
                 arguments = listOf(navArgument("featureRoute") { type = NavType.StringType }),
             ) { entry ->
                 val feature = FoundationFeature.fromRoute(entry.arguments?.getString("featureRoute").orEmpty())
-                HealthDetailScreen(feature = feature, onBack = { tabsNavController.popBackStack() })
+                if (feature == FoundationFeature.Reminders) {
+                    RemindersRoute(onBack = { tabsNavController.popBackStack() })
+                } else {
+                    HealthDetailScreen(feature = feature, onBack = { tabsNavController.popBackStack() })
+                }
             }
         }
     }

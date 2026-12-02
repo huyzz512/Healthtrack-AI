@@ -81,7 +81,7 @@ This is the initial contract baseline. Breaking changes require explicit Backend
 - OpenAPI, synthetic fixtures, handoff and 286 passing local tests delivered.
   Android/device, hosted CI and runtime joint acceptance remain NOT VERIFIED.
 
-## CCR-007 optional registration verification ? approved 2026-12-02
+## CCR-007 optional registration verification — approved 2026-12-02
 
 - Backend and Android approval confirmed by the user. BREAKING registration
   response: `{ data: { verificationRequired, challenge } }` in both modes.
