@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.healthtrackai.app.core.presentation.FoundationFeature
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
+import java.util.Locale
 
 private val Ink: Color
     @Composable get() = MaterialTheme.colorScheme.onSurface
@@ -56,9 +58,14 @@ private data class DetailMetric(val label: String, val value: String, val note: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HealthDetailScreen(feature: FoundationFeature?, onBack: () -> Unit) {
+fun HealthDetailScreen(
+    feature: FoundationFeature?,
+    onBack: () -> Unit,
+    bodyMetric: BodyMetricDto? = null,
+    isLoadingBodyMetric: Boolean = false,
+) {
     val title = feature?.title ?: "Chi tiết sức khỏe"
-    val (icon, accent, tint, summary, metrics) = detailContent(feature)
+    val (icon, accent, tint, summary, metrics) = detailContent(feature, bodyMetric, isLoadingBodyMetric)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Scaffold(
@@ -108,7 +115,13 @@ fun HealthDetailScreen(feature: FoundationFeature?, onBack: () -> Unit) {
                 ) {
                     Text("Thông tin gần đây", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text("Dữ liệu mẫu", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Teal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (feature == FoundationFeature.BodyMetrics) "Máy chủ" else "Dữ liệu mẫu",
+                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            color = Teal,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -143,6 +156,8 @@ fun HealthDetailScreen(feature: FoundationFeature?, onBack: () -> Unit) {
 @Composable
 private fun detailContent(
     feature: FoundationFeature?,
+    bodyMetric: BodyMetricDto?,
+    isLoadingBodyMetric: Boolean,
 ): DetailContent = when (feature) {
     FoundationFeature.Activity -> DetailContent(
         Icons.AutoMirrored.Rounded.DirectionsRun,
@@ -192,11 +207,19 @@ private fun detailContent(
         Icons.Rounded.Straighten,
         Color(0xFF2563EB),
         Color(0xFFEFF6FF),
-        "Theo dõi các chỉ số cơ thể được cung cấp trong hồ sơ mẫu.",
-        listOf(
-            DetailMetric("Chiều cao", "172 cm", "Cập nhật trong hồ sơ mẫu."),
-            DetailMetric("Cân nặng", "68 kg", "Số đo minh họa gần nhất."),
-            DetailMetric("Chỉ số BMI", "23,0 · Bình thường", "Chỉ số tham khảo, không phải chẩn đoán."),
+        "Số đo cơ thể được đồng bộ từ API máy chủ.",
+        bodyMetric?.let { metric ->
+            listOf(
+                DetailMetric("Chiều cao", metric.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: "Chưa ghi nhận", "Số đo mới nhất trên máy chủ."),
+                DetailMetric("Cân nặng", metric.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: "Chưa ghi nhận", "Số đo mới nhất trên máy chủ."),
+                DetailMetric("Chỉ số BMI", metric.bmi?.let(::formatBodyMetric) ?: "Chưa tính", "Chỉ số tham khảo, không phải chẩn đoán."),
+            )
+        } ?: listOf(
+            DetailMetric(
+                "Số đo cơ thể",
+                if (isLoadingBodyMetric) "Đang tải…" else "Chưa có dữ liệu",
+                if (isLoadingBodyMetric) "Đang truy vấn tài khoản trên máy chủ." else "Dùng thao tác Ghi cân nặng ở Tổng quan để đồng bộ số đo.",
+            ),
         ),
     )
     FoundationFeature.Vitals -> DetailContent(
@@ -270,3 +293,6 @@ private data class DetailContent(
     val summary: String,
     val metrics: List<DetailMetric>,
 )
+
+private fun formatBodyMetric(value: Double): String =
+    String.format(Locale.forLanguageTag("vi-VN"), "%.1f", value)

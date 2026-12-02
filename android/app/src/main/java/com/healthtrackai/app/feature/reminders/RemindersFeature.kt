@@ -251,7 +251,7 @@ class RemindersViewModel @Inject constructor(
 
     private fun addWater(amountMl: Int) = performAction {
         require(amountMl in 1..Int.MAX_VALUE) { "Lượng nước cần lớn hơn 0 ml." }
-        val consumedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()
+        val consumedAt = repository.serverNow().toString()
         repository.createWaterIntake(
             java.util.UUID.randomUUID().toString(),
             WaterIntakeCreateRequest(amountMl, consumedAt),

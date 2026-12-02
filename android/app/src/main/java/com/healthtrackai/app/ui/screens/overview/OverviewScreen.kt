@@ -133,7 +133,8 @@ fun OverviewScreen(
     var sleepMinutes by remember { mutableStateOf(450) }
     var mood by remember { mutableStateOf("Tích cực") }
     var weightDialogVisible by remember { mutableStateOf(false) }
-    var weightInput by remember { mutableStateOf("68.0") }
+    var heightInput by remember { mutableStateOf("") }
+    var weightInput by remember { mutableStateOf("") }
     var weightInputError by remember { mutableStateOf(false) }
     var heartRateSheetVisible by remember { mutableStateOf(false) }
     var aiCoachVisible by remember { mutableStateOf(false) }
@@ -169,6 +170,8 @@ fun OverviewScreen(
             onReminderEvent?.invoke(RemindersUiEvent.AddWater(250))
         },
         QuickAction("+ Ghi cân nặng", Icons.Rounded.MonitorWeight, Teal) {
+            heightInput = state.latestBodyMetric?.heightCm?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
+            weightInput = state.latestBodyMetric?.weightKg?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
             weightInputError = false
             weightDialogVisible = true
         },
@@ -261,7 +264,16 @@ fun OverviewScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(Modifier.fillMaxWidth()) {
-                        QuickAccessRow("Chỉ số cơ thể", "Cân nặng, chiều cao, BMI", Icons.Rounded.Straighten, Color(0xFF2563EB), Color(0xFFEFF6FF), "Xem") { onNavigate(FoundationFeature.BodyMetrics) }
+                        val bodyMetricSubtitle = state.latestBodyMetric?.let { metric ->
+                            val weight = metric.weightKg?.let { String.format(Locale.forLanguageTag("vi-VN"), "%.1f kg", it) }
+                            val bmi = metric.bmi?.let { String.format(Locale.forLanguageTag("vi-VN"), "BMI %.1f", it) }
+                            listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { "Số đo đã đồng bộ từ máy chủ" }
+                        } ?: if (state.isLoadingBodyMetric) {
+                            "Đang tải số đo từ máy chủ..."
+                        } else {
+                            "Chưa có số đo trên máy chủ"
+                        }
+                        QuickAccessRow("Chỉ số cơ thể", bodyMetricSubtitle, Icons.Rounded.Straighten, Color(0xFF2563EB), Color(0xFFEFF6FF), "Xem") { onNavigate(FoundationFeature.BodyMetrics) }
                         DividerInset()
                         QuickAccessRow("Dấu hiệu sinh tồn", "Nhịp tim, huyết áp, SpO2", Icons.Rounded.FavoriteBorder, Color(0xFFE11D48), Color(0xFFFFF1F2), "Cập nhật") { onNavigate(FoundationFeature.Vitals) }
                         DividerInset()
@@ -273,7 +285,8 @@ fun OverviewScreen(
             }
             item {
                 Text(
-                    savedReminder?.let { "Nhắc nhở mẫu: $it" } ?: "Số liệu trên màn hình là dữ liệu mẫu để minh họa.",
+                    savedReminder?.let { "Nhắc nhở mẫu: $it" }
+                        ?: "Nước uống và số đo cơ thể đồng bộ từ máy chủ; bước chân, calo, giấc ngủ, tâm trạng và dinh dưỡng là dữ liệu mẫu.",
                     Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     fontSize = 11.sp,
                     color = Muted,
@@ -293,7 +306,7 @@ fun OverviewScreen(
         ModalBottomSheet(onDismissRequest = { quickAddVisible = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ghi nhanh sức khỏe", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Chọn loại dữ liệu muốn ghi nhận", color = Muted)
+                Text("Ly nước được đồng bộ với máy chủ; các mục còn lại là dữ liệu mẫu.", color = Muted)
                 listOf("Bước chân", "Ly nước", "Giấc ngủ", "Tâm trạng").forEach { option ->
                     Button(onClick = {
                         when (option) {
@@ -315,7 +328,7 @@ fun OverviewScreen(
                             "Giấc ngủ" -> sleepMinutes = (sleepMinutes + 30).coerceAtMost(12 * 60)
                             else -> mood = if (mood == "Tích cực") "Thư thái" else "Tích cực"
                         }
-                        selectedQuickAdd = option
+                        selectedQuickAdd = if (option == "Ly nước") null else option
                         quickAddVisible = false
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (option == "Ly nước") Teal else MaterialTheme.colorScheme.surfaceVariant, contentColor = if (option == "Ly nước") MaterialTheme.colorScheme.onPrimary else Ink)) { Text(option) }
                 }
@@ -332,7 +345,17 @@ fun OverviewScreen(
             title = { Text("Ghi cân nặng") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Nhập cân nặng hiện tại (kg).", color = Muted)
+                    Text("Nhập chiều cao và cân nặng để lưu số đo lên máy chủ.", color = Muted)
+                    OutlinedTextField(
+                        value = heightInput,
+                        onValueChange = { heightInput = it; weightInputError = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Chiều cao") },
+                        suffix = { Text("cm") },
+                        isError = weightInputError,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
                     OutlinedTextField(
                         value = weightInput,
                         onValueChange = { weightInput = it; weightInputError = false },
@@ -343,20 +366,24 @@ fun OverviewScreen(
                         isError = weightInputError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
-                    if (weightInputError) Text("Vui lòng nhập số cân nặng hợp lệ từ 20 đến 300 kg.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    if (weightInputError) Text("Nhập chiều cao 80–250 cm và cân nặng 5–300 kg.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val parsedWeight = weightInput.replace(',', '.').toFloatOrNull()
-                    if (parsedWeight != null && parsedWeight in 20f..300f) {
-                        weightInput = "%.1f".format(Locale.US, parsedWeight)
+                TextButton(
+                    enabled = !state.isSavingBodyMetric,
+                    onClick = {
+                    val parsedHeight = heightInput.replace(',', '.').toDoubleOrNull()
+                    val parsedWeight = weightInput.replace(',', '.').toDoubleOrNull()
+                    if (parsedHeight != null && parsedHeight in 80.0..250.0 &&
+                        parsedWeight != null && parsedWeight in 5.0..300.0
+                    ) {
+                        onEvent(DashboardUiEvent.RecordBodyMetric(parsedHeight, parsedWeight))
                         weightDialogVisible = false
-                        scope.launch { snackbarHostState.showSnackbar("Đã ghi nhận ${weightInput} kg vào dữ liệu mẫu.") }
                     } else {
                         weightInputError = true
                     }
-                }) { Text("Lưu") }
+                }) { Text(if (state.isSavingBodyMetric) "Đang lưu…" else "Lưu") }
             },
             dismissButton = { TextButton(onClick = { weightDialogVisible = false }) { Text("Hủy") } },
         )
@@ -435,16 +462,17 @@ private fun Header(
             )
             val connected = backendStatus == BackendStatus.CONNECTED
             val statusColor = if (connected) Color(0xFF059669) else Color(0xFFB45309)
+            val statusLabel = when (backendStatus) {
+                BackendStatus.CONNECTED -> "Máy chủ OK"
+                BackendStatus.CHECKING -> "Đang kiểm tra"
+                BackendStatus.UNAVAILABLE -> "Ngoại tuyến"
+            }
             Surface(
                 modifier = Modifier
                     .clickable(onClick = onRetry)
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Chế độ Demo. " + when (backendStatus) {
-                            BackendStatus.CONNECTED -> "Máy chủ đã kết nối."
-                            BackendStatus.CHECKING -> "Đang kiểm tra kết nối máy chủ."
-                            BackendStatus.UNAVAILABLE -> "Không thể kết nối máy chủ."
-                        }
+                        contentDescription = statusLabel
                     },
                 shape = CircleShape,
                 color = if (connected) Color(0xFFECFDF5) else Color(0xFFFFF7ED),
@@ -456,7 +484,7 @@ private fun Header(
                 ) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
                     Text(
-                        "Chế độ Demo",
+                        statusLabel,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = statusColor,

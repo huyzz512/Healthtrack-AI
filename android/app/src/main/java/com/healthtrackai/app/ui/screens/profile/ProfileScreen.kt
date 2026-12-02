@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import com.healthtrackai.app.ui.components.HealthScreenHeader
 import com.healthtrackai.app.core.presentation.FoundationFeature
 import com.healthtrackai.app.core.presentation.formatVietnameseInteger
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val Teal: Color
     @Composable get() = MaterialTheme.colorScheme.primary
@@ -77,6 +79,9 @@ fun ProfileScreen(
     isDarkMode: Boolean = false,
     onDarkModeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    accountName: String? = null,
+    bodyMetric: BodyMetricDto? = null,
+    isLoadingBodyMetric: Boolean = false,
 ) {
     var waterRemindersEnabled by remember { mutableStateOf(true) }
     var heartRateAlertsEnabled by remember { mutableStateOf(true) }
@@ -109,11 +114,34 @@ fun ProfileScreen(
                                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal, modifier = Modifier.size(29.dp)) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Nguyễn Minh Anh", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+                                Text(
+                                    accountName ?: "Chưa đăng nhập",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink,
+                                    maxLines = 1,
+                                )
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.Start)) {
-                                    Text("Dữ liệu sức khỏe mẫu", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Teal, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(
+                                        when {
+                                            bodyMetric != null -> "Số đo từ máy chủ"
+                                            isLoadingBodyMetric -> "Đang tải số đo"
+                                            else -> "Chưa có số đo"
+                                        },
+                                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        color = Teal,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
                                 }
-                                Text("28 tuổi · Nhóm máu O+", fontSize = 11.sp, color = Muted, maxLines = 1)
+                                Text(
+                                    if (accountName == null) "Đăng nhập để đồng bộ hồ sơ"
+                                    else "Tài khoản được đồng bộ từ máy chủ",
+                                    fontSize = 11.sp,
+                                    color = Muted,
+                                    maxLines = 1,
+                                )
                             }
                             Button(
                                 onClick = { onNavigate(FoundationFeature.Auth) },
@@ -130,13 +158,26 @@ fun ProfileScreen(
                         }
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            ProfileMetricColumn("172 cm", "Chiều cao", Modifier.weight(1f))
+                            ProfileMetricColumn(
+                                bodyMetric?.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: "—",
+                                "Chiều cao",
+                                Modifier.weight(1f),
+                            )
                             Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            ProfileMetricColumn("68 kg", "Cân nặng", Modifier.weight(1f))
+                            ProfileMetricColumn(
+                                bodyMetric?.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: "—",
+                                "Cân nặng",
+                                Modifier.weight(1f),
+                            )
                             Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            ProfileMetricColumn("23,0", "BMI · Tốt", Modifier.weight(1f))
+                            ProfileMetricColumn(
+                                bodyMetric?.bmi?.let(::formatBodyMetric) ?: "—",
+                                "BMI",
+                                Modifier.weight(1f),
+                            )
                         }
                     }
+
                 }
             }
             item {
@@ -263,6 +304,9 @@ fun ProfileScreen(
     }
 
 }
+
+private fun formatBodyMetric(value: Double): String =
+    String.format(Locale.forLanguageTag("vi-VN"), "%.1f", value)
 
 @Composable
 private fun ProfileMetricColumn(value: String, label: String, modifier: Modifier = Modifier) {

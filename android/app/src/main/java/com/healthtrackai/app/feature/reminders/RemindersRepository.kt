@@ -3,9 +3,11 @@ package com.healthtrackai.app.feature.reminders
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
 import com.healthtrackai.app.core.network.contract.ApiErrorEnvelope
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
+import com.healthtrackai.app.core.network.ServerTimeProvider
 import com.healthtrackai.app.feature.auth.AuthFailure
 import com.healthtrackai.app.feature.auth.AuthRepository
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.SerializationException
@@ -29,6 +31,7 @@ private sealed interface PendingResult {
 }
 
 interface RemindersRepository {
+    suspend fun serverNow(): Instant
     suspend fun currentAccountId(): String?
     suspend fun listReminders(type: String? = null, status: String? = null, page: Int = 1): ApiPageEnvelope<ReminderDto>
     suspend fun listAllReminders(): List<ReminderDto>
@@ -55,7 +58,10 @@ class DefaultRemindersRepository @Inject constructor(
     private val authRepository: AuthRepository,
     private val localStore: ReminderLocalStore,
     private val json: Json,
+    private val serverTimeProvider: ServerTimeProvider,
 ) : RemindersRepository {
+    override suspend fun serverNow(): Instant = serverTimeProvider.now()
+
     override suspend fun currentAccountId() = execute { authRepository.currentAccountId() }
 
     override suspend fun listReminders(type: String?, status: String?, page: Int) =

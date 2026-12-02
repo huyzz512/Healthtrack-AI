@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-12-02T02:31:00Z",
+  "generatedOnPlatform": "win32",
+  "projectType": "server",
+  "setup": [],
+  "assertions": [
+    {
+      "name": "backend-lint",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "lint"],
+      "cwd": ".",
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "backend-typecheck",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "typecheck"],
+      "cwd": ".",
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": ["test"],
+      "cwd": ".",
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "auth-postgres-integration",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "test:auth:integration"],
+      "cwd": ".",
+      "env": {
+        "DATABASE_URL": "postgresql://healthtrack:local-only-change-me@127.0.0.1:5434/healthtrack?schema=public"
+      },
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "backend-build",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "build"],
+      "cwd": ".",
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "swagger-serves",
+      "kind": "http-probe",
+      "startCommand": "npm",
+      "startArgs": ["start"],
+      "cwd": ".",
+      "env": {
+        "APP_HOST": "127.0.0.1",
+        "APP_PORT": "3010",
+        "DATABASE_URL": "postgresql://healthtrack:local-only-change-me@127.0.0.1:5434/healthtrack?schema=public"
+      },
+      "url": "http://127.0.0.1:3010/api/docs",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 90
+    }
+  ]
+}

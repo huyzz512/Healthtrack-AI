@@ -86,6 +86,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import com.healthtrackai.app.core.network.contract.FoundationHealthApi
 import com.healthtrackai.app.core.presentation.FoundationFeature
+import com.healthtrackai.app.feature.auth.AuthFailure
+import com.healthtrackai.app.feature.auth.AuthRepository
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricsFailure
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricsRepository
 import com.healthtrackai.app.feature.reminders.RemindersRoute
 import com.healthtrackai.app.feature.reminders.RemindersUiEvent
 import com.healthtrackai.app.feature.reminders.RemindersUiState
@@ -100,6 +105,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,6 +135,11 @@ data class DashboardUiState(
     val selectedTab: DashboardTab = DashboardTab.HOME,
     val selectedDayOffset: Int = 0,
     val isQuickAddOpen: Boolean = false,
+    val accountName: String? = null,
+    val latestBodyMetric: BodyMetricDto? = null,
+    val isLoadingBodyMetric: Boolean = false,
+    val isSavingBodyMetric: Boolean = false,
+    val bodyMetricError: String? = null,
 )
 
 enum class BackendStatus { CHECKING, CONNECTED, UNAVAILABLE }
@@ -140,6 +151,7 @@ sealed interface DashboardUiEvent {
     data object OpenQuickAdd : DashboardUiEvent
     data object CloseQuickAdd : DashboardUiEvent
     data object Retry : DashboardUiEvent
+    data class RecordBodyMetric(val heightCm: Double, val weightKg: Double) : DashboardUiEvent
 }
 
 sealed interface DashboardUiEffect {
@@ -147,13 +159,21 @@ sealed interface DashboardUiEffect {
     data class ShowMessage(val message: String) : DashboardUiEffect
 }
 
-class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel() {
+class DashboardViewModel(
+    private val healthApi: FoundationHealthApi,
+    private val bodyMetricsRepository: BodyMetricsRepository,
+    private val authRepository: AuthRepository,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
     private val effectChannel = Channel<DashboardUiEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
-    init { refreshBackend() }
+    init {
+        refreshBackend()
+        refreshAccount()
+        refreshBodyMetric()
+    }
 
     fun onEvent(event: DashboardUiEvent) {
         when (event) {
@@ -166,6 +186,76 @@ class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel
                 _uiState.value = _uiState.value.copy(backendStatus = BackendStatus.CHECKING)
                 effectChannel.trySend(DashboardUiEffect.ShowMessage("Đang kiểm tra lại kết nối máy chủ."))
                 refreshBackend()
+                refreshAccount()
+                refreshBodyMetric()
+            }
+            is DashboardUiEvent.RecordBodyMetric -> recordBodyMetric(event.heightCm, event.weightKg)
+        }
+    }
+
+    private fun refreshAccount() {
+        viewModelScope.launch {
+            try {
+                val user = authRepository.currentUser()
+                _uiState.value = _uiState.value.copy(accountName = user?.fullName)
+            } catch (_: AuthFailure) {
+                _uiState.value = _uiState.value.copy(accountName = null)
+            }
+        }
+    }
+
+    private fun refreshBodyMetric() {
+        _uiState.value = _uiState.value.copy(isLoadingBodyMetric = true)
+        viewModelScope.launch {
+            try {
+                val latest = bodyMetricsRepository.latest()
+                _uiState.value = _uiState.value.copy(
+                    latestBodyMetric = latest,
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = null,
+                )
+            } catch (failure: BodyMetricsFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = failure.message,
+                )
+            } catch (failure: AuthFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = failure.message,
+                )
+            }
+        }
+    }
+
+    private fun recordBodyMetric(heightCm: Double, weightKg: Double) {
+        if (_uiState.value.isSavingBodyMetric) return
+        _uiState.value = _uiState.value.copy(isSavingBodyMetric = true, bodyMetricError = null)
+        viewModelScope.launch {
+            try {
+                val metric = bodyMetricsRepository.create(
+                    idempotencyKey = UUID.randomUUID().toString(),
+                    heightCm = heightCm,
+                    weightKg = weightKg,
+                )
+                _uiState.value = _uiState.value.copy(
+                    latestBodyMetric = metric,
+                    isSavingBodyMetric = false,
+                    bodyMetricError = null,
+                )
+                effectChannel.send(DashboardUiEffect.ShowMessage("Số đo đã được lưu và đồng bộ với máy chủ."))
+            } catch (failure: BodyMetricsFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isSavingBodyMetric = false,
+                    bodyMetricError = failure.message,
+                )
+                effectChannel.send(DashboardUiEffect.ShowMessage(failure.message ?: "Không thể đồng bộ số đo cơ thể."))
+            } catch (failure: AuthFailure) {
+                _uiState.value = _uiState.value.copy(
+                    isSavingBodyMetric = false,
+                    bodyMetricError = failure.message,
+                )
+                effectChannel.send(DashboardUiEffect.ShowMessage(failure.message ?: "Đăng nhập để đồng bộ số đo cơ thể."))
             }
         }
     }
@@ -186,11 +276,15 @@ class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel
 @Composable
 private fun dashboardViewModel(): DashboardViewModel {
     val context = LocalContext.current.applicationContext
-    val api = remember(context) { healthTrackEntryPoint(context).foundationHealthApi() }
-    val factory = remember(api) {
+    val entryPoint = remember(context) { healthTrackEntryPoint(context) }
+    val api = entryPoint.foundationHealthApi()
+    val bodyMetricsRepository = entryPoint.bodyMetricsRepository()
+    val authRepository = entryPoint.authRepository()
+    val factory = remember(api, bodyMetricsRepository, authRepository) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = DashboardViewModel(api) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                DashboardViewModel(api, bodyMetricsRepository, authRepository) as T
         }
     }
     return viewModel(factory = factory)
@@ -352,6 +446,9 @@ fun DashboardScreen(
                     onNavigate = navigateToFeature,
                     isDarkMode = isDarkMode,
                     onDarkModeChange = onDarkModeChange,
+                    accountName = state.accountName,
+                    bodyMetric = state.latestBodyMetric,
+                    isLoadingBodyMetric = state.isLoadingBodyMetric,
                 )
             }
             composable(
@@ -362,7 +459,12 @@ fun DashboardScreen(
                 if (feature == FoundationFeature.Reminders) {
                     RemindersRoute(onBack = { tabsNavController.popBackStack() })
                 } else {
-                    HealthDetailScreen(feature = feature, onBack = { tabsNavController.popBackStack() })
+                    HealthDetailScreen(
+                        feature = feature,
+                        onBack = { tabsNavController.popBackStack() },
+                        bodyMetric = state.latestBodyMetric,
+                        isLoadingBodyMetric = state.isLoadingBodyMetric,
+                    )
                 }
             }
         }
