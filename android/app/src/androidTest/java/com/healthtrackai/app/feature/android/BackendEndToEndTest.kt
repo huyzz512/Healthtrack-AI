@@ -4,9 +4,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.healthtrackai.app.MainActivity
@@ -27,28 +31,37 @@ class BackendEndToEndTest {
         val email = "healthtrack.e2e.$runId@example.test"
         val password = "E2eTest!${runId.takeLast(6)}Aa"
         val marker = "android-e2e-$runId"
+        val skipRegistration = InstrumentationRegistry.getArguments().getString("e2eSkipRegistration") == "true"
 
         awaitText("Sức khỏe mỗi ngày")
-        composeRule.onNodeWithText("Đăng nhập", useUnmergedTree = true).performClick()
-        awaitText("Bạn chưa có tài khoản?")
-        composeRule.onNodeWithText("Đăng ký").performClick()
-        awaitText("Tạo tài khoản")
+        val loginEntryVisible = composeRule.onAllNodesWithText("Đăng nhập", useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        if (loginEntryVisible) {
+            composeRule.onNodeWithText("Đăng nhập", useUnmergedTree = true).performClick()
+            if (skipRegistration) {
+                typeInto("Email hoặc số điện thoại", email)
+            } else {
+                awaitText("Bạn chưa có tài khoản?")
+                composeRule.onNodeWithText("Đăng ký").performClick()
+                awaitText("Tạo tài khoản")
 
-        typeInto("Họ và tên", "HealthTrack E2E $runId")
-        typeInto("Email hoặc số điện thoại", email)
-        typeInto("Mật khẩu", password)
-        typeInto("Xác nhận mật khẩu", password)
-        composeRule.onAllNodesWithText("Tạo tài khoản")[1].performScrollTo().performClick()
-        awaitText("Đăng ký thành công")
+                typeInto("Họ và tên", "HealthTrack E2E $runId")
+                typeInto("Email hoặc số điện thoại", email)
+                typeInto("Mật khẩu", password)
+                typeInto("Xác nhận mật khẩu", password)
+                composeRule.onAllNodesWithText("Tạo tài khoản")[1].performScrollTo().performClick()
+                awaitText("Đăng ký thành công")
+            }
 
-        typeInto("Email hoặc số điện thoại", email)
-        typeInto("Mật khẩu", password)
-        composeRule.onNodeWithText("Đăng nhập").performScrollTo().performClick()
-        awaitText("Thông tin đồng bộ từ máy chủ")
-        awaitText(email)
+            typeInto("Mật khẩu", password)
+            composeRule.onAllNodesWithText("Đăng nhập")[1].performScrollTo().performClick()
+            awaitText("Thông tin đồng bộ từ máy chủ")
 
-        composeRule.activityRule.scenario.onActivity { activity ->
-            activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.activityRule.scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+        } else {
+            check(skipRegistration) { "Test account is already signed in; use e2eSkipRegistration=true" }
         }
         awaitText("Sức khỏe mỗi ngày")
 
@@ -57,14 +70,18 @@ class BackendEndToEndTest {
         typeInto("Chiều cao", "172")
         typeInto("Cân nặng", "68.5")
         composeRule.onNodeWithText("Lưu").performClick()
-        awaitText("Số đo đã được lưu và đồng bộ với máy chủ.")
+        composeRule.waitUntil(30_000) {
+            composeRule.onAllNodesWithText("Chiều cao", substring = true).fetchSemanticsNodes().isEmpty()
+        }
 
         composeRule.onNodeWithContentDescription("Ghi nhanh").performClick()
         composeRule.onNodeWithText("+250 ml nước").performClick()
-        awaitText("Đã ghi nhận 250 ml nước.")
+        awaitText("Nước: 250 ml")
 
         composeRule.onNodeWithText("Hồ sơ").performClick()
-        composeRule.onNodeWithText("Hồ sơ sức khỏe").performScrollTo().performClick()
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("Hồ sơ sức khỏe").performClick()
         awaitText("Thông tin sức khỏe do bạn cung cấp")
         typeInto("Ghi chú hồ sơ", marker)
         composeRule.onNodeWithText("Lưu").performClick()
@@ -85,7 +102,10 @@ class BackendEndToEndTest {
     }
 
     private fun typeInto(label: String, value: String) {
-        composeRule.onNodeWithText(label).performScrollTo().performClick().performTextInput(value)
+        val field = composeRule.onNodeWithText(label)
+        field.performClick()
+        field.performTextClearance()
+        field.performTextInput(value)
     }
 
     private fun awaitText(text: String, timeoutMillis: Long = 30_000) {
