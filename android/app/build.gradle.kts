@@ -39,7 +39,8 @@ android {
                 .orElse("https://api.invalid/api/v1/")
                 .get()
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiUrl\"")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

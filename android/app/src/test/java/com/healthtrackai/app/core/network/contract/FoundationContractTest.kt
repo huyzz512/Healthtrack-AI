@@ -90,4 +90,23 @@ class FoundationContractTest {
         assertEquals(ApiErrorCode.DATABASE_UNAVAILABLE, envelope.error.stableCode())
         assertEquals("trace-123", envelope.error.traceId)
     }
+
+    @Test
+    fun `maps all backend error codes required by the Android client`() {
+        val codes = listOf(
+            "IDEMPOTENCY_CONFLICT",
+            "RESOURCE_DELETED",
+            "REQUEST_TOO_LARGE",
+            "WATER_INTAKE_INVALID",
+            "NUTRITION_ENTRY_INVALID",
+            "MOOD_ENTRY_INVALID",
+            "AUTH_CONTACT_ALREADY_VERIFIED",
+        )
+
+        codes.forEach { code ->
+            assertEquals(code, ApiErrorCode.fromWire(code).wireValue)
+        }
+        assertEquals(ApiErrorCode.UPLOAD_IN_PROGRESS, ApiErrorCode.fromWire("UPLOAD_IN_PROGRESS"))
+        assertEquals(ApiErrorCode.FILE_TRANSFER_LIMITED, ApiErrorCode.fromWire("FILE_TRANSFER_LIMITED"))
+    }
 }

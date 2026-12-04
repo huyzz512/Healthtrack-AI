@@ -1,6 +1,7 @@
 package com.healthtrackai.app.feature.auth
 
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
+import com.healthtrackai.app.core.network.RequiresAuthentication
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -13,7 +14,6 @@ import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 
@@ -132,20 +132,20 @@ interface AuthApi {
     suspend fun register(@Body request: RegisterRequest): Response<ApiDataEnvelope<RegistrationResultDto>>
 
     @POST("auth/contact-verification/request")
+    @RequiresAuthentication
     suspend fun requestContactVerification(
-        @Header("Authorization") authorization: String,
         @Body request: JsonObject,
     ): Response<ApiDataEnvelope<AuthChallengeDto>>
 
     @POST("auth/contact-verification/resend")
+    @RequiresAuthentication
     suspend fun resendContactVerification(
-        @Header("Authorization") authorization: String,
         @Body request: ChallengeIdRequest,
     ): Response<ApiDataEnvelope<AuthChallengeDto>>
 
     @POST("auth/contact-verification/confirm")
+    @RequiresAuthentication
     suspend fun confirmContactVerification(
-        @Header("Authorization") authorization: String,
         @Body request: VerifyOtpRequest,
     ): Response<ApiDataEnvelope<VerificationDto>>
 
@@ -162,8 +162,8 @@ interface AuthApi {
     suspend fun refresh(@Body request: RefreshRequest): Response<ApiDataEnvelope<AuthSessionDto>>
 
     @POST("auth/logout")
+    @RequiresAuthentication
     suspend fun logout(
-        @Header("Authorization") authorization: String,
         @Body request: LogoutRequest,
     ): Response<Unit>
 
@@ -174,13 +174,12 @@ interface AuthApi {
     suspend fun resetPassword(@Body request: ResetPasswordRequest): Response<Unit>
 
     @GET("users/me")
-    suspend fun getMe(
-        @Header("Authorization") authorization: String,
-    ): Response<ApiDataEnvelope<AuthUserDto>>
+    @RequiresAuthentication
+    suspend fun getMe(): Response<ApiDataEnvelope<AuthUserDto>>
 
     @PATCH("users/me")
+    @RequiresAuthentication
     suspend fun updateMe(
-        @Header("Authorization") authorization: String,
         @Body request: UpdateMeRequest,
     ): Response<ApiDataEnvelope<AuthUserDto>>
 }

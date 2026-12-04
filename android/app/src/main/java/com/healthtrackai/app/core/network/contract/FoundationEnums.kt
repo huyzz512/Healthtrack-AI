@@ -37,6 +37,19 @@ enum class MoodType(override val wireValue: String) : WireEnum {
     }
 }
 
+enum class MealType(override val wireValue: String) : WireEnum {
+    BREAKFAST("BREAKFAST"),
+    LUNCH("LUNCH"),
+    DINNER("DINNER"),
+    SNACK("SNACK"),
+    UNKNOWN("UNKNOWN"),
+    ;
+
+    companion object {
+        fun fromWire(value: String): MealType = enumFromWire(value, UNKNOWN)
+    }
+}
+
 enum class AlertSeverity(override val wireValue: String) : WireEnum {
     INFO("INFO"),
     WARNING("WARNING"),

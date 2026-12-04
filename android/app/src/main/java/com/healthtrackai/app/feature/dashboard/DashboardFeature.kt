@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,24 +84,53 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.ui.tooling.preview.Preview
 import com.healthtrackai.app.core.designsystem.HealthTrackTheme
+import com.healthtrackai.app.core.designsystem.ThemeMode
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
+import com.healthtrackai.app.core.network.ServerTimeProvider
 import com.healthtrackai.app.core.network.contract.FoundationHealthApi
+import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.presentation.FoundationFeature
+import com.healthtrackai.app.core.navigation.DashboardTabDestination
+import com.healthtrackai.app.core.navigation.FeatureNavigationTarget
+import com.healthtrackai.app.core.navigation.RootNavigationDestination
+import com.healthtrackai.app.core.navigation.navigationTarget
+import com.healthtrackai.app.feature.auth.AuthFailure
+import com.healthtrackai.app.feature.auth.AuthRepository
+import com.healthtrackai.app.feature.auth.AuthSessionEvent
+import com.healthtrackai.app.feature.auth.AuthSessionEventBus
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricsFailure
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricsRepository
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricsRoute
+import com.healthtrackai.app.feature.healthprofile.HealthProfileDto
+import com.healthtrackai.app.feature.healthprofile.HealthProfileRepository
+import com.healthtrackai.app.feature.healthprofile.HealthProfileRoute
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsRoute
+import com.healthtrackai.app.feature.mood.MoodRepository
+import com.healthtrackai.app.feature.mood.MoodRoute
+import com.healthtrackai.app.feature.mood.MoodTrendDayDto
+import com.healthtrackai.app.feature.mood.MoodTrendsQuery
+import com.healthtrackai.app.feature.nutrition.FoodSummaryDto
+import com.healthtrackai.app.feature.nutrition.NutritionRepository
+import com.healthtrackai.app.feature.nutrition.NutritionRoute
 import com.healthtrackai.app.feature.reminders.RemindersRoute
 import com.healthtrackai.app.feature.reminders.RemindersUiEvent
 import com.healthtrackai.app.feature.reminders.RemindersUiState
 import com.healthtrackai.app.feature.reminders.TodayRoute
 import com.healthtrackai.app.feature.reminders.remindersViewModel
+import com.healthtrackai.app.feature.vitals.VitalsRoute
 import com.healthtrackai.app.ui.screens.insights.InsightsScreen
 import com.healthtrackai.app.ui.screens.detail.HealthDetailScreen
 import com.healthtrackai.app.ui.screens.overview.OverviewScreen
 import com.healthtrackai.app.ui.screens.profile.ProfileScreen
 import com.healthtrackai.app.ui.screens.today.TodayScreen
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -110,7 +141,7 @@ import kotlinx.coroutines.launch
 enum class DashboardTab(val title: String) {
     HOME("Tổng quan"),
     TODAY("Hôm nay"),
-    SOURCES("Nguồn"),
+    SOURCES("Phân tích"),
     PROFILE("Hồ sơ"),
 }
 
@@ -129,35 +160,107 @@ data class DashboardUiState(
     val selectedTab: DashboardTab = DashboardTab.HOME,
     val selectedDayOffset: Int = 0,
     val isQuickAddOpen: Boolean = false,
+    val accountName: String? = null,
+    val isAuthenticated: Boolean? = null,
+    val latestBodyMetric: BodyMetricDto? = null,
+    val isLoadingBodyMetric: Boolean = false,
+    val isSavingBodyMetric: Boolean = false,
+    val bodyMetricError: String? = null,
+    val healthProfile: HealthProfileDto? = null,
+    val isLoadingHealthProfile: Boolean = false,
+    val healthProfileError: String? = null,
+    val foodSummary: FoodSummaryDto? = null,
+    val isLoadingFoodSummary: Boolean = false,
+    val foodSummaryError: String? = null,
+    val todayMood: MoodTrendDayDto? = null,
+    val isLoadingMood: Boolean = false,
+    val moodError: String? = null,
 )
 
 enum class BackendStatus { CHECKING, CONNECTED, UNAVAILABLE }
 
 sealed interface DashboardUiEvent {
-    data class SelectFeature(val feature: FoundationFeature) : DashboardUiEvent
     data class SelectTab(val tab: DashboardTab) : DashboardUiEvent
     data class SelectDay(val offset: Int) : DashboardUiEvent
     data object OpenQuickAdd : DashboardUiEvent
     data object CloseQuickAdd : DashboardUiEvent
     data object Retry : DashboardUiEvent
+    data class RecordBodyMetric(val heightCm: Double, val weightKg: Double) : DashboardUiEvent
+    data object RefreshBodyMetric : DashboardUiEvent
+    data object RefreshHealthProfile : DashboardUiEvent
+    data object RefreshNutrition : DashboardUiEvent
+    data object RefreshMood : DashboardUiEvent
 }
 
 sealed interface DashboardUiEffect {
-    data class NavigateToFeature(val feature: FoundationFeature) : DashboardUiEffect
     data class ShowMessage(val message: String) : DashboardUiEffect
 }
 
-class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel() {
+class DashboardViewModel(
+    private val healthApi: FoundationHealthApi,
+    private val bodyMetricsRepository: BodyMetricsRepository,
+    private val healthProfileRepository: HealthProfileRepository,
+    private val nutritionRepository: NutritionRepository,
+    private val moodRepository: MoodRepository,
+    private val authRepository: AuthRepository,
+    private val authSessionEventBus: AuthSessionEventBus,
+    private val serverTimeProvider: ServerTimeProvider,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
     private val effectChannel = Channel<DashboardUiEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
+    private var healthProfileRequestSequence = 0
+    private var nutritionRequestSequence = 0
+    private var moodRequestSequence = 0
 
-    init { refreshBackend() }
+    init {
+        viewModelScope.launch {
+            authSessionEventBus.latestEvent.collect { event ->
+                when (event) {
+                    AuthSessionEvent.NeedsSignIn, AuthSessionEvent.SignedOut -> {
+                        _uiState.value = _uiState.value.copy(
+                            accountName = null,
+                            isAuthenticated = false,
+                            latestBodyMetric = null,
+                            isLoadingBodyMetric = false,
+                            bodyMetricError = null,
+                            healthProfile = null,
+                            isLoadingHealthProfile = false,
+                            healthProfileError = null,
+                            foodSummary = null,
+                            isLoadingFoodSummary = false,
+                            foodSummaryError = null,
+                            todayMood = null,
+                            isLoadingMood = false,
+                            moodError = null,
+                        )
+                        healthProfileRequestSequence += 1
+                        nutritionRequestSequence += 1
+                        moodRequestSequence += 1
+                    }
+                    AuthSessionEvent.SignedIn -> {
+                        _uiState.value = _uiState.value.copy(isAuthenticated = true)
+                        refreshAccount()
+                        refreshBodyMetric()
+                        refreshHealthProfile()
+                        refreshNutrition()
+                        refreshMood()
+                    }
+                    null -> Unit
+                }
+            }
+        }
+        refreshBackend()
+        refreshAccount()
+        refreshBodyMetric()
+        refreshHealthProfile()
+        refreshNutrition()
+        refreshMood()
+    }
 
     fun onEvent(event: DashboardUiEvent) {
         when (event) {
-            is DashboardUiEvent.SelectFeature -> effectChannel.trySend(DashboardUiEffect.NavigateToFeature(event.feature))
             is DashboardUiEvent.SelectTab -> _uiState.value = _uiState.value.copy(selectedTab = event.tab)
             is DashboardUiEvent.SelectDay -> _uiState.value = _uiState.value.copy(selectedDayOffset = event.offset)
             DashboardUiEvent.OpenQuickAdd -> _uiState.value = _uiState.value.copy(isQuickAddOpen = true)
@@ -166,6 +269,191 @@ class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel
                 _uiState.value = _uiState.value.copy(backendStatus = BackendStatus.CHECKING)
                 effectChannel.trySend(DashboardUiEffect.ShowMessage("Đang kiểm tra lại kết nối máy chủ."))
                 refreshBackend()
+                refreshAccount()
+                refreshBodyMetric()
+                refreshHealthProfile()
+                refreshNutrition()
+                refreshMood()
+            }
+            is DashboardUiEvent.RecordBodyMetric -> recordBodyMetric(event.heightCm, event.weightKg)
+            DashboardUiEvent.RefreshBodyMetric -> refreshBodyMetric()
+            DashboardUiEvent.RefreshHealthProfile -> refreshHealthProfile()
+            DashboardUiEvent.RefreshNutrition -> refreshNutrition()
+            DashboardUiEvent.RefreshMood -> refreshMood()
+        }
+    }
+
+    private fun refreshAccount() {
+        viewModelScope.launch {
+            try {
+                val user = authRepository.currentUser()
+                _uiState.value = _uiState.value.copy(
+                    accountName = user?.fullName,
+                    isAuthenticated = user != null,
+                )
+            } catch (failure: AuthFailure) {
+                if (failure.code in AUTH_FAILURE_CODES) {
+                    _uiState.value = _uiState.value.copy(
+                        accountName = null,
+                        isAuthenticated = false,
+                        latestBodyMetric = null,
+                        bodyMetricError = null,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshBodyMetric() {
+        _uiState.value = _uiState.value.copy(isLoadingBodyMetric = true)
+        viewModelScope.launch {
+            try {
+                val latest = bodyMetricsRepository.latest()
+                _uiState.value = _uiState.value.copy(
+                    latestBodyMetric = latest,
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = null,
+                )
+            } catch (failure: BodyMetricsFailure) {
+                val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                _uiState.value = _uiState.value.copy(
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = if (authenticationFailure) null else failure.message,
+                    isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
+                )
+            } catch (failure: AuthFailure) {
+                val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                _uiState.value = _uiState.value.copy(
+                    isLoadingBodyMetric = false,
+                    bodyMetricError = if (authenticationFailure) null else failure.message,
+                    isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
+                )
+            }
+
+        }
+    }
+
+    private fun refreshHealthProfile() {
+        val requestSequence = ++healthProfileRequestSequence
+        _uiState.value = _uiState.value.copy(isLoadingHealthProfile = true)
+        viewModelScope.launch {
+            try {
+                val profile = healthProfileRepository.get()
+                if (requestSequence == healthProfileRequestSequence) {
+                    _uiState.value = _uiState.value.copy(
+                        healthProfile = profile,
+                        isLoadingHealthProfile = false,
+                        healthProfileError = null,
+                    )
+                }
+            } catch (failure: ApiFailure) {
+                if (requestSequence == healthProfileRequestSequence) {
+                    val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingHealthProfile = false,
+                        healthProfileError = if (authenticationFailure) null else failure.message,
+                        isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
+                        healthProfile = if (authenticationFailure) null else _uiState.value.healthProfile,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshNutrition() {
+        val sequence = ++nutritionRequestSequence
+        _uiState.value = _uiState.value.copy(isLoadingFoodSummary = true)
+        viewModelScope.launch {
+            try {
+                val zone = ZoneId.systemDefault()
+                val today = serverTimeProvider.now().atZone(zone).toLocalDate()
+                val summary = nutritionRepository.summary(today, zone.id)
+                if (sequence == nutritionRequestSequence) {
+                    _uiState.value = _uiState.value.copy(
+                        foodSummary = summary,
+                        isLoadingFoodSummary = false,
+                        foodSummaryError = null,
+                    )
+                }
+            } catch (failure: ApiFailure) {
+                if (sequence == nutritionRequestSequence) {
+                    val authFailure = failure.code in AUTH_FAILURE_CODES
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingFoodSummary = false,
+                        foodSummaryError = if (authFailure) null else failure.message,
+                        isAuthenticated = if (authFailure) false else _uiState.value.isAuthenticated,
+                        foodSummary = if (authFailure) null else _uiState.value.foodSummary,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshMood() {
+        val sequence = ++moodRequestSequence
+        _uiState.value = _uiState.value.copy(isLoadingMood = true)
+        viewModelScope.launch {
+            try {
+                val zone = ZoneId.systemDefault()
+                val today = serverTimeProvider.now().atZone(zone).toLocalDate()
+                val trends = moodRepository.trends(MoodTrendsQuery(today, today, zone.id))
+                if (sequence == moodRequestSequence) {
+                    _uiState.value = _uiState.value.copy(
+                        todayMood = trends.days.lastOrNull(),
+                        isLoadingMood = false,
+                        moodError = null,
+                    )
+                }
+            } catch (failure: ApiFailure) {
+                if (sequence == moodRequestSequence) {
+                    val authFailure = failure.code in AUTH_FAILURE_CODES
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingMood = false,
+                        moodError = if (authFailure) null else failure.message,
+                        isAuthenticated = if (authFailure) false else _uiState.value.isAuthenticated,
+                        todayMood = if (authFailure) null else _uiState.value.todayMood,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun recordBodyMetric(heightCm: Double, weightKg: Double) {
+        if (_uiState.value.isSavingBodyMetric) return
+        _uiState.value = _uiState.value.copy(isSavingBodyMetric = true, bodyMetricError = null)
+        viewModelScope.launch {
+            try {
+                val metric = bodyMetricsRepository.create(
+                    idempotencyKey = UUID.randomUUID().toString(),
+                    heightCm = heightCm,
+                    weightKg = weightKg,
+                )
+                _uiState.value = _uiState.value.copy(
+                    latestBodyMetric = metric,
+                    isSavingBodyMetric = false,
+                    bodyMetricError = null,
+                )
+                effectChannel.send(DashboardUiEffect.ShowMessage("Số đo đã được lưu và đồng bộ với máy chủ."))
+            } catch (failure: BodyMetricsFailure) {
+                val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                _uiState.value = _uiState.value.copy(
+                    isSavingBodyMetric = false,
+                    bodyMetricError = if (authenticationFailure) null else failure.message,
+                    isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
+                )
+                if (!authenticationFailure) {
+                    effectChannel.send(DashboardUiEffect.ShowMessage(failure.message ?: "Không thể đồng bộ số đo cơ thể."))
+                }
+            } catch (failure: AuthFailure) {
+                val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                _uiState.value = _uiState.value.copy(
+                    isSavingBodyMetric = false,
+                    bodyMetricError = if (authenticationFailure) null else failure.message,
+                    isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
+                )
+                if (!authenticationFailure) {
+                    effectChannel.send(DashboardUiEffect.ShowMessage(failure.message ?: "Không thể đồng bộ số đo cơ thể."))
+                }
             }
         }
     }
@@ -181,16 +469,53 @@ class DashboardViewModel(private val healthApi: FoundationHealthApi) : ViewModel
             _uiState.value = _uiState.value.copy(backendStatus = status)
         }
     }
+
+    private companion object {
+        val AUTH_FAILURE_CODES = setOf(
+            "AUTH_REQUIRED",
+            "AUTH_REFRESH_INVALID",
+            "AUTH_TOKEN_EXPIRED",
+            "AUTH_TOKEN_INVALID",
+            "SESSION_STORAGE_ERROR",
+        )
+    }
 }
 
 @Composable
 private fun dashboardViewModel(): DashboardViewModel {
     val context = LocalContext.current.applicationContext
-    val api = remember(context) { healthTrackEntryPoint(context).foundationHealthApi() }
-    val factory = remember(api) {
+    val entryPoint = remember(context) { healthTrackEntryPoint(context) }
+    val api = entryPoint.foundationHealthApi()
+    val bodyMetricsRepository = entryPoint.bodyMetricsRepository()
+    val healthProfileRepository = entryPoint.healthProfileRepository()
+    val nutritionRepository = entryPoint.nutritionRepository()
+    val moodRepository = entryPoint.moodRepository()
+    val authRepository = entryPoint.authRepository()
+    val authSessionEventBus = entryPoint.authSessionEventBus()
+    val serverTimeProvider = entryPoint.serverTimeProvider()
+    val factory = remember(
+        api,
+        bodyMetricsRepository,
+        healthProfileRepository,
+        nutritionRepository,
+        moodRepository,
+        authRepository,
+        authSessionEventBus,
+        serverTimeProvider,
+    ) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = DashboardViewModel(api) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                DashboardViewModel(
+                    api,
+                    bodyMetricsRepository,
+                    healthProfileRepository,
+                    nutritionRepository,
+                    moodRepository,
+                    authRepository,
+                    authSessionEventBus,
+                    serverTimeProvider,
+                ) as T
         }
     }
     return viewModel(factory = factory)
@@ -198,31 +523,34 @@ private fun dashboardViewModel(): DashboardViewModel {
 
 @Composable
 fun DashboardRoute(
-    onNavigate: (FoundationFeature) -> Unit,
-    isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {},
+    onNavigate: (RootNavigationDestination) -> Unit,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     viewModel: DashboardViewModel = dashboardViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val remindersViewModel = remindersViewModel("dashboard-reminders")
     val remindersState by remindersViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel, onNavigate) {
+    LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is DashboardUiEffect.NavigateToFeature -> onNavigate(effect.feature)
                 is DashboardUiEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
             }
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
         DashboardScreen(
             state = state,
             onEvent = viewModel::onEvent,
+            onNavigateRoot = onNavigate,
             reminderState = remindersState,
             onReminderEvent = remindersViewModel::onEvent,
-            isDarkMode = isDarkMode,
-            onDarkModeChange = onDarkModeChange,
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
             modifier = Modifier.padding(padding),
         )
     }
@@ -232,15 +560,18 @@ fun DashboardRoute(
 fun DashboardScreen(
     state: DashboardUiState,
     onEvent: (DashboardUiEvent) -> Unit,
+    onNavigateRoot: (RootNavigationDestination) -> Unit = {},
     reminderState: RemindersUiState? = null,
     onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
-    isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tabsNavController = rememberNavController()
     val backStackEntry by tabsNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "overview"
+    val navigationDividerColor = MaterialTheme.colorScheme.outlineVariant
+    val fontScale = LocalDensity.current.fontScale
     fun navigateToTab(tab: DashboardTab) {
         tabsNavController.navigate(tab.route, navOptions {
             popUpTo(tabsNavController.graph.findStartDestination().id) { saveState = true }
@@ -249,38 +580,19 @@ fun DashboardScreen(
         })
     }
     val navigateToFeature: (FoundationFeature) -> Unit = { feature ->
-        if (feature == FoundationFeature.Auth || feature == FoundationFeature.Account) {
-            onEvent(DashboardUiEvent.SelectFeature(feature))
-        } else if (feature in setOf(
-                FoundationFeature.Activity,
-                FoundationFeature.Mood,
-                FoundationFeature.Nutrition,
-                FoundationFeature.Reminders,
-                FoundationFeature.Sleep,
-                FoundationFeature.BodyMetrics,
-                FoundationFeature.Vitals,
-                FoundationFeature.MedicalRecords,
-                FoundationFeature.HealthProfile,
-                FoundationFeature.HealthConnect,
+        when (val target = feature.navigationTarget()) {
+            is FeatureNavigationTarget.Root -> onNavigateRoot(target.destination)
+            is FeatureNavigationTarget.Tab -> navigateToTab(
+                when (target.destination) {
+                    DashboardTabDestination.HOME -> DashboardTab.HOME
+                    DashboardTabDestination.INSIGHTS -> DashboardTab.SOURCES
+                },
             )
-        ) {
-            tabsNavController.navigate("detail/${feature.route}") {
-                launchSingleTop = true
+            is FeatureNavigationTarget.Detail -> {
+                tabsNavController.navigate("detail/${target.route}") {
+                    launchSingleTop = true
+                }
             }
-        } else {
-        val tab = when (feature) {
-            FoundationFeature.Activity,
-            FoundationFeature.Mood,
-            FoundationFeature.Nutrition,
-            FoundationFeature.Reminders -> DashboardTab.TODAY
-            FoundationFeature.Analytics -> DashboardTab.SOURCES
-            FoundationFeature.HealthProfile,
-            FoundationFeature.BodyMetrics,
-            FoundationFeature.Vitals,
-            FoundationFeature.MedicalRecords -> DashboardTab.PROFILE
-            else -> DashboardTab.HOME
-        }
-        navigateToTab(tab)
         }
     }
     Scaffold(
@@ -288,9 +600,9 @@ fun DashboardScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(
-                modifier = Modifier.height(60.dp).drawBehind {
+                modifier = Modifier.drawBehind {
                     drawLine(
-                        color = Color(0xFFE2E8F0),
+                        color = navigationDividerColor,
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         strokeWidth = 0.5.dp.toPx(),
@@ -311,10 +623,16 @@ fun DashboardScreen(
                                     .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(dashboardTabIcon(tab, selected), contentDescription = null, modifier = Modifier.size(22.dp))
+                                Icon(
+                                    dashboardTabIcon(tab, selected),
+                                    contentDescription = if (fontScale >= 1.5f) tab.title else null,
+                                    modifier = Modifier.size(22.dp),
+                                )
                             }
                         },
-                        label = { Text(tab.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = if (fontScale >= 1.5f) null else {
+                            { Text(tab.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color.Transparent,
                             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -327,15 +645,44 @@ fun DashboardScreen(
             }
         },
     ) { innerPadding ->
-        NavHost(
-            navController = tabsNavController,
-            startDestination = DashboardTab.HOME.route,
-            modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            enterTransition = { fadeIn(animationSpec = tween(220)) },
-            exitTransition = { fadeOut(animationSpec = tween(220)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-            popExitTransition = { fadeOut(animationSpec = tween(220)) },
-        ) {
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            if (state.isAuthenticated == false) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Đăng nhập để đồng bộ", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Đăng nhập để xem và cập nhật dữ liệu sức khỏe của bạn.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Button(onClick = { onNavigateRoot(RootNavigationDestination.AUTH) }) {
+                            Text("Đăng nhập")
+                        }
+                    }
+                }
+            }
+            NavHost(
+                navController = tabsNavController,
+                startDestination = DashboardTab.HOME.route,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                enterTransition = { fadeIn(animationSpec = tween(220)) },
+                exitTransition = { fadeOut(animationSpec = tween(220)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(220)) },
+                popExitTransition = { fadeOut(animationSpec = tween(220)) },
+            ) {
             composable(DashboardTab.HOME.route) {
                 OverviewScreen(
                     state = state,
@@ -345,13 +692,23 @@ fun DashboardScreen(
                     onReminderEvent = onReminderEvent,
                 )
             }
-            composable(DashboardTab.TODAY.route) { TodayRoute() }
+            composable(DashboardTab.TODAY.route) {
+                TodayRoute(onOpenNutrition = { navigateToFeature(FoundationFeature.Nutrition) })
+            }
             composable(DashboardTab.SOURCES.route) { InsightsScreen() }
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
                     onNavigate = navigateToFeature,
-                    isDarkMode = isDarkMode,
-                    onDarkModeChange = onDarkModeChange,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    waterTargetMl = reminderState?.waterSummary?.targetAmountMl,
+                    accountName = state.accountName,
+                    bodyMetric = state.latestBodyMetric,
+                    isLoadingBodyMetric = state.isLoadingBodyMetric,
+                    bodyMetricError = state.bodyMetricError,
+                    healthProfile = state.healthProfile,
+                    isLoadingHealthProfile = state.isLoadingHealthProfile,
+                    healthProfileError = state.healthProfileError,
                 )
             }
             composable(
@@ -359,10 +716,41 @@ fun DashboardScreen(
                 arguments = listOf(navArgument("featureRoute") { type = NavType.StringType }),
             ) { entry ->
                 val feature = FoundationFeature.fromRoute(entry.arguments?.getString("featureRoute").orEmpty())
-                if (feature == FoundationFeature.Reminders) {
+                if (feature == FoundationFeature.BodyMetrics) {
+                    BodyMetricsRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        onDataChanged = { onEvent(DashboardUiEvent.RefreshBodyMetric) },
+                    )
+                } else if (feature == FoundationFeature.HealthProfile) {
+                    HealthProfileRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        onDataChanged = { onEvent(DashboardUiEvent.RefreshHealthProfile) },
+                    )
+                } else if (feature == FoundationFeature.Reminders) {
                     RemindersRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.Vitals) {
+                    VitalsRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.MedicalRecords) {
+                    MedicalRecordsRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.Nutrition) {
+                    NutritionRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        onDataChanged = { onEvent(DashboardUiEvent.RefreshNutrition) },
+                    )
+                } else if (feature == FoundationFeature.Mood) {
+                    MoodRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        onDataChanged = { onEvent(DashboardUiEvent.RefreshMood) },
+                    )
                 } else {
-                    HealthDetailScreen(feature = feature, onBack = { tabsNavController.popBackStack() })
+                    HealthDetailScreen(
+                        feature = feature,
+                        onBack = { tabsNavController.popBackStack() },
+                        bodyMetric = state.latestBodyMetric,
+                        isLoadingBodyMetric = state.isLoadingBodyMetric,
+                        bodyMetricError = state.bodyMetricError,
+                    )
+                    }
                 }
             }
         }

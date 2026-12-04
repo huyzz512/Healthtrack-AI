@@ -23,6 +23,7 @@ object DatabaseModule {
     ).addMigrations(
         HealthTrackDatabase.MIGRATION_1_2,
         HealthTrackDatabase.MIGRATION_2_3,
+        HealthTrackDatabase.MIGRATION_3_4,
     ).build()
 
     @Provides
@@ -39,4 +40,9 @@ object DatabaseModule {
     fun provideReminderLocalDataDao(
         database: HealthTrackDatabase,
     ): ReminderLocalDataDao = database.reminderLocalDataDao()
+
+    @Provides
+    fun provideJournalPendingOperationDao(
+        database: HealthTrackDatabase,
+    ): JournalPendingOperationDao = database.journalPendingOperationDao()
 }

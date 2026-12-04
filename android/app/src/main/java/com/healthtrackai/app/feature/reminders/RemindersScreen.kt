@@ -1,10 +1,15 @@
 package com.healthtrackai.app.feature.reminders
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,9 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -44,18 +49,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,8 +74,12 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import com.healthtrackai.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,8 +90,10 @@ fun RemindersScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var deviceStatusRevision by remember { mutableIntStateOf(0) }
     var showEditor by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(ReminderDraft()) }
     var editingReminder by remember { mutableStateOf<ReminderDto?>(null) }
@@ -86,9 +101,22 @@ fun RemindersScreen(
     var editWater by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var editWaterAmount by remember { mutableStateOf("") }
     var deleteIntake by remember { mutableStateOf<WaterIntakeDto?>(null) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val hasNotificationPermission = Build.VERSION.SDK_INT < 33 ||
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deviceStatusRevision++ }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) deviceStatusRevision++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val hasNotificationPermission = deviceStatusRevision.let { Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    val alarmManager = context.getSystemService(AlarmManager::class.java)
+    val exactAlarmRequired = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val exactAlarmGranted = deviceStatusRevision.let { !exactAlarmRequired || alarmManager.canScheduleExactAlarms() }
+    val powerManager = context.getSystemService(PowerManager::class.java)
+    val ignoresBatteryOptimizations = deviceStatusRevision.let { powerManager.isIgnoringBatteryOptimizations(context.packageName) }
 
     Scaffold(
         topBar = {
@@ -96,7 +124,7 @@ fun RemindersScreen(
                 title = { Text(if (onBack == null) "Nhật ký hôm nay" else "Nhắc lịch") },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Quay lại") }
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại") }
                     }
                 },
                 actions = {
@@ -117,20 +145,21 @@ fun RemindersScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (!hasNotificationPermission) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Chưa bật thông báo trên thiết bị", fontWeight = FontWeight.SemiBold)
-                        Text("Bạn vẫn có thể lưu lịch; thông báo sẽ không xuất hiện cho đến khi cấp quyền.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            OutlinedButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                                Icon(Icons.Rounded.NotificationsActive, null)
-                                Text("  Bật thông báo")
-                            }
-                        }
-                    }
-                }
-            }
+            ReminderDeviceStatusCard(
+                hasNotificationPermission = hasNotificationPermission,
+                exactAlarmRequired = exactAlarmRequired,
+                exactAlarmGranted = exactAlarmGranted,
+                ignoresBatteryOptimizations = ignoresBatteryOptimizations,
+                showNotificationDetails = state.showNotificationDetails,
+                onEnableNotifications = {
+                    if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                onRequestExactAlarms = { openExactAlarmSettings(context) },
+                onBatterySettings = {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                onNotificationDetailsChange = { onEvent(RemindersUiEvent.SetNotificationDetails(it)) },
+            )
             if (state.pendingOperations > 0) {
                 ReminderNotice(
                     text = "${state.pendingOperations} thao tác đang chờ đồng bộ. Tổng lượng nước chỉ bao gồm dữ liệu đã xác nhận từ máy chủ.",
@@ -275,6 +304,84 @@ fun RemindersScreen(
                 }) { Text("Lưu") }
             },
             dismissButton = { TextButton(onClick = { editWater = null }) { Text("Hủy") } },
+        )
+    }
+}
+
+@Composable
+private fun ReminderDeviceStatusCard(
+    hasNotificationPermission: Boolean,
+    exactAlarmRequired: Boolean,
+    exactAlarmGranted: Boolean,
+    ignoresBatteryOptimizations: Boolean,
+    showNotificationDetails: Boolean,
+    onEnableNotifications: () -> Unit,
+    onRequestExactAlarms: () -> Unit,
+    onBatterySettings: () -> Unit,
+    onNotificationDetailsChange: (Boolean) -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.reminder_device_status_title), fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(if (hasNotificationPermission) R.string.reminder_notification_permission_granted else R.string.reminder_notification_permission_denied),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!hasNotificationPermission) {
+                OutlinedButton(onClick = onEnableNotifications, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
+                    Text("  ${stringResource(R.string.reminder_enable_notifications)}")
+                }
+            }
+            Text(
+                stringResource(
+                    when {
+                        !exactAlarmRequired -> R.string.reminder_exact_alarm_not_required
+                        exactAlarmGranted -> R.string.reminder_exact_alarm_available
+                        else -> R.string.reminder_exact_alarm_unavailable
+                    },
+                ),
+                color = if (exactAlarmRequired && !exactAlarmGranted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (exactAlarmRequired && !exactAlarmGranted) {
+                OutlinedButton(onClick = onRequestExactAlarms, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.Alarm, contentDescription = null)
+                    Text("  ${stringResource(R.string.reminder_request_exact_alarm)}")
+                }
+            }
+            Text(
+                stringResource(if (ignoresBatteryOptimizations) R.string.reminder_battery_unrestricted else R.string.reminder_battery_optimized),
+                color = if (ignoresBatteryOptimizations) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            )
+            if (!ignoresBatteryOptimizations) {
+                TextButton(onClick = onBatterySettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.reminder_battery_settings))
+                }
+            }
+            androidx.compose.material3.HorizontalDivider()
+            Text(stringResource(R.string.reminder_notification_privacy_title), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.reminder_notification_privacy_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.reminder_notification_show_details), Modifier.weight(1f))
+                Switch(checked = showNotificationDetails, onCheckedChange = onNotificationDetailsChange)
+            }
+            if (showNotificationDetails) {
+                Text(stringResource(R.string.reminder_notification_details_warning), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun openExactAlarmSettings(context: android.content.Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+        .setData("package:${context.packageName}".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData("package:${context.packageName}".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 }

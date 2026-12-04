@@ -1,3 +1,37 @@
 <resources>
     <string name="app_name">HealthTrack AI</string>
+    <string name="theme_label">Giao diện</string>
+    <string name="theme_description">Theo hệ thống, sáng hoặc tối</string>
+    <string name="theme_system">Hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="water_goal_title">Nước uống</string>
+    <string name="water_goal_server_value">%1$s ml / ngày · máy chủ</string>
+    <string name="water_goal_missing">Chưa có mục tiêu nước được lưu trên máy chủ</string>
+    <string name="steps_goal_unavailable">Mục tiêu bước chân chưa được lưu vì chưa có API.</string>
+    <string name="notification_channel_name">Nhắc lịch sức khỏe</string>
+    <string name="notification_channel_description">Thông báo nhắc lịch do bạn thiết lập trong ứng dụng.</string>
+    <string name="notification_title">HealthTrack AI</string>
+    <string name="reminder_type_water">Nhắc uống nước</string>
+    <string name="reminder_type_medication">Nhắc uống thuốc</string>
+    <string name="reminder_type_appointment">Nhắc lịch hẹn</string>
+    <string name="reminder_type_sleep">Nhắc giờ nghỉ ngơi</string>
+    <string name="reminder_type_generic">Nhắc lịch sức khỏe</string>
+    <string name="reminder_action_completed">Đã làm</string>
+    <string name="reminder_action_skipped">Bỏ qua</string>
+    <string name="reminder_device_status_title">Trạng thái trên thiết bị</string>
+    <string name="reminder_notification_permission_granted">Quyền thông báo: Đã bật</string>
+    <string name="reminder_notification_permission_denied">Quyền thông báo: Chưa bật</string>
+    <string name="reminder_enable_notifications">Bật thông báo</string>
+    <string name="reminder_exact_alarm_available">Báo thức chính xác: Đã cấp quyền</string>
+    <string name="reminder_exact_alarm_unavailable">Báo thức có thể trễ: Chưa cấp quyền báo thức chính xác</string>
+    <string name="reminder_exact_alarm_not_required">Báo thức chính xác: Không yêu cầu trên phiên bản Android này</string>
+    <string name="reminder_request_exact_alarm">Cho phép báo thức chính xác</string>
+    <string name="reminder_battery_optimized">Tối ưu pin: Có thể làm trễ thông báo</string>
+    <string name="reminder_battery_unrestricted">Tối ưu pin: Không giới hạn ứng dụng</string>
+    <string name="reminder_battery_settings">Cài đặt tối ưu pin</string>
+    <string name="reminder_notification_privacy_title">Quyền riêng tư thông báo</string>
+    <string name="reminder_notification_privacy_description">Mặc định chỉ hiển thị loại nhắc, không hiện tên thuốc hoặc ghi chú.</string>
+    <string name="reminder_notification_show_details">Hiển thị tên nhắc trong thông báo</string>
+    <string name="reminder_notification_details_warning">Tên có thể chứa thông tin sức khỏe nhạy cảm.</string>
 </resources>

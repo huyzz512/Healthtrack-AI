@@ -11,14 +11,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LocalHealthEntryEntity::class,
         ReminderCacheEntity::class,
         ReminderPendingOperationEntity::class,
+        JournalPendingOperationEntity::class,
     ],
     exportSchema = true,
-    version = 3,
+    version = 4,
 )
 abstract class HealthTrackDatabase : RoomDatabase() {
     abstract fun foundationMetadataDao(): FoundationMetadataDao
     abstract fun localHealthEntryDao(): LocalHealthEntryDao
     abstract fun reminderLocalDataDao(): ReminderLocalDataDao
+    abstract fun journalPendingOperationDao(): JournalPendingOperationDao
 
     companion object {
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -65,6 +67,26 @@ abstract class HealthTrackDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_reminder_pending_operations_accountId_createdAtEpochMillis` " +
                         "ON `reminder_pending_operations` (`accountId`, `createdAtEpochMillis`)",
+                )
+            }
+        }
+
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `journal_pending_operations` (
+                        `accountId` TEXT NOT NULL,
+                        `operationId` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `idempotencyKey` TEXT NOT NULL,
+                        `encryptedPayload` TEXT NOT NULL,
+                        `createdAtEpochMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`accountId`, `operationId`)
+                    )""".trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_journal_pending_operations_accountId_kind_createdAtEpochMillis` " +
+                        "ON `journal_pending_operations` (`accountId`, `kind`, `createdAtEpochMillis`)",
                 )
             }
         }

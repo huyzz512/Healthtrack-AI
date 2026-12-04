@@ -1,0 +1,174 @@
+{
+  "planHash": "850c7dfcea6f8d1104ff63ca02b180f784fd8d2e65129ae58b0270e717989cc5",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-02T04:26:42.3204563Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "backend-lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E @healthtrack-ai/backend@0.1.0 lint\r\n\u003E eslint \u0022src/**/*.ts\u0022\r\n\r\n",
+        "durationMs": 3911
+      },
+      {
+        "name": "backend-typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E @healthtrack-ai/backend@0.1.0 typecheck\r\n\u003E tsc --noEmit -p tsconfig.json\r\n\r\n",
+        "durationMs": 5491
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E @healthtrack-ai/backend@0.1.0 pretest\r\n\u003E npm run build\r\n\r\n\r\n\u003E @healthtrack-ai/backend@0.1.0 build\r\n\u003E tsc -p tsconfig.build.json\r\n\r\n\r\n\u003E @healthtrack-ai/backend@0.1.0 test\r\n\u003E node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand\r\n\r\n(node:8264) ExperimentalWarning: VM Modules is an experimental feature and might change at any time\r\n(Use \u0060node --trace-warnings ...\u0060 to show where the warning was created)\r\nPASS test/contact-verification.spec.mjs (6.588 s)\r\nPASS test/auth.spec.mjs (10.434 s)\r\n{\u0022level\u0022:\u0022error\u0022,\u0022pid\u0022:8264,\u0022timestamp\u0022:1796185575685,\u0022message\u0022:{\u0022code\u0022:\u0022DATABASE_UNAVAILABLE\u0022,\u0022method\u0022:\u0022GET\u0022,\u0022path\u0022:\u0022/api/v1/health\u0022,\u0022status\u0022:503,\u0022traceId\u0022:\u0022foundation-test-trace\u0022}}\r\nPASS test/health.e2e.spec.mjs\r\nPASS test/phase2.spec.mjs\r\nPASS test/phase5.spec.mjs\r\nPASS test/phase4.spec.mjs\r\nPASS test/phase3.spec.mjs\r\nPASS test/providers.spec.mjs\r\nPASS test/phase5-contract.spec.mjs\r\nPASS test/contract-alignment.spec.mjs\r\nPASS test/phase3-contract.spec.mjs\r\nPASS test/phase4-contract.spec.mjs\r\nPASS test/phase2-contract.spec.mjs\r\n\r\nTest Suites: 13 passed, 13 total\r\nTests:       197 passed, 197 total\r\nSnapshots:   0 total\r\nTime:        22.273 s\r\nRan all test suites.\r\n",
+        "durationMs": 29303,
+        "testResults": {
+          "testFramework": "jest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 197,
+          "testsPassed": 197,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "auth-postgres-integration",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E @healthtrack-ai/backend@0.1.0 test:auth:integration\r\n\u003E npm run build \u0026\u0026 node --test test/auth.postgres.integration.mjs\r\n\r\n\r\n\u003E @healthtrack-ai/backend@0.1.0 build\r\n\u003E tsc -p tsconfig.build.json\r\n\r\n\u2714 HTTP registration/OTP/login/profile use real persistence and retain the health envelope (954.7685ms)\r\n\u2714 concurrent duplicate registration and OTP consumption each produce one winner (96.285ms)\r\n\u2714 concurrent invalid OTP attempts persist exactly five attempts (184.3293ms)\r\n\u2714 concurrent refresh revokes the racing child, committing revocation despite the error (184.2612ms)\r\n\u2714 logout ALL racing refresh leaves no active family (136.5083ms)\r\n\u2714 activation failure rolls back OTP consumption and account status (62.3908ms)\r\n\u2714 password reset is single-use, revokes sessions, and persists a new hash (1291.2772ms)\r\n\u2714 concurrent failed logins commit counters and enforce the lockout (373.4058ms)\r\n\u2714 profile update touches only the authenticated account and disabled account access fails (282.4259ms)\r\n\u2714 optional email and phone accounts persist no verification proof and work after policy restoration (327.054ms)\r\n\u2714 deferred verification serializes requests, wrong codes, resends and confirmations in PostgreSQL (282.7046ms)\r\n\u2714 deferred verification rolls back timestamp and consumption together (123.9998ms)\r\n\u2714 deferred OTP cannot cross owners or public routes and is rechecked after revocation (266.6679ms)\r\nIsolated synthetic test schema retained: auth_test_2462c881a6524223943e7ccb86ebda03\r\n\u2714 unverified active recovery delivers no OTP until contact verification succeeds (2276.2751ms)\r\n\u2139 tests 14\r\n\u2139 suites 0\r\n\u2139 pass 14\r\n\u2139 fail 0\r\n\u2139 cancelled 0\r\n\u2139 skipped 0\r\n\u2139 todo 0\r\n\u2139 duration_ms 9223.997\r\n",
+        "durationMs": 14542
+      },
+      {
+        "name": "backend-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E @healthtrack-ai/backend@0.1.0 build\r\n\u003E tsc -p tsconfig.build.json\r\n\r\n",
+        "durationMs": 4961
+      },
+      {
+        "name": "swagger-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\n\u003C!-- HTML for static distribution bundle build --\u003E\n\u003C!DOCTYPE html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n\u003Chead\u003E\n  \u003Cmeta charset=\u0022UTF-8\u0022\u003E\n  \u003Ctitle\u003ESwagger UI\u003C/title\u003E\n  \u003Clink rel=\u0022stylesheet\u0022 type=\u0022text/css\u0022 href=\u0022./docs/swagger-ui.css\u0022 \u003E\n  \u003Clink rel=\u0022icon\u0022 type=\u0022image/png\u0022 href=\u0022./docs/favicon-32x32.png\u0022 sizes=\u002232x32\u0022 /\u003E\u003Clink rel=\u0022icon\u0022 type=\u0022image/png\u0022 href=\u0022./docs/favicon-16x16.png\u0022 sizes=\u002216x16\u0022 /\u003E\n  \u003Cstyle\u003E\n    html\n    {\n      box-sizing: border-box;\n      overflow: -moz-scrollbars-vertical;\n      overflow-y: scroll;\n    }\n    *,\n    *:before,\n    *:after\n    {\n      box-sizing: inherit;\n    }\n\n    body {\n      margin:0;\n      background: #fafafa;\n    }\n  \u003C/style\u003E\n\u003C/head\u003E\n\n\u003Cbody\u003E\n\n\u003Csvg xmlns=\u0022http://www.w3.org/2000/svg\u0022 xmlns:xlink=\u0022http://www.w3.org/1999/xlink\u0022 style=\u0022position:absolute;width:0;height:0\u0022\u003E\n  \u003Cdefs\u003E\n    \u003Csymbol viewBox=\u00220 0 20 20\u0022 id=\u0022unlocked\u0022\u003E\n      \u003Cpath d=\u0022M15.8 8H14V5.6C14 2.703 12.665 1 10 1 7.334 1 6 2.703 6 5.6V6h2v-.801C8 3.754 8.797 3 10 3c1.203 0 2 .754 2 2.199V8H4c-.553 0-1 .646-1 1.199V17c0 .549.428 1.139.951 1.307l1.197.387C5.672 18.861 6.55 19 7.1 19h5.8c.549 0 1.428-.139 1.951-.307l1.196-.387c.524-.167.953-.757.953-1.306V9.199C17 8.646 16.352 8 15.8 8z\u0022\u003E\u003C/path\u003E\n    \u003C/symbol\u003E\n\n    \u003Csymbol viewBox=\u00220 0 20 20\u0022 id=\u0022locked\u0022\u003E\n      \u003Cpath d=\u0022M15.8 8H14V5.6C14 2.703 12.665 1 10 1 7.334 1 6 2.703 6 5.6V8H4c-.553 0-1 .646-1 1.199V17c0 .549.428 1.139.951 1.307l1.197.387C5.672 18.861 6.55 19 7.1 19h5.8c.549 0 1.428-.139 1.951-.307l1.196-.387c.524-.167.953-.757.953-1.306V9.199C17 8.646 16.352 8 15.8 8zM12 8H8V5.199C8 3.754 8.797 3 10 3c1.203 0 2 .754 2 2.199V8z\u0022/\u003E\n    \u003C/symbol\u003E\n\n    \u003Csymbol viewBox=\u00220 0 20 20\u0022 id=\u0022close\u0022\u003E\n      \u003Cpath d=\u0022M14.348 14.849c-.469.469-1.229.469-1.697 0L10 11.819l-2.651 3.029c-.469.469-1.229.469-1.697 0-.469-.469-.469-1.229 0-1.697l2.758-3.15-2.759-3.152c-.469-.469-.469-1.228 0-1.697.469-.469 1.228-.469 1.697 0L10 8.183l2.651-3.031c.469-.469 1.228-.469 1.697 0 .469.469.469 1.229 0 1.697l-2.758 3.152 2.758 3.15c.469.469.469 1.229 0 1.698z\u0022/\u003E\n    \u003C/symbol\u003E\n\n    \u003Csymbol viewBox=\u00220 0 20 20\u0022 id=\u0022large-arrow\u0022\u003E\n      \u003Cpath d=\u0022M13.25 10L6.109 2.58c-.268-.27-.268-.707 0-.979.268-.27.701-.27.969 0l7.83 7.908c.268.271.268.709 0 .979l-7.83 7.908c-.268.271-.701.27-.969 0-.268-.269-.268-.707 0-.979L13.25 10z\u0022/\u003E\n    \u003C/symbol\u003E\n\n    \u003Csymbol viewBox=\u00220 0 20 20\u0022 id=\u0022large-arrow-down\u0022\u003E\n      \u003Cpath d=\u0022M17.418 6.109c.272-.268.709-.268.979 0s.271.701 0 .969l-7.908 7.83c-.27.268-.707.268-.979 0l-7.908-7.83c-.27-.268-.27-.701 0-.969.271-.268.709-.268.979 0L10 13.25l7.418-7.141z\u0022/\u003E\n    \u003C/symbol\u003E\n\n\n    \u003Csymbol viewBox=\u00220 0 24 24\u0022 id=\u0022jump-to\u0022\u003E\n      \u003Cpath d=\u0022M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7z\u0022/\u003E\n    \u003C/symbol\u003E\n\n    \u003Csymbol viewBox=\u00220 0 24 24\u0022 id=\u0022expand\u0022\u003E\n      \u003Cpath d=\u0022M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z\u0022/\u003E\n    \u003C/symbol\u003E\n\n  \u003C/defs\u003E\n\u003C/svg\u003E\n\n\u003Cdiv id=\u0022swagger-ui\u0022\u003E\u003C/div\u003E\n\n\u003Cscript src=\u0022./docs/swagger-ui-bundle.js\u0022\u003E \u003C/script\u003E\n\u003Cscript src=\u0022./docs/swagger-ui-standalone-preset.js\u0022\u003E \u003C/script\u003E\n\u003Cscript src=\u0022./docs/swagger-ui-init.js\u0022\u003E \u003C/script\u003E\n\n\n\n\u003Cstyle\u003E\n  \n  .swagger-ui .topbar .download-url-wrapper { display: none }\n\u003C/style\u003E\n\u003C/body\u003E\n\n\u003C/html\u003E\n\n--- server output ---\n\r\n\u003E @healthtrack-ai/backend@0.1.0 start\r\n\u003E node dist/main.js\r\n\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601691,\u0022message\u0022:\u0022Starting Nest application...\u0022,\u0022context\u0022:\u0022NestFactory\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601706,\u0022message\u0022:\u0022AppModule dependencies initialized\u0022,\u0022context\u0022:\u0022InstanceLoader\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601706,\u0022message\u0022:\u0022ConfigLoadedModule dependencies initialized\u0022,\u0022context\u0022:\u0022InstanceLoader\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601706,\u0022message\u0022:\u0022SmartAlertsModule dependencies initialized\u0022,\u0022context\u0022:\u0022InstanceLoader\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601706,\u0022message\u0022:\u0022HealthSyncModule dependencies initialized\u0022,\u0022context\u0022:\u0022InstanceLoader\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601706,\u0022message\u0022:\u0022AiAssistantModule dependencies initialized\u0022,\u0022context\u0022:\u0022InstanceLoader\u0022}\r\n{\u0022level\u0022:\u0022log\u0022,\u0022pid\u0022:5496,\u0022timestamp\u0022:1796185601707,\u0022message\u0022:\u0022ActivityModule depen\n\u2026[truncated]",
+        "durationMs": 3287
+      }
+    ],
+    "executions": [
+      {
+        "source": "backend-lint",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "backend-typecheck",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "auth-postgres-integration",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "run",
+          "test:auth:integration"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {
+          "DATABASE_URL": "postgresql://healthtrack:local-only-change-me@127.0.0.1:5434/healthtrack?schema=public"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "backend-build",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "swagger-serves",
+        "resolvedExecutable": "E:\\node\\npm.CMD",
+        "args": [
+          "start"
+        ],
+        "cwd": "E:\\project\\HealthAI\\Healthtrack-AI\\backend",
+        "env": {
+          "APP_HOST": "127.0.0.1",
+          "APP_PORT": "3010",
+          "DATABASE_URL": "postgresql://healthtrack:local-only-change-me@127.0.0.1:5434/healthtrack?schema=public"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

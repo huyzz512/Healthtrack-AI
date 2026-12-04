@@ -1,30 +1,49 @@
 package com.healthtrackai.app.feature.healthprofile
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.healthtrackai.app.core.presentation.FoundationFeature
-import com.healthtrackai.app.core.presentation.FoundationFeatureRoute
-import com.healthtrackai.app.core.presentation.FoundationFeatureScreen
-import com.healthtrackai.app.core.presentation.FoundationFeatureViewModel
-import com.healthtrackai.app.core.presentation.FoundationUiEffect
-import com.healthtrackai.app.core.presentation.FoundationUiEvent
-import com.healthtrackai.app.core.presentation.FoundationUiState
-import com.healthtrackai.app.core.presentation.foundationFeatureViewModel
-import com.healthtrackai.app.core.domain.LocalHealthEntryRepository
-
-typealias HealthProfileUiState = FoundationUiState
-typealias HealthProfileUiEvent = FoundationUiEvent
-typealias HealthProfileUiEffect = FoundationUiEffect
-
-class HealthProfileViewModel(repository: LocalHealthEntryRepository) :
-    FoundationFeatureViewModel(FoundationFeature.HealthProfile, repository)
+import com.healthtrackai.app.core.di.healthTrackEntryPoint
 
 @Composable
-fun HealthProfileRoute(viewModel: HealthProfileViewModel = foundationFeatureViewModel("health-profile", HealthProfileViewModel::class) { HealthProfileViewModel(it) }) {
-    FoundationFeatureRoute(viewModel) { state, onEvent -> HealthProfileScreen(state, onEvent) }
-}
+fun HealthProfileRoute(
+    onBack: () -> Unit,
+    onDataChanged: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val entryPoint = remember(context) { healthTrackEntryPoint(context) }
+    val repository = entryPoint.healthProfileRepository()
+    val serverTimeProvider = entryPoint.serverTimeProvider()
+    val factory = remember(repository, serverTimeProvider) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                HealthProfileViewModel(repository, serverTimeProvider) as T
+        }
+    }
+    val viewModel: HealthProfileViewModel = viewModel(factory = factory)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-@Composable
-fun HealthProfileScreen(state: HealthProfileUiState, onEvent: (HealthProfileUiEvent) -> Unit) {
-    FoundationFeatureScreen(FoundationFeature.HealthProfile, state, onEvent)
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                HealthProfileUiEffect.DataChanged -> onDataChanged()
+            }
+        }
+    }
+
+    HealthProfileScreen(
+        state = state,
+        todayUtc = viewModel.todayUtc(),
+        onBack = onBack,
+        onRetry = viewModel::refresh,
+        onDraftChange = viewModel::updateDraft,
+        onSave = viewModel::save,
+    )
 }

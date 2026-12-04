@@ -2,6 +2,7 @@ package com.healthtrackai.app.feature.reminders
 
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
+import com.healthtrackai.app.core.network.RequiresAuthentication
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.json.JsonElement
@@ -172,8 +173,8 @@ data class WaterSummaryDto(
 
 interface RemindersApi {
     @GET("reminders")
+    @RequiresAuthentication
     suspend fun listReminders(
-        @Header("Authorization") authorization: String,
         @Query("type") type: String? = null,
         @Query("status") status: String? = null,
         @Query("page") page: Int = 1,
@@ -181,42 +182,42 @@ interface RemindersApi {
     ): Response<ApiPageEnvelope<ReminderDto>>
 
     @POST("reminders")
+    @RequiresAuthentication
     suspend fun createReminder(
-        @Header("Authorization") authorization: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: ReminderCreateRequest,
     ): Response<ApiDataEnvelope<ReminderDto>>
 
     @GET("reminders/{id}")
+    @RequiresAuthentication
     suspend fun getReminder(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
     ): Response<ApiDataEnvelope<ReminderDto>>
 
     @PATCH("reminders/{id}")
+    @RequiresAuthentication
     suspend fun updateReminder(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
         @Body request: JsonObject,
     ): Response<ApiDataEnvelope<ReminderDto>>
 
     @HTTP(method = "DELETE", path = "reminders/{id}", hasBody = true)
+    @RequiresAuthentication
     suspend fun deleteReminder(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
         @Body request: ExpectedVersionRequest,
     ): Response<Unit>
 
     @POST("reminders/{id}/occurrences")
+    @RequiresAuthentication
     suspend fun reportOccurrence(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
         @Body request: OccurrenceReportRequest,
     ): Response<ApiDataEnvelope<ReminderOccurrenceDto>>
 
     @GET("reminder-occurrences")
+    @RequiresAuthentication
     suspend fun listOccurrences(
-        @Header("Authorization") authorization: String,
         @Query("reminderId") reminderId: String? = null,
         @Query("type") type: String? = null,
         @Query("status") status: String? = null,
@@ -227,8 +228,8 @@ interface RemindersApi {
     ): Response<ApiPageEnvelope<ReminderOccurrenceDto>>
 
     @GET("water-intakes")
+    @RequiresAuthentication
     suspend fun listWaterIntakes(
-        @Header("Authorization") authorization: String,
         @Query("from") from: String? = null,
         @Query("to") to: String? = null,
         @Query("page") page: Int = 1,
@@ -236,35 +237,35 @@ interface RemindersApi {
     ): Response<ApiPageEnvelope<WaterIntakeDto>>
 
     @POST("water-intakes")
+    @RequiresAuthentication
     suspend fun createWaterIntake(
-        @Header("Authorization") authorization: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: WaterIntakeCreateRequest,
     ): Response<ApiDataEnvelope<WaterIntakeDto>>
 
     @GET("water-intakes/{id}")
+    @RequiresAuthentication
     suspend fun getWaterIntake(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
     ): Response<ApiDataEnvelope<WaterIntakeDto>>
 
     @PATCH("water-intakes/{id}")
+    @RequiresAuthentication
     suspend fun updateWaterIntake(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
         @Body request: WaterIntakePatchRequest,
     ): Response<ApiDataEnvelope<WaterIntakeDto>>
 
     @HTTP(method = "DELETE", path = "water-intakes/{id}", hasBody = true)
+    @RequiresAuthentication
     suspend fun deleteWaterIntake(
-        @Header("Authorization") authorization: String,
         @Path("id") id: String,
         @Body request: ExpectedVersionRequest,
     ): Response<Unit>
 
     @GET("water-intakes/summary")
+    @RequiresAuthentication
     suspend fun waterSummary(
-        @Header("Authorization") authorization: String,
         @Query("date") date: String,
         @Query("timezone") timezone: String,
         @Query("reminderId") reminderId: String? = null,

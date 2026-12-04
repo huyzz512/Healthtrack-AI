@@ -103,20 +103,12 @@ open class FoundationFeatureViewModel(
             }
             FoundationUiEvent.DismissError -> _uiState.value = LoadableState.Empty
             is FoundationUiEvent.AddLocalEntry -> viewModelScope.launch {
-                val isUpdatingProfile = feature == FoundationFeature.HealthProfile &&
-                    (_uiState.value as? LoadableState.Content)?.value?.entries?.isNotEmpty() == true
                 runCatching {
-                    val currentEntries = (_uiState.value as? LoadableState.Content)?.value?.entries.orEmpty()
-                    val existingProfile = currentEntries.firstOrNull().takeIf { feature == FoundationFeature.HealthProfile }
-                    if (existingProfile == null) repository.add(feature.route, event.title, event.content)
-                    else repository.update(existingProfile.copy(content = event.content, recordedAtEpochMillis = System.currentTimeMillis()))
+                    repository.add(feature.route, event.title, event.content)
                 }.onSuccess {
-                    val message = if (isUpdatingProfile) {
-                        "Đã cập nhật hồ sơ trên thiết bị này. Dữ liệu chưa được đồng bộ lên máy chủ."
-                    } else {
-                        "Đã lưu trên thiết bị này. Dữ liệu chưa được đồng bộ lên máy chủ."
-                    }
-                    effectChannel.send(FoundationUiEffect.ShowMessage(message))
+                    effectChannel.send(
+                        FoundationUiEffect.ShowMessage("Đã lưu trên thiết bị này. Dữ liệu chưa được đồng bộ lên máy chủ.")
+                    )
                 }.onFailure {
                     effectChannel.send(FoundationUiEffect.ShowMessage("Không lưu được dữ liệu trên thiết bị. Vui lòng thử lại."))
                 }
@@ -213,7 +205,7 @@ private fun FoundationFeature.screenSpec(): ScreenSpec = when (this) {
         listOf("Chiều cao (cm)" to "Nhập chiều cao", "Nhóm máu" to "Nhập nhóm máu", "Dị ứng" to "Thêm thông tin dị ứng", "Bệnh nền" to "Thêm tình trạng sức khỏe"),
         listOf("Thông tin cá nhân" to "Ngày sinh và giới tính sẽ được lấy theo hồ sơ tài khoản đã xác nhận."),
         "Lưu hồ sơ",
-        localSaveEnabled = true,
+        localSaveEnabled = false,
     )
     FoundationFeature.BodyMetrics -> ScreenSpec(
         "THEO DÕI CƠ THỂ", "Ghi nhận số đo theo thời gian. Đơn vị và thời điểm được xác nhận trước khi đồng bộ.",
@@ -225,7 +217,7 @@ private fun FoundationFeature.screenSpec(): ScreenSpec = when (this) {
         "CHỈ SỐ SỨC KHỎE", "Ghi nhận các dấu hiệu sinh tồn theo hướng dẫn chuyên môn của bạn.",
         listOf("Huyết áp tâm thu (mmHg)" to "Nhập số mmHg", "Huyết áp tâm trương (mmHg)" to "Nhập số mmHg", "Nhịp tim (bpm)" to "Nhập nhịp/phút", "Nhiệt độ (°C)" to "Nhập nhiệt độ", "SpO₂ (%)" to "Nhập phần trăm", "Thời điểm đo" to "dd/mm/yyyy · hh:mm"),
         listOf("Lịch sử đo" to "Chưa có bản ghi để tổng hợp."), "Lưu kết quả đo",
-        localSaveEnabled = true,
+        localSaveEnabled = false,
     )
     FoundationFeature.MedicalRecords -> ScreenSpec(
         "HỒ SƠ Y TẾ", "Quản lý tài liệu sức khỏe riêng tư của bạn.",
