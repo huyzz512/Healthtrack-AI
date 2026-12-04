@@ -2,7 +2,7 @@
 
 **Trạng thái:** Bản làm việc của Thành viên 1  
 **Phạm vi:** Phân tích yêu cầu, UI/UX và triển khai/đánh giá phía Android theo phân công Thành viên 1
-**Cập nhật:** 27-11-2026
+**Cập nhật:** 04-12-2026
 
 Tài liệu này xác định phần việc Android của Thành viên 1. Đây là tài liệu phân tích và thiết kế sơ bộ, chưa phải phê duyệt triển khai các luồng nghiệp vụ UC-01 đến UC-20. Thành viên 2 đang hoàn thiện Foundation v0.1 theo thông tin phân công; Thành viên 1 không chỉnh sửa Backend, database, Swagger/OpenAPI hoặc contract chung.
 
@@ -30,7 +30,7 @@ Tài liệu phân tích nghiệp vụ đã duyệt v0.2 nằm ngoài repository;
 
 ### 1.4. Phần Android đã bắt đầu triển khai
 
-Dashboard tiếng Việt dùng nền `#F7F9FC`, xanh ngọc `#0F766E` và BottomBar Material 3. Tab Tổng quan, Hôm nay, Nguồn và Hồ sơ giữ các thẻ chức năng nhưng không tự tạo số liệu bước chân, tâm trạng, calo, giấc ngủ hay phân tích AI. Các chức năng chưa có API hoặc chưa được tích hợp hiển thị trạng thái `Đang phát triển`/`Chưa khả dụng`; nội dung cẩm nang là thông tin tham khảo chung, không cá nhân hóa. Nước uống và số đo cơ thể được truy vấn/ghi qua API đã kết nối; giao diện chỉ báo thành công khi nhận phản hồi từ máy chủ. Điều hướng các mục chức năng mở màn hình chi tiết có trạng thái rõ ràng, không âm thầm quay về tab Tổng quan.
+Dashboard Compose có bốn tab Tổng quan, Hôm nay, Phân tích và Hồ sơ, dùng Material 3 và màu theo `HealthPalette`/`MaterialTheme.colorScheme` cho giao diện sáng/tối. Màn hình không tự tạo số liệu bước chân, calo, giấc ngủ hay phân tích AI. Các chức năng chưa có API được ghi rõ là chưa khả dụng; cẩm nang là thông tin tham khảo chung. Body Metrics, Vitals, Health Profile, Medical Records, Reminders/water intake, Nutrition và Mood có repository/API phía Android theo các contract CCR tương ứng; CRUD máy chủ không được mô tả như CRUD chỉ lưu cục bộ. Các thao tác offline chỉ được xếp hàng ở những tính năng có hỗ trợ và trạng thái đang chờ đồng bộ được thể hiện riêng.
 
 Màn Tổng quan sử dụng `androidx.compose.material:material-icons-extended` theo yêu cầu dùng Material Icons Rounded/Outlined. Phương án thay thế là tự vẽ vector/Canvas hoặc ký tự Unicode; thư viện Compose chính thức được chọn để có bộ icon nhất quán và hỗ trợ accessibility. Thư viện không thêm quyền, dịch vụ mạng hoặc SDK bên thứ ba; đánh đổi là có thêm dependency/artifact ở build, nên chỉ import các icon được màn này sử dụng. Đây là dependency được thêm cho thiết kế Dashboard.
 
@@ -42,7 +42,7 @@ Chiến lược xác thực Android: `AuthRepository.authorizedRequest` là đi�
 
 Lỗi API được phân tích qua một `ApiFailure` dùng chung, giữ `code`, HTTP status, `traceId`, `details` và thời gian chờ thử lại; thông báo hiển thị được gom về tiếng Việt phía Android. Client chỉ ánh xạ các mã đã được duyệt. `UPLOAD_IN_PROGRESS` và `FILE_TRANSFER_LIMITED` thuộc CCR-003 còn chờ Android review nên chưa được thêm vào enum ổn định hoặc thông điệp riêng; cần Thành viên 2 xác nhận review/joint acceptance trước khi nhận diện hai mã này.
 
-Android hiện gọi các API Health/Auth/Users, Body Metrics, Vitals, Health Profile và nhắc nước theo contract tương ứng. Health Profile GET/PATCH được tích hợp theo CCR-003 sau Android review ngày 2026-12-02; Vitals CRUD, bộ lọc lịch sử và biểu đồ ngày được tích hợp theo CCR-004. Medical Records chưa được tích hợp client. Nutrition và Mood phải hiển thị trạng thái phát triển, không tự dựng số liệu. Activity, Sleep, Analytics, Reports, AI và Health Connect chưa có API Android được tích hợp; không tự tạo endpoint hoặc khẳng định đã lưu/đồng bộ. Nhắc lịch hệ điều hành, Health Connect read/sync, tệp và PDF thật còn phụ thuộc triển khai tương ứng.
+Android gọi các API Health/Auth/Users, Body Metrics, Vitals, Health Profile/Medical Records, Reminders/water intake và Nutrition/Mood theo các contract CCR-002 đến CCR-006. Medical Records có danh sách metadata và luồng tệp riêng; Nutrition/Mood có biểu mẫu, lịch sử/tóm tắt và lưu chờ offline theo phạm vi contract. Nhắc lịch hệ điều hành lập lịch cục bộ, exact alarm có điều kiện quyền, fallback báo có thể trễ, nhận biết quyền thiết bị và tùy chọn riêng tư thông báo; cấu hình nhắc vẫn thuộc server. Activity, Sleep, Analytics, Reports, AI và Health Connect chưa có tích hợp Android tương ứng. Không tự tạo endpoint hoặc khẳng định dữ liệu đã lưu/đồng bộ nếu chưa có xác nhận server.
 
 Debug Android mặc định dùng `http://127.0.0.1:3001/api/v1/`; có thể thay bằng `-PhealthtrackApiBaseUrl=...` hoặc `HEALTHTRACK_API_BASE_URL`. Với LDPlayer, cần cấu hình `adb reverse` theo hướng dẫn khởi chạy. HTTP cleartext chỉ được cho phép ở build debug. Build release vẫn cần URL HTTPS thật được bàn giao; fallback hiện là địa chỉ không định tuyến `api.invalid`.
 
@@ -50,11 +50,11 @@ Debug Android mặc định dùng `http://127.0.0.1:3001/api/v1/`; có thể tha
 
 | Hạng mục | Trạng thái Android | Việc còn lại / phụ thuộc |
 |---|---|---|
-| UI/UX, Android project, MVVM và điều hướng | Có các màn hình Compose, ViewModel/UDF, điều hướng Dashboard/Auth/Account và giao diện CRUD cục bộ. | Tiếp tục theo use case được duyệt; không coi giao diện cục bộ là đồng bộ máy chủ. |
+| UI/UX, Android project, MVVM và điều hướng | Có màn Compose, ViewModel/UDF, Dashboard/Auth/Account, theme sáng/tối theo hệ thống và lựa chọn lưu bền; CRUD theo API được ghi rõ tại từng nhóm. | Tiếp tục theo use case được duyệt; không suy rộng tích hợp hiện có thành hoàn tất toàn bộ UC. |
 | Đăng nhập Android và JWT | Auth/Users API candidate được nối; token lưu mã hóa; refresh được tuần tự hóa; luồng khôi phục được kiểm thử trên thiết bị với danh tính tổng hợp. | Android review và nghiệm thu chung CCR-002 còn mở; chưa xác minh đăng nhập bằng tài khoản test hợp lệ hoặc nhận OTP thật. |
-| CRUD giao diện | Body Metrics và Vitals theo CCR-004 có danh sách phân trang/lọc, chi tiết, tạo, sửa và xóa qua API; bản không phải `USER_INPUT` chỉ đọc. Vitals có biểu đồ giữ ngày trống và lỗi nhập liệu theo trường. Health Profile GET/PATCH theo CCR-003 dùng API máy chủ; Dashboard/Profile hiển thị dữ liệu thật. | Medical Records và Nutrition/Mood chưa được tích hợp. Bản ghi local không được trình bày như dữ liệu server. |
+| CRUD giao diện | Body Metrics, Vitals, Health Profile, Medical Records, Reminders/water, Nutrition và Mood có tích hợp Android theo CCR-003–006; phân trang/phiên bản/idempotency và trạng thái offline áp dụng theo từng contract. | Joint acceptance từng CCR vẫn theo governance; bản local không được trình bày như dữ liệu server. |
 | Dashboard và biểu đồ | Thẻ Overview/Today/Insights báo trạng thái khả dụng; không sinh số bước, calo, giấc ngủ, chart hay nhận xét AI giả. | API tổng hợp/thống kê chưa có; chỉ hiển thị khi có dữ liệu Backend và hợp đồng được phê duyệt. |
-| Kiểm thử tích hợp và tài liệu Android | Build, unit test, lint; kiểm thử trên LDPlayer cho giao diện và luồng khôi phục mẫu; tài liệu Android được cập nhật. | Kiểm thử auth đầy đủ cần tài khoản hợp lệ và OTP provider có thể nhận mã; demo nghiệp vụ cần dữ liệu/API được duyệt. |
+| Kiểm thử tích hợp và tài liệu Android | Có unit tests cho repository/ViewModel và Compose UI tests cho tương tác đăng nhập→form số đo bằng ViewModel thật với repository giả, cùng thao tác ghi nước trên màn thật. | UI test không xác minh API/server; luồng ghi nước dùng callback giả và cần thiết bị/API/tài khoản thử nghiệm để kiểm tra end-to-end. |
 
 ## 2. Phạm vi công việc của Thành viên 1
 

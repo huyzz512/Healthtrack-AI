@@ -38,6 +38,7 @@ data class RemindersUiState(
     val pendingOperations: Int = 0,
     val dueSlots: Map<String, String> = emptyMap(),
     val reportedSlots: Set<String> = emptySet(),
+    val showNotificationDetails: Boolean = false,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
 )
@@ -57,6 +58,7 @@ sealed interface RemindersUiEvent {
     data class SetStatus(val reminder: ReminderDto, val status: String) : RemindersUiEvent
     data class Delete(val reminder: ReminderDto) : RemindersUiEvent
     data class Report(val reminder: ReminderDto, val status: String) : RemindersUiEvent
+    data class SetNotificationDetails(val enabled: Boolean) : RemindersUiEvent
     data class AddWater(val amountMl: Int) : RemindersUiEvent
     data class UpdateWater(val intake: WaterIntakeDto, val amountMl: Int) : RemindersUiEvent
     data class DeleteWater(val intake: WaterIntakeDto) : RemindersUiEvent
@@ -65,7 +67,8 @@ sealed interface RemindersUiEvent {
 
 class RemindersViewModel @Inject constructor(
     private val repository: RemindersRepository,
-    private val scheduler: ReminderScheduler,
+    private val scheduler: ReminderScheduling,
+    private val notificationPreferences: ReminderNotificationSettings,
     private val json: Json,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RemindersUiState())
@@ -73,6 +76,11 @@ class RemindersViewModel @Inject constructor(
     private var requestSequence = 0
 
     init {
+        viewModelScope.launch {
+            notificationPreferences.showDetails.collect { showDetails ->
+                _uiState.value = _uiState.value.copy(showNotificationDetails = showDetails)
+            }
+        }
         onEvent(RemindersUiEvent.Refresh())
     }
 
@@ -84,6 +92,9 @@ class RemindersViewModel @Inject constructor(
             is RemindersUiEvent.SetStatus -> setStatus(event.reminder, event.status)
             is RemindersUiEvent.Delete -> delete(event.reminder)
             is RemindersUiEvent.Report -> report(event.reminder, event.status)
+            is RemindersUiEvent.SetNotificationDetails -> viewModelScope.launch {
+                notificationPreferences.setShowDetails(event.enabled)
+            }
             is RemindersUiEvent.AddWater -> addWater(event.amountMl)
             is RemindersUiEvent.UpdateWater -> updateWater(event.intake, event.amountMl)
             is RemindersUiEvent.DeleteWater -> deleteWater(event.intake)
@@ -332,12 +343,13 @@ internal fun remindersViewModel(key: String): RemindersViewModel {
     val entryPoint = remember(context) { healthTrackEntryPoint(context) }
     val repository = remember(entryPoint) { entryPoint.remindersRepository() }
     val scheduler = remember(entryPoint) { entryPoint.reminderScheduler() }
+    val notificationPreferences = remember(entryPoint) { entryPoint.reminderNotificationPreferences() }
     val json = remember(entryPoint) { entryPoint.json() }
-    val factory = remember(repository, scheduler, json, key) {
+    val factory = remember(repository, scheduler, notificationPreferences, json, key) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                RemindersViewModel(repository, scheduler, json) as T
+                RemindersViewModel(repository, scheduler, notificationPreferences, json) as T
         }
     }
     return viewModel(key = key, factory = factory)
@@ -372,4 +384,13 @@ fun TodayRoute(onOpenNutrition: () -> Unit = {}) {
 abstract class RemindersRepositoryModule {
     @Binds
     abstract fun bindRemindersRepository(implementation: DefaultRemindersRepository): RemindersRepository
+
+    @Binds
+    abstract fun bindReminderLocalStore(implementation: EncryptedReminderLocalStore): ReminderLocalStore
+
+    @Binds
+    abstract fun bindReminderScheduling(implementation: ReminderScheduler): ReminderScheduling
+
+    @Binds
+    abstract fun bindReminderNotificationSettings(implementation: ReminderNotificationPreferences): ReminderNotificationSettings
 }

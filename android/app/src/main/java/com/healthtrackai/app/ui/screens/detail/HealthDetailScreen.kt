@@ -161,7 +161,7 @@ fun HealthDetailScreen(
                             note = "Chỉ số tham khảo, không phải chẩn đoán.",
                         ),
                     )
-                    items(metrics.size) { index ->
+                    items(metrics.size, key = { index -> metrics[index].label }) { index ->
                         DetailMetricCard(metrics[index], accent)
                     }
                 }
@@ -242,7 +242,7 @@ private fun detailHeader(feature: FoundationFeature?): Triple<ImageVector, Color
         -> Icons.Rounded.Person
     }
     val accent = if (feature == FoundationFeature.BodyMetrics) {
-        Color(0xFF2563EB)
+        com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent
     } else {
         MaterialTheme.colorScheme.primary
     }

@@ -11,6 +11,7 @@ import androidx.navigation.compose.rememberNavController
 import com.healthtrackai.app.feature.account.AccountRoute
 import com.healthtrackai.app.feature.auth.AuthRoute
 import com.healthtrackai.app.feature.dashboard.DashboardRoute
+import com.healthtrackai.app.core.designsystem.ThemeMode
 
 private const val DASHBOARD_ROUTE = "dashboard"
 private const val AUTH_ROUTE = "auth"
@@ -19,8 +20,8 @@ private const val ACCOUNT_ROUTE = "account"
 @Composable
 fun HealthTrackNavHost(
     navController: NavHostController = rememberNavController(),
-    isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
 ) {
     NavHost(
         navController = navController,
@@ -32,8 +33,8 @@ fun HealthTrackNavHost(
     ) {
         composable(DASHBOARD_ROUTE) {
             DashboardRoute(
-                isDarkMode = isDarkMode,
-                onDarkModeChange = onDarkModeChange,
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
                 onNavigate = { destination ->
                     when (destination) {
                         RootNavigationDestination.AUTH -> navController.navigate(AUTH_ROUTE) {

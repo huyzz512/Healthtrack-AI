@@ -273,7 +273,7 @@ private fun VitalFilters(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Chỉ số", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(VitalMetricFilter.entries) { filter ->
+            items(VitalMetricFilter.entries, key = { it.name }) { filter ->
                 FilterChip(
                     selected = state.selectedMetric == filter,
                     onClick = { onSelectMetric(filter) },
@@ -283,7 +283,7 @@ private fun VitalFilters(
         }
         Text("Nguồn dữ liệu", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(VitalSourceFilter.entries) { filter ->
+            items(VitalSourceFilter.entries, key = { it.name }) { filter ->
                 FilterChip(
                     selected = state.selectedSource == filter,
                     onClick = { onSelectSource(filter) },

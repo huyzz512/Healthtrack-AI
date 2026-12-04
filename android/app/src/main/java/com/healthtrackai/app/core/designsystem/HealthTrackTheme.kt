@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import com.healthtrackai.app.ui.theme.HealthPalette
 
 @Composable
 fun HealthTrackTheme(
@@ -16,47 +17,47 @@ fun HealthTrackTheme(
     content: @Composable () -> Unit,
 ) {
     val background by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF0B1120) else Color(0xFFF7F9FC),
+        targetValue = if (darkTheme) HealthPalette.ThemeBackgroundDark else HealthPalette.ThemeBackgroundLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-background",
     )
     val surface by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF111B2E) else Color.White,
+        targetValue = if (darkTheme) HealthPalette.ThemeSurfaceDark else Color.White,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-surface",
     )
     val surfaceVariant by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF1E293B) else Color(0xFFEFF4F8),
+        targetValue = if (darkTheme) HealthPalette.ThemeSurfaceVariantDark else HealthPalette.ThemeSurfaceVariantLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-surface-variant",
     )
     val primary by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF5EEAD4) else Color(0xFF0F766E),
+        targetValue = if (darkTheme) HealthPalette.ThemePrimaryDark else HealthPalette.ThemePrimaryLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-primary",
     )
     val onPrimary by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF042F2E) else Color.White,
+        targetValue = if (darkTheme) HealthPalette.ThemeOnPrimaryDark else Color.White,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-on-primary",
     )
     val onSurface by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFFE2E8F0) else Color(0xFF0F172A),
+        targetValue = if (darkTheme) HealthPalette.ThemeOnSurfaceDark else HealthPalette.ThemeOnSurfaceLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-on-surface",
     )
     val onSurfaceVariant by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
+        targetValue = if (darkTheme) HealthPalette.ThemeOnSurfaceVariantDark else HealthPalette.ThemeOnSurfaceVariantLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-on-surface-variant",
     )
     val outline by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF475569) else Color(0xFF84958B),
+        targetValue = if (darkTheme) HealthPalette.ThemeOutlineDark else HealthPalette.ThemeOutlineLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-outline",
     )
     val outlineVariant by animateColorAsState(
-        targetValue = if (darkTheme) Color(0xFF334155) else Color(0xFFD4DED7),
+        targetValue = if (darkTheme) HealthPalette.ThemeOutlineVariantDark else HealthPalette.ThemeOutlineVariantLight,
         animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "theme-outline-variant",
     )
@@ -66,10 +67,10 @@ fun HealthTrackTheme(
             onPrimary = onPrimary,
             secondary = primary,
             onSecondary = onPrimary,
-            primaryContainer = Color(0xFF134E4A),
-            onPrimaryContainer = Color(0xFFCCFBF1),
-            secondaryContainer = Color(0xFF12352F),
-            onSecondaryContainer = Color(0xFFCCFBF1),
+            primaryContainer = HealthPalette.ThemePrimaryContainerDark,
+            onPrimaryContainer = HealthPalette.ThemeOnPrimaryContainerDark,
+            secondaryContainer = HealthPalette.ThemeSecondaryContainerDark,
+            onSecondaryContainer = HealthPalette.ThemeOnPrimaryContainerDark,
             background = background,
             onBackground = onSurface,
             surface = surface,
@@ -85,10 +86,10 @@ fun HealthTrackTheme(
             onPrimary = onPrimary,
             secondary = primary,
             onSecondary = onPrimary,
-            primaryContainer = Color(0xFFCCFBF1),
-            onPrimaryContainer = Color(0xFF134E4A),
-            secondaryContainer = Color(0xFFECFDF5),
-            onSecondaryContainer = Color(0xFF065F46),
+            primaryContainer = HealthPalette.ThemePrimaryContainerLight,
+            onPrimaryContainer = HealthPalette.ThemeOnPrimaryContainerLight,
+            secondaryContainer = HealthPalette.ThemeSecondaryContainerLight,
+            onSecondaryContainer = HealthPalette.ThemeOnSecondaryContainerLight,
             surfaceVariant = surfaceVariant,
             onSurfaceVariant = onSurfaceVariant,
             outline = outline,

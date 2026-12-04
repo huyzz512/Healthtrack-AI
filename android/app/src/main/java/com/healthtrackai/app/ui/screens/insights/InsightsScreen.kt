@@ -60,7 +60,7 @@ fun InsightsScreen(modifier: Modifier = Modifier) {
     ) {
         item {
             HealthScreenHeader(
-                "Nguồn & phân tích",
+                "Phân tích",
                 "Chỉ số phân tích sẽ hiển thị khi được kết nối với dữ liệu máy chủ.",
             )
         }

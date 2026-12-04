@@ -30,9 +30,9 @@ UC-05/UC-06 source review, Backend implementation and local migration are comple
 record the concrete API/schema decisions approved by both Backend and Android,
 as explicitly confirmed by the user. Ten body/vital operations, versions,
 manual retry keys, soft deletion and source-aware history are implemented.
-See the [handoff](../development/backend-phase-3-handoff.md). Android/device
-integration and joint runtime acceptance remain pending; earlier Phase 1/2
-review status is unchanged.
+See the [handoff](../development/backend-phase-3-handoff.md). Android client
+integration is now present as a candidate; device and joint runtime acceptance
+remain pending. Earlier Phase 1/2 review status is unchanged.
 
 Backend Phase 4 — **IMPLEMENTED AND VERIFIED LOCALLY — 2026-11-30**.
 UC-07–UC-10 Backend implementation and approved local migration are complete. The
@@ -42,8 +42,8 @@ UC-07–UC-10 Backend implementation and approved local migration are complete. 
 record the 13 operations, recurrence/DST and outcome semantics, water logging
 and minimal schedule revisions approved by Backend and Android, as explicitly
 confirmed by the user. See the [handoff](../development/backend-phase-4-handoff.md).
-Android/device and joint runtime acceptance remain pending. No dependency or
-Android implementation was changed.
+Android scheduling/notification integration is now present as a candidate;
+device and joint runtime acceptance remain pending. No dependency was added.
 
 Backend Phase 5 — **IMPLEMENTED AND VERIFIED LOCALLY — 2026-11-30**.
 The [Phase 5 report](../development/backend-phase-5.md),
@@ -52,8 +52,27 @@ The [Phase 5 report](../development/backend-phase-5.md),
 confirmed Backend/Android approval. Twelve nutrition/mood operations, exact
 local-day summaries, private descriptive mood trends and the additive local
 migration are complete. See the [handoff](../development/backend-phase-5-handoff.md).
-OQ-008 food provider remains deferred; Android/device and joint runtime acceptance
-remain pending. No dependency or Android implementation changed.
+OQ-008 food provider remains deferred; Android client integration is now present
+as a candidate, while device and joint runtime acceptance remain pending. No
+dependency was added.
+
+## Android implementation status (Member 1, 2026-12-04)
+
+The Android client has integration candidates for Auth/Users (CCR-002), Health
+Profile and Medical Records (CCR-003), Body Metrics and Vitals (CCR-004),
+Reminders and water intake (CCR-005), and Nutrition and Mood (CCR-006). The app
+uses Compose/MVVM, server-backed repositories, encrypted local session and
+reminder storage, a retry queue for supported offline writes, system/light/dark
+theme selection, and local reminder scheduling with exact-alarm permission
+handling. Features outside those contracts, including Activity, Sleep, Analytics,
+Reports, AI, and Health Connect sync, remain unavailable or scaffolding; this
+status does not claim that UC-01–UC-20 are complete.
+
+CCR-002 Android review and joint acceptance remain open. The Android changes do
+not alter the shared contract or Backend implementation. Device review of
+notification permissions/exact alarms and hosted CI for the later phases remain
+pending. Current local Gradle results for `assembleDebug`, `testDebugUnitTest`,
+and `lintDebug` are recorded in the Android verification entry below.
 
 ## Source documents
 
@@ -91,14 +110,14 @@ The source DOCX remains outside the repository and should be archived in the pro
 - Backend Phase 2 implementation and local additive migration are complete;
   CCR-003/OpenAPI/fixtures and the handoff support collaborator integration.
 - Backend Phase 3 code, generated contract, fixtures, additive local migration
-  and verification are complete. Collaborator Android/device integration and
-  joint runtime acceptance remain pending; both proposal approvals are recorded.
+  and verification are complete. Android integration candidate exists; device
+  and joint runtime acceptance remain pending; both proposal approvals are recorded.
 - Backend Phase 4 implementation, generated contract, fixtures and additive
-  local migration are complete. Android local scheduling/notification/device
-  integration and joint runtime acceptance remain pending; proposals approved.
+  local migration are complete. Android local scheduling/notification candidate
+  exists; device and joint runtime acceptance remain pending; proposals approved.
 - Backend Phase 5 journals, generated contract, fixtures and additive local
-  migration are complete. Android food/mood forms, offline/history/chart and
-  joint runtime acceptance remain pending; both proposal approvals recorded.
+  migration are complete. Android food/mood integration candidate exists;
+  device and joint runtime acceptance remain pending; both proposal approvals recorded.
 
 ## Blockers
 
@@ -108,12 +127,12 @@ The source DOCX remains outside the repository and should be archived in the pro
 - Phase 2 joint acceptance: Android review/integration and hosted CI evidence
   remain pending. OQ-005 physical retention/abandoned-object maintenance is open;
   the candidate performs soft delete and identical-byte recovery, with no purge.
-- Phase 3 joint runtime acceptance: Android/device integration and hosted CI
+- Phase 3 joint runtime acceptance: Android/device evidence and hosted CI
   execution are NOT VERIFIED. Proposal/schema approvals are complete.
 - Phase 4 joint runtime acceptance: Android/device notification/permission and
   scheduling evidence plus hosted CI are NOT VERIFIED. Contract/schema approvals
   are complete, including the explicit UC-10 lead=0 conflict resolution.
-- Phase 5 joint runtime acceptance: Android/device/offline/chart integration and
+- Phase 5 joint runtime acceptance: Android/device/offline/chart evidence and
   hosted CI are NOT VERIFIED. Contract/schema approvals are complete. OQ-008
   food provider remains deferred; manual input is implemented.
 - The approved v0.2 source was located in Downloads and UC-01/UC-02 were reviewed;
@@ -173,4 +192,23 @@ exact decimal/local-day totals, descriptive trends, offline retry/CAS and privat
 ownership are tested. Android/device and hosted CI remain NOT VERIFIED. See
 the Phase 5 report for commands, retained schemas and limitations. No commit/push,
 dependency change or Android implementation edit was performed.
+
+## Android verification (local, 2026-12-04)
+
+`assembleDebug`, `testDebugUnitTest`, and `lintDebug` completed successfully with
+the cached Gradle 9.9.1 distribution. The repository wrapper was also attempted,
+but Windows denied access to its Gradle cache lock; the same Gradle distribution
+then ran the requested tasks directly. Unit results: 112 tests, 0 failures, 0
+errors. Lint completed with 0 errors and 24 warnings, mostly version, SDK and
+modifier notices; the report is at `android/app/build/reports/lint-results-debug.html`.
+
+The Compose `androidTest` sources compile. Connected runs after the final test
+flow update stalled after Gradle began connected execution and were stopped;
+device execution of the current test source is NOT VERIFIED. The UI tests use the
+production Compose screens, AuthViewModel and BodyMetricsViewModel with fake
+repositories; they do not verify a live login, server write, or backend session.
+The water screen test checks its event callback. Reminder scheduler unit coverage
+exercises recurrence/DST/timezone and account/reconciliation policy; notification
+permissions, exact-alarm behavior on API 31+, battery settings, and reboot remain
+device checks not verified by these API 28 emulator runs.
 

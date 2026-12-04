@@ -362,7 +362,7 @@ private fun MedicalRecordList(
                         label = { Text("Tất cả") },
                     )
                 }
-                items(MedicalDocumentType.entries.filter { it.wireValue != null }) { type ->
+                items(MedicalDocumentType.entries.filter { it.wireValue != null }, key = { it.name }) { type ->
                     FilterChip(
                         selected = state.selectedType == type,
                         onClick = { onSelectType(type) },
@@ -659,7 +659,7 @@ private fun MedicalRecordEditor(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Loại hồ sơ", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(MedicalDocumentType.entries.filter { it.wireValue != null }) { type ->
+                    items(MedicalDocumentType.entries.filter { it.wireValue != null }, key = { it.name }) { type ->
                         FilterChip(
                             selected = draft.type == type,
                             onClick = { onDraftChange(draft.copy(type = type)) },
@@ -909,14 +909,14 @@ private fun DocumentTypeIcon(contentType: String) {
     ) {
         androidx.compose.material3.Surface(
             modifier = Modifier.fillMaxSize(),
-            color = if (isPdf) Color(0xFFFFF1F2) else Color(0xFFEFF6FF),
+            color = if (isPdf) com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground else com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground,
             shape = RoundedCornerShape(14.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     if (isPdf) Icons.Rounded.PictureAsPdf else Icons.Rounded.Description,
                     contentDescription = if (isPdf) "Tệp PDF" else "Tệp hình ảnh",
-                    tint = if (isPdf) Color(0xFFE11D48) else Color(0xFF2563EB),
+                    tint = if (isPdf) com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent else com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
                 )
             }
         }

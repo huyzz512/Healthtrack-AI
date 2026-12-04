@@ -487,7 +487,7 @@ private fun AccountIdentityCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(shape = CircleShape, color = Color(0xFFCCFBF1), modifier = Modifier.size(54.dp)) {
+            Surface(shape = CircleShape, color = com.healthtrackai.app.ui.theme.HealthPalette.ThemePrimaryContainerLight, modifier = Modifier.size(54.dp)) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                     Text(
                         user.fullName.firstOrNull()?.uppercase() ?: "?",

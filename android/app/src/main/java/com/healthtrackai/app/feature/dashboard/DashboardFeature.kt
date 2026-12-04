@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +84,7 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.ui.tooling.preview.Preview
 import com.healthtrackai.app.core.designsystem.HealthTrackTheme
+import com.healthtrackai.app.core.designsystem.ThemeMode
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import com.healthtrackai.app.core.network.ServerTimeProvider
@@ -138,7 +141,7 @@ import kotlinx.coroutines.launch
 enum class DashboardTab(val title: String) {
     HOME("Tổng quan"),
     TODAY("Hôm nay"),
-    SOURCES("Nguồn"),
+    SOURCES("Phân tích"),
     PROFILE("Hồ sơ"),
 }
 
@@ -521,8 +524,8 @@ private fun dashboardViewModel(): DashboardViewModel {
 @Composable
 fun DashboardRoute(
     onNavigate: (RootNavigationDestination) -> Unit,
-    isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     viewModel: DashboardViewModel = dashboardViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -536,15 +539,18 @@ fun DashboardRoute(
             }
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
         DashboardScreen(
             state = state,
             onEvent = viewModel::onEvent,
             onNavigateRoot = onNavigate,
             reminderState = remindersState,
             onReminderEvent = remindersViewModel::onEvent,
-            isDarkMode = isDarkMode,
-            onDarkModeChange = onDarkModeChange,
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
             modifier = Modifier.padding(padding),
         )
     }
@@ -557,13 +563,15 @@ fun DashboardScreen(
     onNavigateRoot: (RootNavigationDestination) -> Unit = {},
     reminderState: RemindersUiState? = null,
     onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
-    isDarkMode: Boolean = false,
-    onDarkModeChange: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tabsNavController = rememberNavController()
     val backStackEntry by tabsNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "overview"
+    val navigationDividerColor = MaterialTheme.colorScheme.outlineVariant
+    val fontScale = LocalDensity.current.fontScale
     fun navigateToTab(tab: DashboardTab) {
         tabsNavController.navigate(tab.route, navOptions {
             popUpTo(tabsNavController.graph.findStartDestination().id) { saveState = true }
@@ -592,9 +600,9 @@ fun DashboardScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(
-                modifier = Modifier.height(60.dp).drawBehind {
+                modifier = Modifier.drawBehind {
                     drawLine(
-                        color = Color(0xFFE2E8F0),
+                        color = navigationDividerColor,
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         strokeWidth = 0.5.dp.toPx(),
@@ -615,10 +623,16 @@ fun DashboardScreen(
                                     .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(dashboardTabIcon(tab, selected), contentDescription = null, modifier = Modifier.size(22.dp))
+                                Icon(
+                                    dashboardTabIcon(tab, selected),
+                                    contentDescription = if (fontScale >= 1.5f) tab.title else null,
+                                    modifier = Modifier.size(22.dp),
+                                )
                             }
                         },
-                        label = { Text(tab.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = if (fontScale >= 1.5f) null else {
+                            { Text(tab.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color.Transparent,
                             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -685,8 +699,9 @@ fun DashboardScreen(
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
                     onNavigate = navigateToFeature,
-                    isDarkMode = isDarkMode,
-                    onDarkModeChange = onDarkModeChange,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    waterTargetMl = reminderState?.waterSummary?.targetAmountMl,
                     accountName = state.accountName,
                     bodyMetric = state.latestBodyMetric,
                     isLoadingBodyMetric = state.isLoadingBodyMetric,

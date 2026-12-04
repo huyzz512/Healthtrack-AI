@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -155,7 +156,7 @@ fun OverviewScreen(
     }
     val quickActions = listOfNotNull(
         if (onReminderEvent != null) {
-            QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, Color(0xFF2563EB)) {
+            QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                 onReminderEvent(RemindersUiEvent.AddWater(250))
             }
@@ -168,10 +169,10 @@ fun OverviewScreen(
             weightInputError = false
             weightDialogVisible = true
         },
-        QuickAction("+ Ghi bữa ăn", Icons.Rounded.Restaurant, Color(0xFF2563EB)) {
+        QuickAction("+ Ghi bữa ăn", Icons.Rounded.Restaurant, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
             onNavigate(FoundationFeature.Nutrition)
         },
-        QuickAction("+ Ghi tâm trạng", Icons.Rounded.Mood, Color(0xFF059669)) {
+        QuickAction("+ Ghi tâm trạng", Icons.Rounded.Mood, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent) {
             onNavigate(FoundationFeature.Mood)
         },
     )
@@ -200,8 +201,8 @@ fun OverviewScreen(
                             value = FoundationFeature.Activity.availability()?.status?.label ?: "Chưa có dữ liệu",
                             subtitle = null,
                             icon = Icons.AutoMirrored.Rounded.DirectionsRun,
-                            background = metricCardColor(Color(0xFFFFF1F2), Color(0xFF3B1020)),
-                            accent = metricAccentColor(Color(0xFFE11D48), Color(0xFFFB7185)),
+                            background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground),
+                            accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent),
                             progress = null,
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Activity) }
@@ -230,8 +231,8 @@ fun OverviewScreen(
                             value = moodValue,
                             subtitle = moodSubtitle,
                             icon = Icons.Rounded.Mood,
-                            background = metricCardColor(Color(0xFFECFDF5), Color(0xFF103227)),
-                            accent = metricAccentColor(Color(0xFF059669), Color(0xFF34D399)),
+                            background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground),
+                            accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent),
                             progress = null,
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Mood) }
@@ -266,8 +267,8 @@ fun OverviewScreen(
                             value = nutritionValue,
                             subtitle = nutritionSubtitle,
                             icon = Icons.Rounded.Restaurant,
-                            background = metricCardColor(Color(0xFFEFF6FF), Color(0xFF112742)),
-                            accent = metricAccentColor(Color(0xFF2563EB), Color(0xFF60A5FA)),
+                            background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground),
+                            accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent),
                             progress = waterProgress,
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Nutrition) }
@@ -276,8 +277,8 @@ fun OverviewScreen(
                             value = FoundationFeature.Sleep.availability()?.status?.label ?: "Chưa có dữ liệu",
                             subtitle = null,
                             icon = Icons.Rounded.Bedtime,
-                            background = metricCardColor(Color(0xFFF5F3FF), Color(0xFF24193B)),
-                            accent = metricAccentColor(Color(0xFF7C3AED), Color(0xFFA78BFA)),
+                            background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.SleepBackground, com.healthtrackai.app.ui.theme.HealthPalette.SleepBackground),
+                            accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent, com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent),
                             progress = null,
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Sleep) }
@@ -324,13 +325,13 @@ fun OverviewScreen(
                         } else {
                             "Chưa có số đo trên máy chủ"
                         }
-                        QuickAccessRow("Chỉ số cơ thể", bodyMetricSubtitle, Icons.Rounded.Straighten, Color(0xFF2563EB), Color(0xFFEFF6FF), "Xem") { onNavigate(FoundationFeature.BodyMetrics) }
+                        QuickAccessRow("Chỉ số cơ thể", bodyMetricSubtitle, Icons.Rounded.Straighten, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground, "Xem") { onNavigate(FoundationFeature.BodyMetrics) }
                         DividerInset()
-                        QuickAccessRow("Dấu hiệu sinh tồn", FoundationFeature.Vitals.availability()?.status?.label.orEmpty(), Icons.Rounded.FavoriteBorder, Color(0xFFE11D48), Color(0xFFFFF1F2), "Xem") { onNavigate(FoundationFeature.Vitals) }
+                        QuickAccessRow("Dấu hiệu sinh tồn", FoundationFeature.Vitals.availability()?.status?.label.orEmpty(), Icons.Rounded.FavoriteBorder, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, "Xem") { onNavigate(FoundationFeature.Vitals) }
                         DividerInset()
-                        QuickAccessRow("Hồ sơ y tế", FoundationFeature.MedicalRecords.availability()?.status?.label.orEmpty(), Icons.Rounded.MedicalInformation, Color(0xFF0F766E), Color(0xFFCCFBF1), "Xem") { onNavigate(FoundationFeature.MedicalRecords) }
+                        QuickAccessRow("Hồ sơ y tế", FoundationFeature.MedicalRecords.availability()?.status?.label.orEmpty(), Icons.Rounded.MedicalInformation, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.ThemePrimaryContainerLight, "Xem") { onNavigate(FoundationFeature.MedicalRecords) }
                         DividerInset()
-                        QuickAccessRow("Health Connect", FoundationFeature.HealthConnect.availability()?.status?.label.orEmpty(), Icons.Rounded.HealthAndSafety, Color(0xFF0F766E), Color(0xFFECFDF5), "Xem") { onNavigate(FoundationFeature.HealthConnect) }
+                        QuickAccessRow("Health Connect", FoundationFeature.HealthConnect.availability()?.status?.label.orEmpty(), Icons.Rounded.HealthAndSafety, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground, "Xem") { onNavigate(FoundationFeature.HealthConnect) }
                     }
                 }
             }
@@ -451,10 +452,20 @@ private fun Header(
     onQuickAdd: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val connected = backendStatus == BackendStatus.CONNECTED
+    val statusColor = if (connected) com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent else com.healthtrackai.app.ui.theme.HealthPalette.Warning
+    val statusLabel = when (backendStatus) {
+        BackendStatus.CONNECTED -> "Máy chủ OK"
+        BackendStatus.CHECKING -> "Đang kiểm tra"
+        BackendStatus.UNAVAILABLE -> "Ngoại tuyến"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(if (largeText) 8.dp else 3.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.5.dp, Teal), modifier = Modifier.size(38.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal, modifier = Modifier.size(20.dp)) } }
-            Text("Chào bạn,", Modifier.weight(1f), fontSize = 12.sp, color = Muted, maxLines = 1)
+            if (!largeText) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.5.dp, Teal), modifier = Modifier.size(38.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal, modifier = Modifier.size(20.dp)) } }
+                Text("Chào bạn,", Modifier.weight(1f), fontSize = 12.sp, color = Muted, maxLines = 1)
+            }
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Rounded.CalendarToday, null, tint = Teal, modifier = Modifier.size(15.dp))
@@ -474,17 +485,10 @@ private fun Header(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = if (largeText) 3 else 1,
+                overflow = if (largeText) TextOverflow.Clip else TextOverflow.Ellipsis,
             )
-            val connected = backendStatus == BackendStatus.CONNECTED
-            val statusColor = if (connected) Color(0xFF059669) else Color(0xFFB45309)
-            val statusLabel = when (backendStatus) {
-                BackendStatus.CONNECTED -> "Máy chủ OK"
-                BackendStatus.CHECKING -> "Đang kiểm tra"
-                BackendStatus.UNAVAILABLE -> "Ngoại tuyến"
-            }
-            Surface(
+            if (!largeText) Surface(
                 modifier = Modifier
                     .clickable(onClick = onRetry)
                     .semantics {
@@ -492,7 +496,7 @@ private fun Header(
                         contentDescription = statusLabel
                     },
                 shape = CircleShape,
-                color = if (connected) Color(0xFFECFDF5) else Color(0xFFFFF7ED),
+                color = if (connected) com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground else com.healthtrackai.app.ui.theme.HealthPalette.WarningContainer,
             ) {
                 Row(
                     Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -509,6 +513,9 @@ private fun Header(
                     )
                 }
             }
+        }
+        if (largeText) {
+            Text(statusLabel, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -544,11 +551,11 @@ private fun MetricCard(
     animatedValue: Int? = null,
     onClick: () -> Unit,
 ) {
-    Card(modifier = modifier.height(138.dp).bouncyClick(onClick), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = background), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .16f))) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Card(modifier = modifier.heightIn(min = 138.dp).bouncyClick(onClick), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = background), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .16f))) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = .12f), modifier = Modifier.size(29.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp)) } }
-                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             if (animatedValue != null) {
                 AnimatedCounter(
@@ -562,7 +569,7 @@ private fun MetricCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Text(value, fontSize = if (value.length > 7) 18.sp else 21.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, fontSize = if (value.length > 7) 18.sp else 21.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             if (badge != null) {
                 Surface(shape = CircleShape, color = accent.copy(alpha = .12f)) {
@@ -583,8 +590,8 @@ private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, a
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(38.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) } }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 11.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Surface(
             shape = RoundedCornerShape(12.dp),

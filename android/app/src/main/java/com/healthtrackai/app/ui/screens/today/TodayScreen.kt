@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +71,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val Teal: Color
     @Composable get() = MaterialTheme.colorScheme.primary
@@ -94,13 +100,25 @@ fun TodayScreen(
     onOpenNutrition: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { LocalDate.now() }
-    var selectedDate by remember { mutableStateOf(today) }
+    val todayState = produceState(initialValue = LocalDate.now()) {
+        while (true) {
+            delay(30_000)
+            value = LocalDate.now()
+        }
+    }
+    val today = todayState.value
+    var selectedDateText by rememberSaveable { mutableStateOf(today.toString()) }
+    var followsToday by rememberSaveable { mutableStateOf(true) }
+    val selectedDate = if (followsToday) today else {
+        runCatching { LocalDate.parse(selectedDateText) }.getOrDefault(today)
+    }
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var celebrationActive by remember { mutableStateOf(false) }
     var previousWaterTotal by remember { mutableStateOf<Long?>(null) }
     var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
+    val fontScale = LocalDensity.current.fontScale
     val waterTotal = reminderState.waterSummary?.totalAmountMl
     val waterGoal = reminderState.waterSummary?.targetAmountMl
     val timelineItems = remember(reminderState.waterIntakes, nutritionState.entries) {
@@ -149,10 +167,24 @@ fun TodayScreen(
                 HealthScreenHeader("Hôm nay", "Nhật ký được đồng bộ từ máy chủ")
             }
             item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { weekOffset -= 1 },
+                        modifier = Modifier.height(48.dp),
+                    ) { Text("Tuần trước") }
+                    androidx.compose.material3.TextButton(
+                        onClick = { weekOffset += 1 },
+                        modifier = Modifier.height(48.dp),
+                    ) { Text("Tuần sau") }
+                }
                 WeekCalendarStrip(
                     today = today,
+                    weekOffset = weekOffset,
                     selectedDate = selectedDate,
-                    onSelect = { selectedDate = it },
+                    onSelect = {
+                        selectedDateText = it.toString()
+                        followsToday = it == today
+                    },
                 )
             }
             item {
@@ -249,17 +281,29 @@ fun TodayScreen(
             }
         }
         if (selectedDate == today && !reminderState.isSaving) {
-            ExtendedFloatingActionButton(
-                onClick = {
+            val addWater = {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                     onReminderEvent(RemindersUiEvent.AddWater(250))
-                },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp),
-                containerColor = Teal,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                icon = { Icon(Icons.Rounded.WaterDrop, contentDescription = null) },
-                text = { Text("Ghi 250 ml nước", maxLines = 1, fontWeight = FontWeight.SemiBold) },
-            )
+                }
+            if (fontScale >= 1.5f) {
+                FloatingActionButton(
+                    onClick = addWater,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp),
+                    containerColor = Teal,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(Icons.Rounded.WaterDrop, contentDescription = "Ghi 250 ml nước")
+                }
+            } else {
+                ExtendedFloatingActionButton(
+                    onClick = addWater,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp),
+                    containerColor = Teal,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    icon = { Icon(Icons.Rounded.WaterDrop, contentDescription = null) },
+                    text = { Text("Ghi 250 ml nước", maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                )
+            }
         }
         if (celebrationActive) {
             ConfettiCelebration(active = true, onFinished = { celebrationActive = false })
@@ -292,7 +336,7 @@ private fun NutritionAndWaterSummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Nước uống", fontWeight = FontWeight.SemiBold)
                     Text(
@@ -329,8 +373,8 @@ private fun NutritionAndWaterSummaryCard(
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                    color = Color(0xFF2563EB),
-                    trackColor = Color(0xFFDBEAFE),
+                    color = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
+                    trackColor = com.healthtrackai.app.ui.theme.HealthPalette.NutritionTrack,
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -383,11 +427,12 @@ private fun NutritionAndWaterSummaryCard(
 @Composable
 private fun WeekCalendarStrip(
     today: LocalDate,
+    weekOffset: Int,
     selectedDate: LocalDate,
     onSelect: (LocalDate) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        (0L..6L).map { today.minusDays(6L - it) }.forEach { date ->
+        (0L..6L).map { today.minusDays(6L).plusDays(weekOffset * 7L + it) }.forEach { date ->
             val selected = date == selectedDate
             androidx.compose.material3.Surface(
                 modifier = Modifier.weight(1f).clickable { onSelect(date) },

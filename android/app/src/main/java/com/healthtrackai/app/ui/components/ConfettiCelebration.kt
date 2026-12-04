@@ -21,18 +21,17 @@ private data class ConfettiPiece(
     val color: Color,
 )
 
-private val confettiPieces = listOf(
-    ConfettiPiece(.10f, -.06f, 9f, Color(0xFF0F766E)),
-    ConfettiPiece(.22f, .08f, 7f, Color(0xFFE11D48)),
-    ConfettiPiece(.34f, -.04f, 8f, Color(0xFF2563EB)),
-    ConfettiPiece(.47f, .07f, 10f, Color(0xFFF59E0B)),
-    ConfettiPiece(.60f, -.08f, 7f, Color(0xFF7C3AED)),
-    ConfettiPiece(.73f, .05f, 9f, Color(0xFF059669)),
-    ConfettiPiece(.86f, -.06f, 8f, Color(0xFFE11D48)),
-)
-
 @Composable
 fun ConfettiCelebration(active: Boolean, onFinished: () -> Unit) {
+    val confettiPieces = listOf(
+        ConfettiPiece(.10f, -.06f, 9f, com.healthtrackai.app.ui.theme.HealthPalette.Primary),
+        ConfettiPiece(.22f, .08f, 7f, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent),
+        ConfettiPiece(.34f, -.04f, 8f, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent),
+        ConfettiPiece(.47f, .07f, 10f, com.healthtrackai.app.ui.theme.HealthPalette.Warning),
+        ConfettiPiece(.60f, -.08f, 7f, com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent),
+        ConfettiPiece(.73f, .05f, 9f, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent),
+        ConfettiPiece(.86f, -.06f, 8f, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent),
+    )
     val progress by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = tween(durationMillis = 1_100),

@@ -66,6 +66,51 @@ class BodyMetricsRepositoryTest {
     }
 
     @Test
+    fun createCanBeRetriedWithTheSameIdempotencyKeyAndPayload() = runTest {
+        val api = FakeBodyMetricsApi(emptyList())
+        val repository = repository(api)
+        val request = BodyMetricCreateRequest(
+            measuredAt = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.MILLIS).toString(),
+            heightCm = 172.25,
+            weightKg = 68.5,
+        )
+        val key = "a18b9030-9538-4a2d-a984-6dca5c42e961"
+
+        repository.create(key, request)
+        val firstKey = api.lastIdempotencyKey
+        val firstRequest = api.lastCreateRequest
+        repository.create(key, request)
+
+        assertEquals(firstKey, api.lastIdempotencyKey)
+        assertEquals(firstRequest, api.lastCreateRequest)
+        assertEquals(key, api.lastIdempotencyKey)
+    }
+
+    @Test
+    fun invalidMetricInSuccessfulResponseIsReportedAsParseFailure() = runTest {
+        val api = FakeBodyMetricsApi(emptyList()).apply {
+            createMetric = bodyMetric(id = "not-a-uuid")
+        }
+        val repository = repository(api)
+
+        val failure = try {
+            repository.create(
+                "a18b9030-9538-4a2d-a984-6dca5c42e961",
+                BodyMetricCreateRequest(
+                    measuredAt = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.MILLIS).toString(),
+                    heightCm = 172.0,
+                    weightKg = 68.0,
+                ),
+            )
+            error("Expected invalid server metric to fail")
+        } catch (failure: BodyMetricsFailure) {
+            failure
+        }
+
+        assertEquals("SERVER_RESPONSE_INVALID", failure.code)
+    }
+
+    @Test
     fun createRejectsOutOfContractPrecisionBeforeCallingApi() = runTest {
         val api = FakeBodyMetricsApi(emptyList())
         val repository = repository(api)
@@ -139,6 +184,7 @@ class BodyMetricsRepositoryTest {
         var lastPatchRequest: BodyMetricPatchRequest? = null
         var lastDeleteRequest: BodyMetricDeleteRequest? = null
         var deleteResponse: Response<Unit> = Response.success(Unit)
+        var createMetric: BodyMetricDto = bodyMetric()
 
         override suspend fun list(
             page: Int,
@@ -157,7 +203,7 @@ class BodyMetricsRepositoryTest {
         ): Response<ApiDataEnvelope<BodyMetricDto>> {
             lastIdempotencyKey = idempotencyKey
             lastCreateRequest = request
-            return Response.success(ApiDataEnvelope(bodyMetric()))
+            return Response.success(ApiDataEnvelope(createMetric))
         }
 
         override suspend fun get(id: String): Response<ApiDataEnvelope<BodyMetricDto>> =

@@ -15,6 +15,7 @@ import com.healthtrackai.app.feature.mood.MoodRepository
 import com.healthtrackai.app.feature.nutrition.NutritionRepository
 import com.healthtrackai.app.feature.reminders.RemindersRepository
 import com.healthtrackai.app.feature.reminders.ReminderScheduler
+import com.healthtrackai.app.feature.reminders.ReminderNotificationPreferences
 import com.healthtrackai.app.feature.vitals.VitalSignsRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -40,6 +41,8 @@ interface HealthTrackEntryPoint {
     fun remindersRepository(): RemindersRepository
     fun vitalSignsRepository(): VitalSignsRepository
     fun reminderScheduler(): ReminderScheduler
+
+    fun reminderNotificationPreferences(): ReminderNotificationPreferences
     fun json(): Json
 }
 

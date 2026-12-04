@@ -12,13 +12,26 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+interface ReminderLocalStore {
+    suspend fun cacheReminder(accountId: String, reminder: ReminderDto)
+    suspend fun cachedReminders(accountId: String): List<ReminderDto>
+    suspend fun cachedAccountIds(): List<String>
+    suspend fun cachedReminder(accountId: String, reminderId: String): ReminderDto?
+    suspend fun replaceCachedReminders(accountId: String, reminders: List<ReminderDto>)
+    suspend fun removeReminder(accountId: String, reminderId: String)
+    suspend fun enqueue(accountId: String, call: PendingReminderCall)
+    suspend fun pending(accountId: String): List<PendingReminderCall>
+    suspend fun pendingOperationCount(accountId: String): Int
+    suspend fun removePending(accountId: String, operationId: String)
+}
+
 @Singleton
-class ReminderLocalStore @Inject constructor(
+class EncryptedReminderLocalStore @Inject constructor(
     private val dao: ReminderLocalDataDao,
     private val codec: EncryptedHealthPayloadCodec,
     private val json: Json,
-) {
-    suspend fun cacheReminder(accountId: String, reminder: ReminderDto) {
+) : ReminderLocalStore {
+    override suspend fun cacheReminder(accountId: String, reminder: ReminderDto) {
         val payload = encodeReminder(reminder)
         database {
             dao.upsertReminder(
@@ -32,19 +45,19 @@ class ReminderLocalStore @Inject constructor(
         }
     }
 
-    suspend fun cachedReminders(accountId: String): List<ReminderDto> =
+    override suspend fun cachedReminders(accountId: String): List<ReminderDto> =
         database { dao.reminders(accountId) }.map { entity ->
             decode { json.decodeFromString<ReminderDto>(codec.decrypt(entity.encryptedPayload)) }
         }
 
-    suspend fun cachedAccountIds(): List<String> = database { dao.cachedAccountIds() }
+    override suspend fun cachedAccountIds(): List<String> = database { dao.cachedAccountIds() }
 
-    suspend fun cachedReminder(accountId: String, reminderId: String): ReminderDto? =
+    override suspend fun cachedReminder(accountId: String, reminderId: String): ReminderDto? =
         database { dao.reminder(accountId, reminderId) }?.let { entity ->
             decode { json.decodeFromString<ReminderDto>(codec.decrypt(entity.encryptedPayload)) }
         }
 
-    suspend fun replaceCachedReminders(accountId: String, reminders: List<ReminderDto>) {
+    override suspend fun replaceCachedReminders(accountId: String, reminders: List<ReminderDto>) {
         val now = System.currentTimeMillis()
         val entities = reminders.map { reminder ->
             ReminderCacheEntity(
@@ -57,11 +70,11 @@ class ReminderLocalStore @Inject constructor(
         database { dao.replaceReminderCache(accountId, entities) }
     }
 
-    suspend fun removeReminder(accountId: String, reminderId: String) {
+    override suspend fun removeReminder(accountId: String, reminderId: String) {
         database { dao.deleteReminder(accountId, reminderId) }
     }
 
-    suspend fun enqueue(accountId: String, call: PendingReminderCall) {
+    override suspend fun enqueue(accountId: String, call: PendingReminderCall) {
         val encryptedPayload = encrypt(encodeCall(call))
         database {
             dao.upsertPendingOperation(
@@ -77,15 +90,15 @@ class ReminderLocalStore @Inject constructor(
         }
     }
 
-    suspend fun pending(accountId: String): List<PendingReminderCall> =
+    override suspend fun pending(accountId: String): List<PendingReminderCall> =
         database { dao.pendingOperations(accountId) }.map { entity ->
             decode { json.decodeFromString<PendingReminderCall>(codec.decrypt(entity.encryptedPayload)) }
         }
 
-    suspend fun pendingOperationCount(accountId: String): Int =
+    override suspend fun pendingOperationCount(accountId: String): Int =
         database { dao.pendingOperationCount(accountId) }
 
-    suspend fun removePending(accountId: String, operationId: String) {
+    override suspend fun removePending(accountId: String, operationId: String) {
         database { dao.deletePendingOperation(accountId, operationId) }
     }
 
