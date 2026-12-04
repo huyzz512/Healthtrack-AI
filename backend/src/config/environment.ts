@@ -6,6 +6,8 @@ export interface Environment {
   APP_PORT: number;
   APP_VERSION: string;
   DATABASE_URL: string;
+  JWT_ACCESS_SECRET: string;
+  JWT_REFRESH_SECRET: string;
   AI_PROVIDER: 'mock';
   OTP_PROVIDER: 'mock';
   REGISTRATION_VERIFICATION_MODE: 'required' | 'optional';
@@ -73,6 +75,9 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     APP_PORT: appPort,
     APP_VERSION: String(config.APP_VERSION ?? 'foundation-v0.1'),
     DATABASE_URL: databaseUrl,
+    // Keep secret values intact; AuthCrypto owns their readiness checks.
+    JWT_ACCESS_SECRET: String(config.JWT_ACCESS_SECRET ?? ''),
+    JWT_REFRESH_SECRET: String(config.JWT_REFRESH_SECRET ?? ''),
     AI_PROVIDER: mockProvider(config, 'AI_PROVIDER'),
     OTP_PROVIDER: mockProvider(config, 'OTP_PROVIDER'),
     REGISTRATION_VERIFICATION_MODE: registrationMode,
