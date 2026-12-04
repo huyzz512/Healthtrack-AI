@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -614,6 +615,7 @@ fun DashboardScreen(
                 DashboardTab.entries.forEach { tab ->
                     val selected = currentRoute == tab.route
                     NavigationBarItem(
+                        modifier = Modifier.testTag("dashboard-tab-${tab.name.lowercase()}"),
                         selected = selected,
                         onClick = { navigateToTab(tab) },
                         icon = {

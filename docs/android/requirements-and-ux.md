@@ -1,10 +1,10 @@
 # Phân tích yêu cầu và đề xuất UI/UX Android
 
-**Trạng thái:** Bản làm việc của Thành viên 1  
+**Trạng thái:** Phạm vi Android theo Prompt 1–9 đang được hoàn thiện và xác minh
 **Phạm vi:** Phân tích yêu cầu, UI/UX và triển khai/đánh giá phía Android theo phân công Thành viên 1
 **Cập nhật:** 04-12-2026
 
-Tài liệu này xác định phần việc Android của Thành viên 1. Đây là tài liệu phân tích và thiết kế sơ bộ, chưa phải phê duyệt triển khai các luồng nghiệp vụ UC-01 đến UC-20. Thành viên 2 đang hoàn thiện Foundation v0.1 theo thông tin phân công; Thành viên 1 không chỉnh sửa Backend, database, Swagger/OpenAPI hoặc contract chung.
+Tài liệu này ghi yêu cầu Android và trạng thái tích hợp theo các Prompt 1–9 do người dùng giao. Phạm vi đó cho phép triển khai các màn Android và tích hợp theo CCR-002–006 đã có; không đồng nghĩa toàn bộ UC-01 đến UC-20 đã hoàn tất. Android không chỉnh sửa Backend, database, Swagger/OpenAPI hoặc contract chung.
 
 ## 1. Bối cảnh và căn cứ
 
@@ -40,7 +40,7 @@ Android đã tích hợp các endpoint Auth/Users trong CCR-002 candidate: đăn
 
 Chiến lược xác thực Android: `AuthRepository.authorizedRequest` là điểm điều phối duy nhất cho phiên, refresh có `Mutex`, và mỗi yêu cầu được thử lại tối đa một lần sau HTTP 401. Retrofit đánh dấu endpoint cần đăng nhập bằng `@RequiresAuthentication`; interceptor chỉ đọc phiên mã hóa và gắn Bearer header, không tự refresh hay retry. Không dùng `Authenticator` hoặc `@Header("Authorization")` tại từng API. Nếu lần thử lại vẫn trả 401, Android xóa phiên cục bộ và phát sự kiện cần đăng nhập; Dashboard hiển thị một thẻ đăng nhập dùng chung thay vì lặp lỗi trên từng thẻ dữ liệu. Quy tắc này là triển khai phía client theo Prompt 2, chưa thay đổi contract/backend và vẫn chờ rà soát/nghiệm thu CCR-002.
 
-Lỗi API được phân tích qua một `ApiFailure` dùng chung, giữ `code`, HTTP status, `traceId`, `details` và thời gian chờ thử lại; thông báo hiển thị được gom về tiếng Việt phía Android. Client chỉ ánh xạ các mã đã được duyệt. `UPLOAD_IN_PROGRESS` và `FILE_TRANSFER_LIMITED` thuộc CCR-003 còn chờ Android review nên chưa được thêm vào enum ổn định hoặc thông điệp riêng; cần Thành viên 2 xác nhận review/joint acceptance trước khi nhận diện hai mã này.
+Lỗi API được phân tích qua một `ApiFailure` dùng chung, giữ `code`, HTTP status, `traceId`, `details` và thời gian chờ thử lại; thông báo hiển thị được gom về tiếng Việt phía Android. Client nhận diện các mã được mô tả trong CCR-002–006, gồm `UPLOAD_IN_PROGRESS` và `FILE_TRANSFER_LIMITED` trong luồng hồ sơ y tế. Việc tích hợp ứng dụng không tự thay thế nghiệm thu chung CCR; trạng thái phối hợp được theo dõi tại [governance](../governance/project-status.md).
 
 Android gọi các API Health/Auth/Users, Body Metrics, Vitals, Health Profile/Medical Records, Reminders/water intake và Nutrition/Mood theo các contract CCR-002 đến CCR-006. Medical Records có danh sách metadata và luồng tệp riêng; Nutrition/Mood có biểu mẫu, lịch sử/tóm tắt và lưu chờ offline theo phạm vi contract. Nhắc lịch hệ điều hành lập lịch cục bộ, exact alarm có điều kiện quyền, fallback báo có thể trễ, nhận biết quyền thiết bị và tùy chọn riêng tư thông báo; cấu hình nhắc vẫn thuộc server. Activity, Sleep, Analytics, Reports, AI và Health Connect chưa có tích hợp Android tương ứng. Không tự tạo endpoint hoặc khẳng định dữ liệu đã lưu/đồng bộ nếu chưa có xác nhận server.
 
@@ -54,7 +54,7 @@ Debug Android mặc định dùng `http://127.0.0.1:3001/api/v1/`; có thể tha
 | Đăng nhập Android và JWT | Auth/Users API candidate được nối; token lưu mã hóa; refresh được tuần tự hóa; luồng khôi phục được kiểm thử trên thiết bị với danh tính tổng hợp. | Android review và nghiệm thu chung CCR-002 còn mở; chưa xác minh đăng nhập bằng tài khoản test hợp lệ hoặc nhận OTP thật. |
 | CRUD giao diện | Body Metrics, Vitals, Health Profile, Medical Records, Reminders/water, Nutrition và Mood có tích hợp Android theo CCR-003–006; phân trang/phiên bản/idempotency và trạng thái offline áp dụng theo từng contract. | Joint acceptance từng CCR vẫn theo governance; bản local không được trình bày như dữ liệu server. |
 | Dashboard và biểu đồ | Thẻ Overview/Today/Insights báo trạng thái khả dụng; không sinh số bước, calo, giấc ngủ, chart hay nhận xét AI giả. | API tổng hợp/thống kê chưa có; chỉ hiển thị khi có dữ liệu Backend và hợp đồng được phê duyệt. |
-| Kiểm thử tích hợp và tài liệu Android | Có unit tests cho repository/ViewModel và Compose UI tests cho tương tác đăng nhập→form số đo bằng ViewModel thật với repository giả, cùng thao tác ghi nước trên màn thật. | UI test không xác minh API/server; luồng ghi nước dùng callback giả và cần thiết bị/API/tài khoản thử nghiệm để kiểm tra end-to-end. |
+| Kiểm thử tích hợp và tài liệu Android | Có unit tests cho repository/ViewModel, Compose UI tests và `BackendEndToEndTest` dùng app/repository production. Một lượt device test với phiên tổng hợp đã lưu chỉ số, nước, cập nhật hồ sơ sức khỏe và tạo nhắc qua NestJS; PostgreSQL xác nhận marker hồ sơ và nhắc của lượt chạy. Một lượt đăng ký/đăng nhập thật trước đó đã lưu số đo và nước. | Đăng ký/đăng nhập và toàn bộ CRUD chưa được chạy liên tục trong cùng một E2E session; các luồng upload/xem tệp và retry offline vẫn cần xác minh riêng. |
 
 ## 2. Phạm vi công việc của Thành viên 1
 

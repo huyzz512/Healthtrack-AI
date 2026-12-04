@@ -21,8 +21,6 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,7 +115,6 @@ fun TodayScreen(
     var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
-    val fontScale = LocalDensity.current.fontScale
     val waterTotal = reminderState.waterSummary?.totalAmountMl
     val waterGoal = reminderState.waterSummary?.targetAmountMl
     val timelineItems = remember(reminderState.waterIntakes, nutritionState.entries) {
@@ -204,9 +200,10 @@ fun TodayScreen(
                     nutritionState = nutritionState,
                     waterTotal = waterTotal,
                     waterGoal = waterGoal,
+                    canAddWater = !selectedDate.isAfter(today),
                     onAddWater = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        onReminderEvent(RemindersUiEvent.AddWater(250))
+                        onReminderEvent(RemindersUiEvent.AddWater(250, selectedDate))
                     },
                     onOpenNutrition = onOpenNutrition,
                 )
@@ -280,31 +277,6 @@ fun TodayScreen(
                 )
             }
         }
-        if (selectedDate == today && !reminderState.isSaving) {
-            val addWater = {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                    onReminderEvent(RemindersUiEvent.AddWater(250))
-                }
-            if (fontScale >= 1.5f) {
-                FloatingActionButton(
-                    onClick = addWater,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp),
-                    containerColor = Teal,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(Icons.Rounded.WaterDrop, contentDescription = "Ghi 250 ml nước")
-                }
-            } else {
-                ExtendedFloatingActionButton(
-                    onClick = addWater,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 18.dp),
-                    containerColor = Teal,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    icon = { Icon(Icons.Rounded.WaterDrop, contentDescription = null) },
-                    text = { Text("Ghi 250 ml nước", maxLines = 1, fontWeight = FontWeight.SemiBold) },
-                )
-            }
-        }
         if (celebrationActive) {
             ConfettiCelebration(active = true, onFinished = { celebrationActive = false })
         }
@@ -318,6 +290,7 @@ private fun NutritionAndWaterSummaryCard(
     nutritionState: NutritionUiState,
     waterTotal: Long?,
     waterGoal: Int?,
+    canAddWater: Boolean,
     onAddWater: () -> Unit,
     onOpenNutrition: () -> Unit,
 ) {
@@ -356,9 +329,9 @@ private fun NutritionAndWaterSummaryCard(
                 }
                 androidx.compose.material3.TextButton(
                     onClick = onAddWater,
-                    enabled = !reminderState.isSaving,
+                    enabled = !reminderState.isSaving && canAddWater,
                 ) {
-                    Text("+250 ml")
+                    Text(if (canAddWater) "+250 ml" else "Không ghi ngày tương lai")
                 }
             }
             if (waterTotal != null && waterGoal != null && waterGoal > 0) {

@@ -3,6 +3,8 @@ package com.healthtrackai.app.feature.reminders
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
 import com.healthtrackai.app.core.network.contract.ApiPageMeta
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,14 +40,38 @@ class RemindersViewModelTest {
         )
         advanceUntilIdle()
 
-        viewModel.onEvent(RemindersUiEvent.AddWater(350))
+        val selectedDate = LocalDate.parse("2026-12-02")
+        viewModel.onEvent(RemindersUiEvent.AddWater(350, selectedDate))
         advanceUntilIdle()
 
         assertEquals(350, repository.createdWater?.amountMl)
+        assertEquals(
+            selectedDate,
+            Instant.parse(requireNotNull(repository.createdWater).consumedAt).atZone(ZoneId.systemDefault()).toLocalDate(),
+        )
         assertEquals(1, repository.createWaterCallCount)
         assertFalse(viewModel.uiState.value.isSaving)
         assertEquals(0, viewModel.uiState.value.pendingOperations)
         assertEquals("Đã ghi nhận 350 ml nước.", viewModel.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun addWaterRejectsFutureDateWithoutSendingRequest() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository = ViewModelRemindersRepository()
+        val viewModel = RemindersViewModel(
+            repository = repository,
+            scheduler = NoOpReminderScheduling,
+            notificationPreferences = TestReminderNotificationSettings(),
+            json = Json,
+        )
+        advanceUntilIdle()
+
+        viewModel.onEvent(RemindersUiEvent.AddWater(250, LocalDate.parse("2026-12-05")))
+        advanceUntilIdle()
+
+        assertEquals(0, repository.createWaterCallCount)
+        assertEquals("Không thể ghi nước cho ngày trong tương lai.", viewModel.uiState.value.errorMessage)
     }
 }
 

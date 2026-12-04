@@ -59,7 +59,7 @@ sealed interface RemindersUiEvent {
     data class Delete(val reminder: ReminderDto) : RemindersUiEvent
     data class Report(val reminder: ReminderDto, val status: String) : RemindersUiEvent
     data class SetNotificationDetails(val enabled: Boolean) : RemindersUiEvent
-    data class AddWater(val amountMl: Int) : RemindersUiEvent
+    data class AddWater(val amountMl: Int, val date: LocalDate? = null) : RemindersUiEvent
     data class UpdateWater(val intake: WaterIntakeDto, val amountMl: Int) : RemindersUiEvent
     data class DeleteWater(val intake: WaterIntakeDto) : RemindersUiEvent
     data object ClearMessage : RemindersUiEvent
@@ -95,7 +95,7 @@ class RemindersViewModel @Inject constructor(
             is RemindersUiEvent.SetNotificationDetails -> viewModelScope.launch {
                 notificationPreferences.setShowDetails(event.enabled)
             }
-            is RemindersUiEvent.AddWater -> addWater(event.amountMl)
+            is RemindersUiEvent.AddWater -> addWater(event.amountMl, event.date ?: _uiState.value.selectedDate)
             is RemindersUiEvent.UpdateWater -> updateWater(event.intake, event.amountMl)
             is RemindersUiEvent.DeleteWater -> deleteWater(event.intake)
             RemindersUiEvent.ClearMessage -> _uiState.value = _uiState.value.copy(statusMessage = null)
@@ -281,14 +281,22 @@ class RemindersViewModel @Inject constructor(
         "Đã gửi kết quả nhắc lịch."
     }
 
-    private fun addWater(amountMl: Int) = performAction {
+    private fun addWater(amountMl: Int, date: LocalDate) = performAction {
         require(amountMl in 1..Int.MAX_VALUE) { "Lượng nước cần lớn hơn 0 ml." }
-        val consumedAt = repository.serverNow().toString()
+        val serverNow = repository.serverNow()
+        val zone = ZoneId.systemDefault()
+        val serverToday = serverNow.atZone(zone).toLocalDate()
+        require(!date.isAfter(serverToday)) { "Không thể ghi nước cho ngày trong tương lai." }
+        val consumedAt = if (date == serverToday) {
+            serverNow
+        } else {
+            date.atTime(serverNow.atZone(zone).toLocalTime()).atZone(zone).toInstant()
+        }.toString()
         repository.createWaterIntake(
             java.util.UUID.randomUUID().toString(),
             WaterIntakeCreateRequest(amountMl, consumedAt),
         )
-        refresh(_uiState.value.selectedDate)
+        refresh(date)
         "Đã ghi nhận $amountMl ml nước."
     }
 

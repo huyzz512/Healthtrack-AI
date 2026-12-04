@@ -172,7 +172,7 @@ fun RemindersScreen(
 
             WaterIntakeCard(
                 state = state,
-                onAdd = { onEvent(RemindersUiEvent.AddWater(250)) },
+                onAdd = { onEvent(RemindersUiEvent.AddWater(250, state.selectedDate)) },
                 onEdit = { intake ->
                     editWater = intake
                     editWaterAmount = intake.amountMl.toString()

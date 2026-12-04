@@ -158,7 +158,7 @@ fun OverviewScreen(
         if (onReminderEvent != null) {
             QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                onReminderEvent(RemindersUiEvent.AddWater(250))
+                onReminderEvent(RemindersUiEvent.AddWater(250, LocalDate.now()))
             }
         } else {
             null
@@ -362,7 +362,7 @@ fun OverviewScreen(
                     Button(
                         onClick = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            onReminderEvent(RemindersUiEvent.AddWater(250))
+                            onReminderEvent(RemindersUiEvent.AddWater(250, LocalDate.now()))
                             quickAddVisible = false
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -472,7 +472,7 @@ private fun Header(
                     Text(LocalDate.now().format(DateTimeFormatter.ofPattern("d 'thg' M", Locale.forLanguageTag("vi"))), fontSize = 11.sp, color = Ink, maxLines = 1)
                 }
             }
-            Surface(shape = CircleShape, color = Teal, modifier = Modifier.size(38.dp).bouncyClick(onClick = onQuickAdd)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Ghi nhanh", tint = MaterialTheme.colorScheme.onPrimary) } }
+            Surface(shape = CircleShape, color = Teal, modifier = Modifier.size(48.dp).bouncyClick(onClick = onQuickAdd)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Ghi nhanh", tint = MaterialTheme.colorScheme.onPrimary) } }
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -596,7 +596,7 @@ private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, a
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.clickable(onClick = onClick),
+            modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
         ) {
             Text(actionLabel, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Teal, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }

@@ -71,8 +71,23 @@ status does not claim that UC-01–UC-20 are complete.
 CCR-002 Android review and joint acceptance remain open. The Android changes do
 not alter the shared contract or Backend implementation. Device review of
 notification permissions/exact alarms and hosted CI for the later phases remain
-pending. Current local Gradle results for `assembleDebug`, `testDebugUnitTest`,
-and `lintDebug` are recorded in the Android verification entry below.
+pending. The user's Android prompts 1–9 cover this client scope; they do not
+indicate completion of every product use case.
+
+### Android prompt implementation status (2026-12-04)
+
+| Prompt | Current evidence | Remaining verification |
+|---|---|---|
+| 1. Dashboard and feature screens | Dashboard routes and server-backed feature screens are present; unavailable features are labeled. | Review inactive scaffolding/orphan routes and run full feature E2E. |
+| 2. API failures and auth | Shared `ApiFailure`, serialized refresh, one retry after 401, and signed-out handling are implemented. | CCR-002 joint acceptance and complete live auth/session E2E. |
+| 3–6. CRUD, records, nutrition, mood, profile and reminders | Android repositories/ViewModels/screens map to CCR-003–006; offline queues and repository/ViewModel tests exist. | End-to-end CRUD and file upload/download against NestJS/PostgreSQL/MinIO remain incomplete. |
+| 7. UI, accessibility and release | Theme persistence, system/light/dark mode, adaptive icon, date-aware water write, palette tokens, and release R8 are present. Header quick-add and quick-access actions meet 48dp minimums. Removed the Today floating button that overlapped content at 200% font scale. Release assembled successfully locally. | New-screen strings are still partly hard-coded. Full light/dark × four-tab × font-scale screenshot matrix, 320dp and navigation-mode checks are NOT VERIFIED. |
+| 8. Reminder scheduling | Exact-alarm permission/fallback, private notification content, action queue, and recurrence/timezone policy tests are present. | Runtime delivery, exact alarms on API 31+, Doze, reboot and account switching are NOT VERIFIED on device; available emulators are API 28. |
+| 9. Tests and docs | 113 Android unit tests pass; docs now describe current candidate integration and limitations. A connected device run through the production app and NestJS saved body metric, water, health-profile notes and a reminder; read-only PostgreSQL checks found the exact profile/reminder markers for run `20261204205130`. A separate earlier run registered/logged in through the app and saved body metric and water. | Registration through reminder creation has not passed in one fresh-session run. Medical-file upload/view and offline retry E2E remain NOT VERIFIED. |
+
+The water-by-date change passes unit coverage for selected past dates and rejects
+future dates. Earlier manual emulator work saved sample water records on multiple
+dates; it does not substitute for a fresh repeatable E2E run.
 
 ## Source documents
 
@@ -195,20 +210,25 @@ dependency change or Android implementation edit was performed.
 
 ## Android verification (local, 2026-12-04)
 
-`assembleDebug`, `testDebugUnitTest`, and `lintDebug` completed successfully with
-the cached Gradle 9.9.1 distribution. The repository wrapper was also attempted,
-but Windows denied access to its Gradle cache lock; the same Gradle distribution
-then ran the requested tasks directly. Unit results: 112 tests, 0 failures, 0
-errors. Lint completed with 0 errors and 24 warnings, mostly version, SDK and
-modifier notices; the report is at `android/app/build/reports/lint-results-debug.html`.
+With cached Gradle 9.9.1 and `--no-daemon`, `:app:testDebugUnitTest`,
+`:app:lintDebug`, `:app:assembleDebug`, and `:app:assembleRelease` completed
+successfully. Unit results: 113 tests, 0 failures, 0 errors, 0 skipped. Lint has
+0 errors and 24 warnings; report: `android/app/build/reports/lint-results-debug.html`.
+Release R8 initially reported a missing Hilt generated injector when using stale
+Gradle build-cache outputs. A full `clean assembleRelease --no-build-cache
+--rerun-tasks` succeeded, and a subsequent ordinary `assembleRelease` also
+succeeded. No generated `-dontwarn` was added.
 
-The Compose `androidTest` sources compile. Connected runs after the final test
-flow update stalled after Gradle began connected execution and were stopped;
-device execution of the current test source is NOT VERIFIED. The UI tests use the
-production Compose screens, AuthViewModel and BodyMetricsViewModel with fake
-repositories; they do not verify a live login, server write, or backend session.
-The water screen test checks its event callback. Reminder scheduler unit coverage
-exercises recurrence/DST/timezone and account/reconciliation policy; notification
-permissions, exact-alarm behavior on API 31+, battery settings, and reboot remain
-device checks not verified by these API 28 emulator runs.
+Compose `androidTest` sources compile. A connected run using the production app
+and real NestJS API completed body-metric creation, water creation, health-profile
+update and reminder creation on the already signed-in synthetic account. A
+read-only PostgreSQL check confirmed the current run's profile note marker and
+reminder title; recent body-metric and water rows were also present. A separate
+earlier run registered/logged in through the app and saved a body metric and
+water, but registration through reminder creation has not passed as one fresh
+session. Medical-file upload/view and offline retry are NOT VERIFIED end to end.
+Both available devices report API 28; exact-alarm behavior on API 31+, Doze,
+reboot, and account-switch behavior are NOT VERIFIED. The Today FAB overlap at
+font scale 2.0 was removed; the full screenshot matrix and checks at 320dp,
+font scale 2.0, and both navigation modes remain NOT VERIFIED.
 
