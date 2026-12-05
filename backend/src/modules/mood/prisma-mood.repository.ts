@@ -1,4 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { ReadWindow } from '../../common/analytics/source.js';
+import { readOwnedObservations } from '../../infrastructure/database/owned-analytics-read.js';
 import type { MoodEntry, Prisma } from '../../generated/prisma/client.js';
 import type { JournalQuery, JournalRow } from '../../common/journals/journal.js';
 import { resourceError } from '../../common/validation/health-input.js';
@@ -14,6 +17,10 @@ function where(owner: string, query: JournalQuery): Prisma.MoodEntryWhereInput {
 }
 @Injectable()
 export class PrismaMoodRepository extends MoodRepository {
+  constructor(@Inject(ConfigService) private readonly analyticsConfig: ConfigService) { super(); }
+  analyticsRead(scope: object, owner: string, window: ReadWindow) {
+    return readOwnedObservations(scope, this.analyticsConfig, 'mood_entries', 'recordedAt', [], 'mood', window, owner);
+  }
   async find(scope: object, owner: string, id: string) {
     const row = await (scope as Prisma.TransactionClient).moodEntry.findFirst({ where: { id, userId: owner } }); return row ? stored(row) : null;
   }

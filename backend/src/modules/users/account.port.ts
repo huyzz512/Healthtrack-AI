@@ -35,6 +35,7 @@ export interface Accounts {
 // The scope is an opaque transaction capability. Only infrastructure adapters
 // inspect it; application services never receive a Prisma client type.
 export abstract class AccountUnitOfWork {
+  abstract readSection<T>(scope: object, work: () => Promise<T>): Promise<T>;
   abstract read<T>(work: (accounts: Accounts, scope: object) => Promise<T>): Promise<T>;
   abstract run<T>(key: string, work: (accounts: Accounts, scope: object) => Promise<T>): Promise<T>;
 }

@@ -1,4 +1,5 @@
 export interface PdfRenderRequest {
+  readonly signal?: AbortSignal;
   readonly documentId: string;
   readonly title: string;
   readonly model: Readonly<Record<string, unknown>>;

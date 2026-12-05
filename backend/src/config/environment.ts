@@ -12,7 +12,7 @@ export interface Environment {
   OTP_PROVIDER: 'mock';
   REGISTRATION_VERIFICATION_MODE: 'required' | 'optional';
   NOTIFICATION_PROVIDER: 'mock';
-  PDF_PROVIDER: 'mock';
+  PDF_PROVIDER: 'mock' | 'pdfkit';
   MINIO_ROOT_USER: string;
   MINIO_ROOT_PASSWORD: string;
   MINIO_ENDPOINT: string;
@@ -45,6 +45,8 @@ function mockProvider(
 }
 
 export function validateEnvironment(config: Record<string, unknown>): Environment {
+  const pdfProvider=config.PDF_PROVIDER??'mock';
+  if(pdfProvider!=='mock'&&pdfProvider!=='pdfkit')throw new Error('PDF_PROVIDER must be mock or pdfkit.');
   const registrationMode = config.REGISTRATION_VERIFICATION_MODE ?? 'required';
   if (registrationMode !== 'required' && registrationMode !== 'optional') {
     throw new Error('REGISTRATION_VERIFICATION_MODE must be required or optional.');
@@ -82,7 +84,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     OTP_PROVIDER: mockProvider(config, 'OTP_PROVIDER'),
     REGISTRATION_VERIFICATION_MODE: registrationMode,
     NOTIFICATION_PROVIDER: mockProvider(config, 'NOTIFICATION_PROVIDER'),
-    PDF_PROVIDER: mockProvider(config, 'PDF_PROVIDER'),
+    PDF_PROVIDER: pdfProvider,
     MINIO_ROOT_USER: requiredString(
       config,
       'MINIO_ROOT_USER',

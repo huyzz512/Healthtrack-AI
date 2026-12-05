@@ -329,6 +329,17 @@ export class AuthApplicationService {
     if (!owner || owner.userId !== principal.userId || owner.familyId !== principal.familyId) throw authError(401, 'AUTH_TOKEN_INVALID');
     return work();
   }
+  readSection<T>(principal: Principal, scope: object, work: () => Promise<T>): Promise<T> {
+    return this.useAuthorizedScope(principal, scope, () => this.uow.readSection(scope, work));
+  }
+  reportGrant(principal: Principal): { userId: string; familyId: string; accessExpiresAt: number } {
+    if (!Number.isSafeInteger(principal.accessExpiresAt) || principal.accessExpiresAt! <= this.clock.now().getTime()) throw authError(401, 'AUTH_TOKEN_EXPIRED');
+    return { userId: principal.userId, familyId: principal.familyId, accessExpiresAt: principal.accessExpiresAt! };
+  }
+  runReportAuthorized<T>(grant: { userId: string; familyId: string; accessExpiresAt: number }, work: (scope: object) => Promise<T>): Promise<T> {
+    this.reportGrant(grant);
+    return this.runAuthorized(grant, scope => { this.reportGrant(grant); return work(scope); });
+  }
   async logout(principal: Principal, scope: 'CURRENT' | 'ALL'): Promise<void> {
     await this.uow.run(`account:${principal.userId}`, async (accounts, transaction) => {
       const records = this.repository.in(transaction);

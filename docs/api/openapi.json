@@ -11794,11 +11794,1158 @@
         ],
         "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key.\n\nexpectedVersion: dùng version mới nhất từ GET; hồ sơ chưa lưu có version 0. Version cũ trả 409."
       }
+    },
+    "/api/v1/analytics/options": {
+      "get": {
+        "operationId": "AnalyticsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOptionsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/analytics/query": {
+      "post": {
+        "operationId": "AnalyticsController_query",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/dashboard": {
+      "get": {
+        "operationId": "DashboardController_get",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            },
+            "example": "2026-11-30",
+            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
+          },
+          {
+            "name": "timezone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Asia/Ho_Chi_Minh",
+              "type": "string"
+            },
+            "example": "Asia/Ho_Chi_Minh",
+            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "dashboard"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "operationId": "ReportsController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      },
+      "get": {
+        "operationId": "ReportsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "integer"
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REQUESTED",
+                "GENERATING",
+                "READY",
+                "FAILED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/reports/{id}": {
+      "get": {
+        "operationId": "ReportsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/reports/{id}/retry": {
+      "post": {
+        "operationId": "ReportsController_retry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRetryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/reports/{id}/content": {
+      "get": {
+        "operationId": "ReportsController_content",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
     }
   },
   "info": {
     "title": "HealthTrack AI API",
-    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending.",
+    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending. Phase 8 Dashboard/Analytics/Reports: CCR-010, DB-P8-001, ADR-011 and DR-002 approved; eight private APIs, source-scoped daily aggregates and local private PDF generation; Android/device and joint acceptance pending.",
     "version": "foundation-v0.1",
     "contact": {}
   },
@@ -17865,6 +19012,1073 @@
         "required": [
           "expectedVersion",
           "status"
+        ]
+      },
+      "DashboardQueryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Ho_Chi_Minh"
+          }
+        },
+        "required": [
+          "date",
+          "timezone"
+        ]
+      },
+      "AnalyticsMetricOptionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "aggregation": {
+            "type": "string"
+          },
+          "sourceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "USER_INPUT",
+                "HEALTH_CONNECT"
+              ]
+            }
+          }
+        },
+        "required": [
+          "section",
+          "metric",
+          "unit",
+          "aggregation",
+          "sourceTypes"
+        ]
+      },
+      "AnalyticsCoverageOptionDto": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordType",
+          "state"
+        ]
+      },
+      "AnalyticsSourceOptionDto": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT",
+              "HEALTH_CONNECT"
+            ]
+          },
+          "connectionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "sourceApp": {
+            "type": "string",
+            "nullable": true
+          },
+          "connectionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "ACTIVE",
+              "DISCONNECTED"
+            ]
+          },
+          "supportedSections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "supportedMetrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverage": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCoverageOptionDto"
+            }
+          }
+        },
+        "required": [
+          "sourceType",
+          "connectionId",
+          "sourceApp",
+          "connectionStatus",
+          "supportedSections",
+          "supportedMetrics",
+          "coverage"
+        ]
+      },
+      "AnalyticsLimitsDto": {
+        "type": "object",
+        "properties": {
+          "maxDays": {
+            "type": "number",
+            "enum": [
+              366
+            ]
+          },
+          "maxGoals": {
+            "type": "number",
+            "enum": [
+              10
+            ]
+          },
+          "maxCandidateRecords": {
+            "type": "number",
+            "enum": [
+              100000
+            ]
+          },
+          "maxObservations": {
+            "type": "number",
+            "enum": [
+              100000
+            ]
+          },
+          "maxGoalPeriods": {
+            "type": "number",
+            "enum": [
+              3660
+            ]
+          }
+        },
+        "required": [
+          "maxDays",
+          "maxGoals",
+          "maxCandidateRecords",
+          "maxObservations",
+          "maxGoalPeriods"
+        ]
+      },
+      "AnalyticsCapabilitiesDto": {
+        "type": "object",
+        "properties": {
+          "aiSummary": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "comparison": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "medicalAttachments": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "realPdfEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "aiSummary",
+          "comparison",
+          "medicalAttachments",
+          "realPdfEnabled"
+        ]
+      },
+      "AnalyticsOptionsDto": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsMetricOptionDto"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSourceOptionDto"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AnalyticsLimitsDto"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/AnalyticsCapabilitiesDto"
+          }
+        },
+        "required": [
+          "sections",
+          "metrics",
+          "sources",
+          "limits",
+          "capabilities"
+        ]
+      },
+      "AnalyticsOptionsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsOptionsDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AnalyticsQueryDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local date, years 0001..9999; max 366 selected days."
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Explicit IANA timezone or UTC; DST-aware calendar boundaries.",
+            "example": "Asia/Ho_Chi_Minh"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "bodySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "vitalsSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "activitySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "sleepSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ],
+            "description": "Requires one HEALTH_CONNECT connection/app; no manual sleep source."
+          },
+          "goalIds": {
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Required only with GOALS; period/source/timezone remain owned goal configuration.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "sections"
+        ]
+      },
+      "AnalyticsBucketDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "observationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "exactValue": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExactQuantityDto"
+              }
+            ]
+          },
+          "min": {
+            "type": "number",
+            "nullable": true
+          },
+          "max": {
+            "type": "number",
+            "nullable": true
+          },
+          "latest": {
+            "type": "number",
+            "nullable": true
+          },
+          "latestAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "counts": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Mood or meal label counts; never a numerical mood score."
+          },
+          "latestMood": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HAPPY",
+              "NORMAL",
+              "SAD",
+              "STRESSED",
+              "ANXIOUS"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "from",
+          "to",
+          "observedTo",
+          "state",
+          "observationCount",
+          "excludedCount",
+          "value",
+          "exactValue",
+          "min",
+          "max",
+          "latest",
+          "latestAt",
+          "counts",
+          "latestMood"
+        ]
+      },
+      "AnalyticsSeriesDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "MEAN",
+              "SUM",
+              "UNION",
+              "COUNT",
+              "COUNTS"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AnalyticsBucketDto"
+          },
+          "buckets": {
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBucketDto"
+            }
+          },
+          "coverage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityCoverageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "metric",
+          "unit",
+          "source",
+          "aggregation",
+          "state",
+          "summary",
+          "buckets",
+          "coverage"
+        ]
+      },
+      "AnalyticsSectionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "SOURCE_UNAVAILABLE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSeriesDto"
+            }
+          },
+          "goalPeriods": {
+            "maxItems": 3660,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalProgressDto"
+            }
+          },
+          "observationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "section",
+          "state",
+          "errorCode",
+          "series",
+          "goalPeriods",
+          "observationCount",
+          "excludedCount"
+        ]
+      },
+      "AnalyticsResultDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSectionDto"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "from",
+          "to",
+          "observedTo",
+          "asOf",
+          "sections"
+        ]
+      },
+      "AnalyticsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsResultDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "DashboardGoalSelectionDto": {
+        "type": "object",
+        "properties": {
+          "goalIds": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "number",
+            "enum": [
+              10
+            ]
+          }
+        },
+        "required": [
+          "goalIds",
+          "total",
+          "limit"
+        ]
+      },
+      "DashboardResultDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSectionDto"
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "goalSelection": {
+            "$ref": "#/components/schemas/DashboardGoalSelectionDto"
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "from",
+          "to",
+          "observedTo",
+          "asOf",
+          "sections",
+          "date",
+          "goalSelection"
+        ]
+      },
+      "DashboardEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DashboardResultDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ReportQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "pageSize": {
+            "type": "integer",
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "GENERATING",
+              "READY",
+              "FAILED"
+            ]
+          }
+        }
+      },
+      "ReportCreateDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local date, years 0001..9999; max 366 selected days."
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Explicit IANA timezone or UTC; DST-aware calendar boundaries.",
+            "example": "Asia/Ho_Chi_Minh"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "bodySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "vitalsSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "activitySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "sleepSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ],
+            "description": "Requires one HEALTH_CONNECT connection/app; no manual sleep source."
+          },
+          "goalIds": {
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Required only with GOALS; period/source/timezone remain owned goal configuration.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "includeAiSummary": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "AI summary is unavailable in Phase 8; no consent/provider call."
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "sections",
+          "includeAiSummary"
+        ]
+      },
+      "ReportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "GENERATING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "dataState": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "LEGACY_INCOMPLETE"
+            ]
+          },
+          "query": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsQueryDto"
+              }
+            ]
+          },
+          "includeAiSummary": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "aiSummaryIncluded": {
+            "type": "boolean",
+            "description": "Legacy marker preserved; no AI generation in Phase 8."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "dataAsOf": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "attemptNumber": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "contentAvailable": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "application/pdf"
+            ]
+          },
+          "byteCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "downloadPath": {
+            "type": "string",
+            "nullable": true,
+            "description": "Relative authenticated API route only, never an object-storage/public URL."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version",
+          "dataState",
+          "query",
+          "includeAiSummary",
+          "aiSummaryIncluded",
+          "createdAt",
+          "updatedAt",
+          "requestedAt",
+          "startedAt",
+          "generatedAt",
+          "dataAsOf",
+          "attemptNumber",
+          "errorCode",
+          "contentAvailable",
+          "contentType",
+          "byteCount",
+          "sha256",
+          "downloadPath"
+        ]
+      },
+      "ReportEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReportDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ReportListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MeasurementPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "ReportRetryDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       }
     }

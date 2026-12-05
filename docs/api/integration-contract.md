@@ -165,6 +165,21 @@ ACCEPTED means saved interest and never creates a completed workout. No AI provi
 clinical rules/catalog, sensor permission or dependency addition. Android/device
 and joint acceptance remain separate from Backend verification.
 
+## Phase 8 approved addition — 2026-12-05
+
+The user confirmed Backend/Android approval of CCR-010 / DB-P8-001 / ADR-011 /
+DR-002, including dependencies/fonts, local PDF activation and additive local
+migration after tests. [CCR-010](../governance/contract-changes/CCR-010-analytics-reports.md)
+defines eight private dashboard/analytics/report operations. Aggregates retain
+source, units, explicit IANA dates and missing/conflict states. Reports capture
+selected aggregates under an authorized account scope, render locally outside
+transactions and publish only through session/lease fencing to private storage.
+
+PDFKit 0.21.0/types 0.17.7 and Noto Sans 2.015 are approved in DR-002. Mock stays
+the default provider but cannot publish a READY report. AI summary/medical file
+embedding/comparison are unavailable. ReportStatus and existing APIs are unchanged.
+Android/device and joint acceptance remain separate from Backend verification.
+
 ## Foundation error codes
 
 ```text
@@ -188,6 +203,19 @@ ACTIVITY_GOAL_CONFLICT
 ACTIVITY_SOURCE_UNAVAILABLE
 ACTIVITY_NO_RECOMMENDATION
 ACTIVITY_QUERY_LIMIT_EXCEEDED
+ANALYTICS_RANGE_INVALID
+ANALYTICS_SOURCE_UNAVAILABLE
+ANALYTICS_QUERY_LIMIT_EXCEEDED
+REPORT_NO_DATA
+REPORT_SOURCE_UNAVAILABLE
+REPORT_TOO_LARGE
+REPORT_AUTHORIZATION_EXPIRED
+REPORT_PDF_PROVIDER_UNAVAILABLE
+REPORT_CONTENT_UNAVAILABLE
+REPORT_RATE_LIMITED
+REPORT_QUEUE_FULL
+REPORT_AI_SUMMARY_UNAVAILABLE
+RESOURCE_VERSION_CONFLICT
 AI_CONSENT_REQUIRED
 AI_PROVIDER_UNAVAILABLE
 REMINDER_INVALID_SCHEDULE

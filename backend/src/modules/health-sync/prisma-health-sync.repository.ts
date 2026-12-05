@@ -27,22 +27,23 @@ export class PrismaHealthSyncRepository extends HealthSyncRepository {
   in(scope: object): SyncRecords {
     const db = scope as Prisma.TransactionClient;
     return {
-      async activityApps(owner) {
-        const rows = await db.healthSyncImportedRecord.findMany({ where: { userId: owner, sourceApp: { not: null }, recordType: { in: ['STEPS', 'EXERCISE'] } },
+      async activityApps(owner, types) {
+        const rows = await db.healthSyncImportedRecord.findMany({ where: { userId: owner, sourceApp: { not: null }, recordType: { in: [...(types ?? ['STEPS', 'EXERCISE'])] } },
           select: { connectionId: true, sourceApp: true }, distinct: ['connectionId', 'sourceApp'], take: 100_001 });
         if (rows.length > 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED');
         return rows.map(row => ({ connectionId: row.connectionId, sourceApp: row.sourceApp! }));
       },
-      async activityRows(owner, type, from, to, overlap, source) {
+      async activityRows(owner, type, from, to, overlap, source, inclusiveEnd, visit) {
         const where: Prisma.HealthSyncImportedRecordWhereInput = { userId: owner, recordType: type, deletedAt: null,
           ...(source ? { connectionId: source.connectionId, sourceApp: source.sourceApp } : {}),
-          eventStartNs: { lt: to.toString(), ...(overlap ? {} : { gte: from.toString() }) }, ...(overlap ? { eventEndNs: { gt: from.toString() } } : {}) };
+          eventStartNs: { lt: to.toString(), ...(overlap ? {} : { gte: from.toString() }) }, ...(overlap ? { eventEndNs: inclusiveEnd ? { gte: from.toString() } : { gt: from.toString() } } : {}) };
         const result: ImportedRecord[] = []; let cursor: string | null = null;
         if (await db.healthSyncImportedRecord.count({ where }) > 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED');
+        const pageSize=visit&&type==='HEART_RATE'?100:500;
         for (;;) {
-          const rows: HealthSyncImportedRecord[] = await db.healthSyncImportedRecord.findMany({ where, orderBy: { id: 'asc' }, take: 500, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) });
-          for (const row of rows) { if (result.length >= 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED'); result.push(record(row)); }
-          if (rows.length < 500) return result; cursor = rows.at(-1)!.id;
+          const rows: HealthSyncImportedRecord[] = await db.healthSyncImportedRecord.findMany({ where, orderBy: { id: 'asc' }, take: pageSize, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) });
+          for (const row of rows) { if (result.length >= 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED'); const value=record(row);visit?.(value);result.push(value); }
+          if (rows.length < pageSize) return result; cursor = rows.at(-1)!.id;
         }
       },
       async connection(owner, id) { const row = await db.healthSyncConnection.findFirst({ where: { id, userId: owner } }); return row ? connection(row) : null; },

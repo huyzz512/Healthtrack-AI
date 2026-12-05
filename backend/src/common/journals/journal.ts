@@ -6,6 +6,7 @@ import { PageResult } from '../http/private-resource.js';
 import { expectedVersion, instant } from '../measurements/measurement.js';
 import { calendar, database, invalid, object, resourceError, uuid } from '../validation/health-input.js';
 import { localDayExists, localTime } from '../time/local-day.js';
+import type { OwnedObservation, ReadWindow } from '../analytics/source.js';
 
 export const MEALS = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
 export const MOODS = ['HAPPY', 'NORMAL', 'SAD', 'STRESSED', 'ANXIOUS'] as const;
@@ -20,6 +21,7 @@ export interface JournalQuery {
   date: string | null; timezone: string | null; category: string | null;
 }
 export abstract class JournalRepository<T> {
+  abstract analyticsRead(scope: object, owner: string, window: ReadWindow): Promise<OwnedObservation[]>;
   abstract find(scope: object, owner: string, id: string): Promise<JournalRow<T> | null>;
   abstract byKey(scope: object, owner: string, key: string): Promise<JournalRow<T> | null>;
   abstract list(scope: object, owner: string, query: JournalQuery): Promise<{ rows: JournalRow<T>[]; total: number }>;
@@ -81,6 +83,9 @@ export abstract class JournalService<T, V> {
   protected abstract parse(raw: Record<string, unknown>): T;
   protected abstract view(row: JournalRow<T>): V;
   constructor(protected readonly auth: AuthApplicationService, protected readonly repo: JournalRepository<T>, protected readonly clock: JournalClock) {}
+  analyticsRead(principal: Principal, scope: object, window: ReadWindow): Promise<OwnedObservation[]> {
+    return this.auth.useAuthorizedScope(principal, scope, () => this.repo.analyticsRead(scope, principal.userId, window));
+  }
   async list(principal: Principal, input: unknown) {
     const query = queryInput(input, this.kind);
     return database(() => this.auth.runAuthorized(principal, async scope => {

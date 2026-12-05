@@ -13,6 +13,7 @@ import { conflict, date, dayStart, digest, error, goalConfig, GOALS, instant, in
 import type { GoalConfig, GoalType, SourcePolicy } from './activity.input.js';
 import { achievement, metric } from './activity.progress.js';
 import type { Metric, Quantity } from './activity.progress.js';
+import type { QueryBudget } from '../../common/analytics/source.js';
 const emptyQuantity = (state: string): Quantity => ({ state, value: null, exactValue: null, observationCount: 0, excludedCount: 0, conflictingCount: 0, crossingBoundaryCount: 0, missingValueCount: 0 });
 const min = (a: bigint, b: bigint) => a < b ? a : b;
 const max = (a: bigint, b: bigint) => a > b ? a : b;
@@ -130,18 +131,20 @@ export class ActivityApplicationService {
       return new PageResult(result.rows.map(row => ({ version: row.version, effectiveDate: row.effectiveDate, configuration: row.configuration, createdAt: row.createdAt.toISOString() })), { ...pages, total: result.total }); });
   }
   private async observations(principal: Principal, records: ActivityRecords, scope: object, policy: SourcePolicy, type: GoalType, from: bigint, to: bigint, activityType: string | null = null) {
-    if (policy.sourceType === 'USER_INPUT') return { rows: (await records.scan(principal.userId, { from, to, overlap: true, sourceType: 'USER_INPUT', activityType })).map(observation), complete: true, coverage: null };
+    if (policy.sourceType === 'USER_INPUT') return { rows: (await records.scan(principal.userId, { from, to, overlap: true, sourceType: 'USER_INPUT', activityType })).map(observation), complete: true, coverage: null, authorized: true };
     const data = await this.sync.activityRead(principal, scope, type === 'STEPS' ? 'STEPS' : 'EXERCISE', from, to, true, policy);
     const stream = data.stream;
     const complete = data.connection?.status === 'ACTIVE' && data.connection.allowedDataTypes.includes(type === 'STEPS' ? 'STEPS' : 'EXERCISE') && !data.open && stream?.coverageState === 'COMPLETE_WITHIN_WINDOW'
       && stream.verifiedFromNs !== null && stream.verifiedToNs !== null && stream.verifiedFromNs <= from && stream.verifiedToNs >= to;
-    return { rows: data.rows.map(row => ({ id: row.id, start: row.eventStartNs!, end: row.eventEndNs, valid: true, steps: type === 'STEPS' ? Number(row.payload?.count) : null, distance: null, kcal: null })), complete: !!complete,
+    return { rows: data.rows.map(row => ({ id: row.id, start: row.eventStartNs!, end: row.eventEndNs, valid: true, steps: type === 'STEPS' ? Number(row.payload?.count) : null, distance: null, kcal: null })), complete: !!complete, authorized: !!(data.connection?.status === 'ACTIVE' && data.connection.allowedDataTypes.includes(type === 'STEPS' ? 'STEPS' : 'EXERCISE') && !data.open),
       coverage: { connectionStatus: data.connection?.status ?? null, state: stream?.coverageState ?? 'NEVER_SYNCED', verifiedFrom: stream?.verifiedFromNs == null ? null : instant(stream.verifiedFromNs), verifiedTo: stream?.verifiedToNs == null ? null : instant(stream.verifiedToNs), lastCompletedSnapshotAt: stream?.lastCompletedSnapshotAt?.toISOString() ?? null } };
   }
   progress(principal: Principal, rawId: unknown, input: unknown) {
-    const id = uuid(rawId), raw = object(input, ['date']), day = date(raw.date);
-    return this.run(principal, async (records, scope) => {
-      const goal = await this.ownGoal(records, principal, id), now = this.clock.now(), managed = goal.contractVersion === 1;
+    const id=uuid(rawId), day=date(object(input,['date']).date);
+    return this.run(principal,async(records,scope)=>this.progressIn(principal,records,scope,await this.ownGoal(records,principal,id),day,this.clock.now()));
+  }
+  private async progressIn(principal: Principal, records: ActivityRecords, scope: object, goal: Goal, day: string, now: Date, read?: (policy: SourcePolicy,type: GoalType,from:bigint,to:bigint)=>Promise<{rows:Observation[];complete:boolean;coverage:unknown}>) {
+      const id = goal.id, managed = goal.contractVersion === 1;
       const timezone = goal.timezone, period = goal.period, anchor = periodStart(day, period), applicable = [anchor, goal.startDate].sort().at(-1)!;
       const revision = managed ? await records.effectiveRevision(principal.userId, id, applicable) : null;
       const cfg = revision?.configuration ?? (managed ? configOf(goal) : null);
@@ -155,12 +158,40 @@ export class ActivityApplicationService {
           from = dayStart(startDay, timezone); to = dayStart(lastDay, timezone); if (goal.endedAt) to = min(to, nsNow(goal.endedAt));
           const cut = min(to, nsNow(now));
           if (cut <= from) quantity = emptyQuantity('OUTSIDE_RANGE');
-          else { observedTo = cut; const data = await this.observations(principal, records, scope, cfg.source, cfg.type, from, cut); coverage = data.coverage; quantity = metric(data.rows, cfg.type, from, cut, data.complete); }
+          else { observedTo = cut; const data = await (read ? read(cfg.source, cfg.type, from, cut) : this.observations(principal, records, scope, cfg.source, cfg.type, from, cut)); coverage = data.coverage; quantity = metric(data.rows, cfg.type, from, cut, data.complete); }
         }
       }
       const { value: _value, exactValue: _exact, ...counts } = quantity; void _value; void _exact;
       return { goalId: id, goalVersion: goal.version, effectiveRevisionVersion: revision?.version ?? null, date: day, period, timezone, from: from === null ? null : instant(from), to: to === null ? null : instant(to), observedTo: observedTo === null ? null : instant(observedTo),
         source: cfg?.source ?? null, unit: goal.unit, targetValue: cfg?.targetValue ?? goal.targetValue, ...counts, ...achievement(quantity, cfg?.targetValue ?? goal.targetValue), coverage, asOf: now.toISOString() };
+  }
+  analyticsWorkouts(principal:Principal,scope:object,from:bigint,to:bigint) {
+    return this.auth.useAuthorizedScope(principal,scope,async()=> (await this.repository.in(scope).scan(principal.userId,{from,to,overlap:true,sourceType:'USER_INPUT',activityType:null})).map(observation));
+  }
+  analyticsGoalSelection(principal:Principal,scope:object) {
+    return this.auth.useAuthorizedScope(principal,scope,()=>this.repository.in(scope).activeManagedGoals(principal.userId));
+  }
+  analyticsValidateGoals(principal:Principal,scope:object,ids:string[]) {
+    return this.auth.useAuthorizedScope(principal,scope,async()=>{for(const id of ids)await this.ownGoal(this.repository.in(scope),principal,id);});
+  }
+  analyticsGoalPeriods(principal:Principal,scope:object,ids:string[],startDate:string,endDate:string,now:Date,budget:QueryBudget) {
+    return this.auth.useAuthorizedScope(principal,scope,async()=>{
+      const records=this.repository.in(scope),result:Awaited<ReturnType<ActivityApplicationService['progressIn']>>[]=[];
+      const cache=new Map<string,Awaited<ReturnType<ActivityApplicationService['observations']>>>();
+      for(const id of ids){
+        const goal=await this.ownGoal(records,principal,id),days:string[]=[];let previous='';
+        for(let day=startDate;day<=endDate;){const anchor=periodStart(day,goal.period);if(anchor!==previous){days.push(goal.startDate>day&&goal.startDate<=endDate&&goal.startDate<shift(anchor,goal.period==='DAILY'?1:7)?goal.startDate:day);previous=anchor;}if(day===endDate)break;day=shift(day,1);}
+        let wideFrom:bigint|null=null,wideTo:bigint|null=null;
+        if(goal.contractVersion===1&&goal.timezone){wideFrom=dayStart(periodStart(startDate,goal.period),goal.timezone);wideTo=min(dayStart(shift(periodStart(endDate,goal.period),goal.period==='DAILY'?1:7),goal.timezone),nsNow(now));}
+        const read=async(policy:SourcePolicy,type:GoalType,from:bigint,to:bigint)=>{
+          const left=wideFrom===null?from:min(wideFrom,from),right=wideTo===null?to:max(wideTo,to),key=digest({policy,type:policy.sourceType==='USER_INPUT'?'MANUAL':type==='STEPS'?'STEPS':'EXERCISE',left:left.toString(),right:right.toString()});
+          let data=cache.get(key);if(!data){data=await this.observations(principal,records,scope,policy,type,left,right);cache.set(key,data);for(const row of data.rows){budget.addRecord(policy.sourceType==='USER_INPUT'?'workout':'hc',row.id);budget.addSample(policy.sourceType==='USER_INPUT'?'workout':'hc',row.id);}}
+          // Coverage must be evaluated for the requested period, not the widened cache window.
+          if(policy.sourceType==='HEALTH_CONNECT'){const c=data.coverage;const coverage=c as {connectionStatus:string|null;state:string;verifiedFrom:string|null;verifiedTo:string|null}|null;return {...data,complete:data.authorized&&!!coverage&&coverage.state==='COMPLETE_WITHIN_WINDOW'&&coverage.verifiedFrom!==null&&coverage.verifiedTo!==null&&nanos(coverage.verifiedFrom)<=from&&nanos(coverage.verifiedTo)>=to};}
+          return data;
+        };
+        for(const day of days){if(result.length>=3660)throw resourceError(422,'ANALYTICS_QUERY_LIMIT_EXCEEDED');result.push(await this.progressIn(principal,records,scope,goal,day,now,read));}
+      }return result;
     });
   }
   summary(principal: Principal, input: unknown) {

@@ -30,8 +30,8 @@ export interface Receipt { id: string; digest: string; value: Record<string, unk
 export interface RecordQuery { connectionId: string; recordType: SyncType; page: number; pageSize: number; from: bigint | null; to: bigint | null }
 
 export interface SyncRecords {
-  activityApps(owner: string): Promise<{ connectionId: string; sourceApp: string }[]>;
-  activityRows(owner: string, type: 'STEPS' | 'EXERCISE', from: bigint, to: bigint, overlap: boolean, source: { connectionId: string; sourceApp: string } | null): Promise<ImportedRecord[]>;
+  activityApps(owner: string, types?: readonly SyncType[]): Promise<{ connectionId: string; sourceApp: string }[]>;
+  activityRows(owner: string, type: SyncType, from: bigint, to: bigint, overlap: boolean, source: { connectionId: string; sourceApp: string } | null, inclusiveEnd?: boolean, visit?: (row:ImportedRecord)=>void): Promise<ImportedRecord[]>;
   connection(owner: string, id: string): Promise<Connection | null>;
   connectionByKey(owner: string, key: string): Promise<Connection | null>;
   activeConnection(owner: string): Promise<Connection | null>;

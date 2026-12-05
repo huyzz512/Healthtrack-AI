@@ -10,6 +10,7 @@ export interface Suggestion extends Metadata { activityGoalId: string | null; ti
 export interface Scan { from: bigint; to: bigint; overlap: boolean; sourceType: string | null; activityType: string | null }
 export interface WorkoutQuery { page: number; pageSize: number; from: Date | null; to: Date | null; sourceType: string | null; activityType: string | null }
 export interface ActivityRecords {
+  activeManagedGoals(owner: string): Promise<{ ids: string[]; total: number }>;
   workout(owner: string, id: string): Promise<Workout | null>;
   workoutByKey(owner: string, key: string): Promise<Workout | null>;
   workouts(owner: string, query: WorkoutQuery): Promise<{ rows: Workout[]; total: number }>;

@@ -7,7 +7,7 @@ import * as argon2 from 'argon2';
 export const ACCESS_MS = 15 * 60_000;
 export const REFRESH_MS = 30 * 24 * 60 * 60_000;
 export const OTP_MS = 5 * 60_000;
-export interface Principal { userId: string; familyId: string }
+export interface Principal { userId: string; familyId: string; accessExpiresAt?: number }
 
 export function authError(status: number, code: string, details: Record<string, unknown> | null = null): HttpException {
   // Stable public messages never include caller-supplied values or internal errors.
@@ -56,7 +56,11 @@ export class AuthCrypto {
       const claims = this.jwt.verify<Record<string, unknown>>(token, { secret, algorithms: ['HS256'], issuer: 'healthtrack-backend', audience: 'healthtrack-app', clockTimestamp: Math.floor(now.getTime() / 1000) });
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (typeof claims.sub !== 'string' || !uuid.test(claims.sub) || typeof claims.sid !== 'string' || !uuid.test(claims.sid) || typeof claims.exp !== 'number') throw new Error('Invalid claims');
-      return { userId: claims.sub, familyId: claims.sid };
+      const principal: Principal = { userId: claims.sub, familyId: claims.sid };
+      // Internal verified claim only; non-enumerable preserves all existing wire
+      // and equality behavior. No token or client-supplied deadline is persisted.
+      Object.defineProperty(principal, 'accessExpiresAt', { value: claims.exp * 1000, enumerable: false });
+      return principal;
     } catch (error) {
       throw authError(401, error instanceof Error && error.name === 'TokenExpiredError' ? 'AUTH_TOKEN_EXPIRED' : 'AUTH_TOKEN_INVALID');
     }

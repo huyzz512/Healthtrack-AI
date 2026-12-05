@@ -1,0 +1,76 @@
+{
+  "query": {
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-05",
+    "timezone": "UTC",
+    "sections": [
+      "NUTRITION",
+      "MOOD"
+    ]
+  },
+  "sections": [
+    "BODY_METRICS",
+    "VITAL_SIGNS",
+    "ACTIVITY",
+    "NUTRITION",
+    "MOOD",
+    "GOALS",
+    "SLEEP"
+  ],
+  "newErrors": [
+    "ANALYTICS_RANGE_INVALID",
+    "ANALYTICS_SOURCE_UNAVAILABLE",
+    "ANALYTICS_QUERY_LIMIT_EXCEEDED",
+    "REPORT_NO_DATA",
+    "REPORT_SOURCE_UNAVAILABLE",
+    "REPORT_TOO_LARGE",
+    "REPORT_AUTHORIZATION_EXPIRED",
+    "REPORT_PDF_PROVIDER_UNAVAILABLE",
+    "REPORT_CONTENT_UNAVAILABLE",
+    "REPORT_RATE_LIMITED",
+    "REPORT_QUEUE_FULL",
+    "REPORT_AI_SUMMARY_UNAVAILABLE",
+    "RESOURCE_VERSION_CONFLICT"
+  ],
+  "states": [
+    "AVAILABLE",
+    "NO_DATA",
+    "PARTIAL",
+    "CONFLICTED",
+    "SOURCE_UNAVAILABLE",
+    "OUTSIDE_RANGE",
+    "LEGACY_UNSUPPORTED"
+  ],
+  "report": {
+    "data": {
+      "id": "80000000-0000-4000-8000-000000000001",
+      "status": "REQUESTED",
+      "version": 1,
+      "dataState": "VALID",
+      "query": {
+        "startDate": "2026-11-29",
+        "endDate": "2026-12-05",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "sections": [
+          "NUTRITION",
+          "MOOD"
+        ]
+      },
+      "includeAiSummary": false,
+      "aiSummaryIncluded": false,
+      "createdAt": "2026-12-05T05:00:00.000Z",
+      "updatedAt": "2026-12-05T05:00:00.000Z",
+      "requestedAt": "2026-12-05T05:00:00.000Z",
+      "startedAt": null,
+      "generatedAt": null,
+      "dataAsOf": null,
+      "attemptNumber": 1,
+      "errorCode": null,
+      "contentAvailable": false,
+      "contentType": null,
+      "byteCount": null,
+      "sha256": null,
+      "downloadPath": null
+    }
+  }
+}

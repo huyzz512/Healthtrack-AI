@@ -32,7 +32,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     // Express can trim req.path while traversing mounted middleware, including
     // unmatched routes. Use the original path so private suffixes stay redacted.
     const requestPath = (request.originalUrl ?? request.path).split('?')[0]!;
-    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations)(?:\/|$)/i.test(requestPath);
+    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports)(?:\/|$)/i.test(requestPath);
     if (privateResource) response.setHeader('Cache-Control', 'no-store');
     const parserType = exception && typeof exception === 'object' && 'type' in exception ? exception.type : null;
     const status =
@@ -56,7 +56,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       method: request.method,
       // Query strings may contain secrets even when an endpoint rejects them.
       path: privateResource
-        ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations))\/.*$/i, '$1/:id')
+        ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports))\/.*$/i, '$1/:id')
         : requestPath.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id'),
       status,
       traceId,

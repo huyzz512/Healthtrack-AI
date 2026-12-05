@@ -866,21 +866,66 @@ model AIMessage {
 }
 
 model Report {
-  id                String       @id @default(uuid()) @db.Uuid
-  userId            String       @db.Uuid
-  periodFrom        DateTime     @db.Timestamptz(6)
-  periodTo          DateTime     @db.Timestamptz(6)
-  selectedSections  String[]     @default([])
-  status            ReportStatus @default(REQUESTED)
-  storageKey        String?      @unique @db.VarChar(512)
-  aiSummaryIncluded Boolean      @default(false)
-  errorCode         String?      @db.VarChar(100)
-  createdAt         DateTime     @default(now()) @db.Timestamptz(6)
-  generatedAt       DateTime?    @db.Timestamptz(6)
-  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version           Int                       @default(1)
+  contractVersion   Int?
+  idempotencyKey    String?                   @db.Uuid
+  creationDigest    String?                   @db.Char(64)
+  timezone          String?                   @db.VarChar(100)
+  request           Json?
+  updatedAt         DateTime                  @default(now()) @updatedAt @db.Timestamptz(6)
+  requestedAt       DateTime?                 @db.Timestamptz(6)
+  startedAt         DateTime?                 @db.Timestamptz(6)
+  dataAsOf          DateTime?                 @db.Timestamptz(6)
+  attemptNumber     Int                       @default(0)
+  contentType       String?                   @db.VarChar(100)
+  byteCount         Int?
+  sha256            String?                   @db.Char(64)
+  id                String                    @id @default(uuid()) @db.Uuid
+  userId            String                    @db.Uuid
+  periodFrom        DateTime                  @db.Timestamptz(6)
+  periodTo          DateTime                  @db.Timestamptz(6)
+  selectedSections  String[]                  @default([])
+  status            ReportStatus              @default(REQUESTED)
+  storageKey        String?                   @unique @db.VarChar(512)
+  aiSummaryIncluded Boolean                   @default(false)
+  errorCode         String?                   @db.VarChar(100)
+  createdAt         DateTime                  @default(now()) @db.Timestamptz(6)
+  generatedAt       DateTime?                 @db.Timestamptz(6)
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts          ReportGenerationAttempt[]
 
+  @@unique([id, userId])
+  @@unique([userId, idempotencyKey])
+  @@index([status, requestedAt, id])
+  @@index([userId, status, createdAt])
   @@index([userId, createdAt])
   @@map("reports")
+}
+
+model ReportGenerationAttempt {
+  id                  String       @id @default(uuid()) @db.Uuid
+  userId              String       @db.Uuid
+  reportId            String       @db.Uuid
+  number              Int
+  operation           String       @db.VarChar(10)
+  requestKey          String       @db.Uuid
+  requestDigest       String       @db.Char(64)
+  requestedFamilyId   String       @db.Uuid
+  authorizedUntil     DateTime     @db.Timestamptz(6)
+  status              ReportStatus @default(REQUESTED)
+  leaseToken          String?      @db.Uuid
+  leaseExpiresAt      DateTime?    @db.Timestamptz(6)
+  candidateStorageKey String?      @unique @db.VarChar(512)
+  errorCode           String?      @db.VarChar(100)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
+  startedAt           DateTime?    @db.Timestamptz(6)
+  finishedAt          DateTime?    @db.Timestamptz(6)
+  report              Report       @relation(fields: [reportId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([reportId, number])
+  @@unique([userId, reportId, operation, requestKey])
+  @@index([status, leaseExpiresAt, createdAt])
+  @@map("report_generation_attempts")
 }
 
 model UserConsent {

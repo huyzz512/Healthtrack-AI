@@ -4,6 +4,7 @@ import { PageResult } from '../http/private-resource.js';
 import { database, invalid, member, object, resourceError, uuid } from '../validation/health-input.js';
 import type { Principal } from '../../modules/auth/auth.crypto.js';
 import type { AuthApplicationService } from '../../modules/auth/auth.service.js';
+import type { OwnedObservation, ReadWindow } from '../analytics/source.js';
 
 export const SOURCES = ['USER_INPUT', 'HEALTH_CONNECT', 'IMPORTED', 'SYSTEM_GENERATED'] as const;
 export const VITAL_METRICS = ['HEART_RATE', 'BLOOD_PRESSURE', 'BODY_TEMPERATURE', 'RESPIRATORY_RATE', 'OXYGEN_SATURATION'] as const;
@@ -20,6 +21,7 @@ export interface StoredMeasurement<T> {
   idempotencyKey: string | null; creationDigest: string | null;
 }
 export abstract class MeasurementRepository<T> {
+  abstract analyticsRead(scope: object, owner: string, window: ReadWindow): Promise<OwnedObservation[]>;
   abstract find(scope: object, owner: string, id: string): Promise<StoredMeasurement<T> | null>;
   abstract byKey(scope: object, owner: string, key: string): Promise<StoredMeasurement<T> | null>;
   abstract list(scope: object, owner: string, query: HistoryQuery): Promise<{ rows: StoredMeasurement<T>[]; total: number }>;
@@ -70,6 +72,9 @@ export abstract class MeasurementApplicationService<T extends object> {
   protected readonly vital: boolean = false;
   protected abstract values(raw: Record<string, unknown>, current?: T): T;
   constructor(protected readonly auth: AuthApplicationService, protected readonly repository: MeasurementRepository<T>, protected readonly clock: MeasurementClock) {}
+  analyticsRead(principal: Principal, scope: object, window: ReadWindow): Promise<OwnedObservation[]> {
+    return this.auth.useAuthorizedScope(principal, scope, () => this.repository.analyticsRead(scope, principal.userId, window));
+  }
 
   private view(row: StoredMeasurement<T>) {
     return { ...row.values, id: row.id, measuredAt: row.measuredAt.toISOString(), sourceType: row.sourceType,

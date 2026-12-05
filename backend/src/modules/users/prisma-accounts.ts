@@ -36,6 +36,13 @@ class PrismaAccounts implements Accounts {
 @Injectable()
 export class PrismaAccountUnitOfWork extends AccountUnitOfWork {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { super(); }
+  async readSection<T>(scope: object, work: () => Promise<T>): Promise<T> {
+    const tx = scope as Prisma.TransactionClient;
+    // Fixed name: authorized section reads are sequential, never nested/concurrent.
+    await tx.$executeRawUnsafe('SAVEPOINT analytics_section');
+    try { const value = await work(); await tx.$executeRawUnsafe('RELEASE SAVEPOINT analytics_section'); return value; }
+    catch (error) { await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT analytics_section'); await tx.$executeRawUnsafe('RELEASE SAVEPOINT analytics_section'); throw error; }
+  }
   read<T>(work: (accounts: Accounts, scope: object) => Promise<T>): Promise<T> {
     return work(new PrismaAccounts(this.prisma), this.prisma);
   }

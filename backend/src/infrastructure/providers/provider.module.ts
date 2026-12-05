@@ -1,4 +1,6 @@
 import { Global, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PdfFontAssets,PdfKitRenderer } from './pdf/pdfkit.renderer.js';
 
 import { MockAIProvider } from './ai/mock-ai.provider.js';
 import { MockNotificationProvider } from './notifications/mock-notification.provider.js';
@@ -18,7 +20,7 @@ const providerBindings = [
   { provide: FILE_STORAGE, useExisting: S3FileStorage },
   { provide: OTP_PROVIDER, useExisting: MockOTPProvider },
   { provide: NOTIFICATION_PROVIDER, useExisting: MockNotificationProvider },
-  { provide: PDF_RENDERER, useExisting: MockPdfRenderer },
+  { provide: PDF_RENDERER, inject:[ConfigService,MockPdfRenderer,PdfKitRenderer], useFactory:(config:ConfigService,mock:MockPdfRenderer,pdf:PdfKitRenderer)=>config.get('PDF_PROVIDER')==='pdfkit'?pdf:mock },
 ];
 
 @Global()
@@ -31,6 +33,8 @@ const providerBindings = [
     PDF_RENDERER,
   ],
   providers: [
+    PdfFontAssets,
+    PdfKitRenderer,
     MockAIProvider,
     S3FileStorage,
     MockOTPProvider,

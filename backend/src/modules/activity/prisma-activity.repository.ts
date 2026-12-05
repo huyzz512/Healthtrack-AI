@@ -23,6 +23,11 @@ export class PrismaActivityRepository extends ActivityRepository {
     const tableName = () => { const schema = new URL(this.config.getOrThrow<string>('DATABASE_URL')).searchParams.get('schema') ?? 'public'; if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(schema)) return error(); return Prisma.raw(`"${schema}"."workout_sessions"`); };
     const precise = async (row: WorkoutSession) => { const times = await db.$queryRaw<{ start_ns: string; end_ns: string | null }[]>(Prisma.sql`SELECT (extract(epoch FROM "startedAt")*1000000000)::numeric(30,0)::text AS start_ns, (extract(epoch FROM "endedAt")*1000000000)::numeric(30,0)::text AS end_ns FROM ${tableName()} WHERE id=${row.id}::uuid AND "userId"=${row.userId}::uuid`); return workout(row, BigInt(times[0]!.start_ns), times[0]!.end_ns === null ? null : BigInt(times[0]!.end_ns)); };
     return {
+      async activeManagedGoals(owner) {
+        const where = { userId: owner, contractVersion: 1, status: 'ACTIVE' };
+        const [rows,total]=await Promise.all([db.activityGoal.findMany({where,orderBy:[{createdAt:'desc'},{id:'desc'}],take:10,select:{id:true}}),db.activityGoal.count({where})]);
+        return {ids:rows.map(row=>row.id),total};
+      },
       async workout(owner, id) { const row = await db.workoutSession.findFirst({ where: { id, userId: owner } }); return row ? precise(row) : null; },
       async workoutByKey(owner, key) { const row = await db.workoutSession.findUnique({ where: { userId_idempotencyKey: { userId: owner, idempotencyKey: key } } }); return row ? precise(row) : null; },
       async workouts(owner, query) {

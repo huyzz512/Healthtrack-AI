@@ -1,0 +1,4 @@
+# Preserve reviewed upstream font/license bytes on every checkout.
+backend/assets/fonts/*.ttf binary
+# The unmodified upstream OFL notice contains a trailing space.
+backend/assets/fonts/OFL-NotoSans.txt -text whitespace=-blank-at-eol

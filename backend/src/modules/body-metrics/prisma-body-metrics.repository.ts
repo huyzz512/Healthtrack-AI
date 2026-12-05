@@ -1,4 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { ReadWindow } from '../../common/analytics/source.js';
+import { readOwnedObservations } from '../../infrastructure/database/owned-analytics-read.js';
 import type { BodyMetric, Prisma } from '../../generated/prisma/client.js';
 import type { HistoryQuery, StoredMeasurement } from '../../common/measurements/measurement.js';
 import { resourceError } from '../../common/validation/health-input.js';
@@ -17,6 +20,10 @@ function where(owner: string, query: HistoryQuery): Prisma.BodyMetricWhereInput 
 }
 @Injectable()
 export class PrismaBodyMetricsRepository extends BodyMetricsRepository {
+  constructor(@Inject(ConfigService) private readonly analyticsConfig: ConfigService) { super(); }
+  analyticsRead(scope: object, owner: string, window: ReadWindow) {
+    return readOwnedObservations(scope, this.analyticsConfig, 'body_metrics', 'measuredAt', ["heightCm","weightKg","bmi"], null, window, owner);
+  }
   async find(scope: object, owner: string, id: string) {
     const row = await (scope as Prisma.TransactionClient).bodyMetric.findFirst({ where: { id, userId: owner } });
     return row ? stored(row) : null;

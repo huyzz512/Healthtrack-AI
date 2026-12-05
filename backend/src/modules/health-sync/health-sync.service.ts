@@ -6,6 +6,7 @@ import { AuthApplicationService } from '../auth/auth.service.js';
 import type { Principal } from '../auth/auth.crypto.js';
 import { batchDigest, changes, conflict, DAY_NS, digest, instant, integer, MAX_SEQUENCE, nanos, observation, pagination, POLICY, RECORD_BYTES, recordType, rejected, types } from './health-sync.input.js';
 import type { Change, SyncType } from './health-sync.input.js';
+import type { QueryBudget } from '../../common/analytics/source.js';
 import { HealthSyncClock, HealthSyncRepository } from './health-sync.port.js';
 import type { Connection, ImportedRecord, Snapshot, Stream, SyncRecords } from './health-sync.port.js';
 
@@ -69,6 +70,29 @@ export class HealthSyncApplicationService {
         const connection = connections.rows.find(row => row.id === item.connectionId)!;
         return { ...item, connection, streams: await records.streams(principal.userId, item.connectionId) };
       }));
+    });
+  }
+  analyticsSources(principal: Principal, scope: object) {
+    return this.auth.useAuthorizedScope(principal, scope, async () => {
+      const records = this.repository.in(scope), apps = await records.activityApps(principal.userId, ['STEPS','EXERCISE','WEIGHT','HEIGHT','HEART_RATE','SLEEP']);
+      const connections = await records.connections(principal.userId, 1, 100_000);
+      if (connections.total > 100_000) throw resourceError(422, 'ANALYTICS_QUERY_LIMIT_EXCEEDED');
+      return Promise.all(apps.map(async item => ({ ...item, connection: connections.rows.find(row => row.id === item.connectionId)!, streams: await records.streams(principal.userId,item.connectionId) })));
+    });
+  }
+  analyticsConnection(principal: Principal, scope: object, id: string) {
+    return this.auth.useAuthorizedScope(principal,scope,()=>this.own(this.repository.in(scope),principal,id));
+  }
+  analyticsRead(principal: Principal, scope: object, type: SyncType, from: bigint, to: bigint, policy: { connectionId: string; sourceApp: string },budget?:QueryBudget) {
+    return this.auth.useAuthorizedScope(principal, scope, async () => {
+      const records = this.repository.in(scope), connection = await this.own(records, principal, policy.connectionId);
+      const streams = await records.streams(principal.userId, connection.id), stream = streams.find(row => row.recordType === type) ?? null;
+      const rows = await records.activityRows(principal.userId,type,from,to,!['HEIGHT','WEIGHT'].includes(type),policy,type==='HEART_RATE',budget?row=>{
+        budget.addRecord('hc',row.id);
+        if(type==='HEART_RATE'){const samples=row.payload?.samples as {time:string}[]??[];for(let i=0;i<samples.length;i++){const at=nanos(samples[i]!.time);if(at>=from&&at<to)budget.addSample('hc',`${row.id}:${i}`);}}
+        else budget.addSample('hc',row.id);
+      }:undefined);
+      return { connection, stream, open: stream ? (await records.openSnapshot(stream)) !== null : false, rows };
     });
   }
   activityRead(principal: Principal, scope: object, type: 'STEPS' | 'EXERCISE', from: bigint, to: bigint, overlap: boolean, source: { connectionId: string; sourceApp: string } | null) {
