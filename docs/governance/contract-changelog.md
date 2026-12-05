@@ -1,5 +1,22 @@
 # Contract changelog
 
+## CCR-009 Activity & Goals — approved 2026-12-05
+
+- User confirmed Backend/Android approval of CCR-009 / DB-ACT-001 / ADR-010,
+  including additive migration creation and local application after verification.
+- Eighteen private workout/history/summary/source/goal/revision/progress/mock
+  suggestion operations; manual-only edits, typed units/time, UUID retries and CAS.
+- Append WORKOUT_SESSIONS goal type; preserve all old enum values and legacy data.
+  Exact interval/quantity arithmetic, explicit source selection and null partial/
+  conflicted/missing progress prevent invented totals across imported/manual data.
+- Goal revisions preserve previous closed targets. Mock suggestions retain labels,
+  reasons and accept/dismiss state without creating workouts or changing goals.
+- New errors ACTIVITY_ENTRY_INVALID, ACTIVITY_GOAL_CONFLICT,
+  ACTIVITY_SOURCE_UNAVAILABLE, ACTIVITY_NO_RECOMMENDATION,
+  ACTIVITY_QUERY_LIMIT_EXCEEDED. No dependency, clinical provider or background change.
+- Existing Health Sync and manual endpoint contracts retained; Android/device
+  and hosted verification are reported separately from local Backend evidence.
+
 ## CCR-008 Health Connect import/sync — approved 2026-12-05
 
 - The user confirmed Backend/Android approval of CCR-008, DB-P6-001 and ADR-009,

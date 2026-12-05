@@ -60,6 +60,25 @@ export class HealthSyncApplicationService {
       latestOutcomes: null, lastAcknowledgedBatchAt: null, lastCompletedSnapshotAt: null, coverageState: 'NEVER_SYNCED', verifiedFromNs: null, verifiedToNs: null,
     });
   }
+  activitySources(principal: Principal, scope: object) {
+    return this.auth.useAuthorizedScope(principal, scope, async () => {
+      const records = this.repository.in(scope), apps = await records.activityApps(principal.userId);
+      const connections = await records.connections(principal.userId, 1, 100_000);
+      if (connections.total > 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED');
+      return Promise.all(apps.map(async item => {
+        const connection = connections.rows.find(row => row.id === item.connectionId)!;
+        return { ...item, connection, streams: await records.streams(principal.userId, item.connectionId) };
+      }));
+    });
+  }
+  activityRead(principal: Principal, scope: object, type: 'STEPS' | 'EXERCISE', from: bigint, to: bigint, overlap: boolean, source: { connectionId: string; sourceApp: string } | null) {
+    return this.auth.useAuthorizedScope(principal, scope, async () => {
+      const records = this.repository.in(scope), connection = source ? await this.own(records, principal, source.connectionId) : null;
+      const stream = connection ? (await records.streams(principal.userId, connection.id)).find(row => row.recordType === type) ?? null : null;
+      const open = stream ? await records.openSnapshot(stream) : null;
+      return { connection, stream, open: open !== null, rows: await records.activityRows(principal.userId, type, from, to, overlap, source) };
+    });
+  }
   createConnection(principal: Principal, input: unknown, rawKey: unknown) {
     const raw = object(input, ['installationId', 'allowedDataTypes', 'consentPolicyVersion']), installationId = uuid(raw.installationId);
     const allowedDataTypes = types(raw.allowedDataTypes), key = uuid(rawKey);

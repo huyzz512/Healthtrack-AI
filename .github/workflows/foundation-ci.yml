@@ -113,6 +113,9 @@ jobs:
       - name: Verify Phase 6 Health Connect consent, receipts, reconciliation and migration preservation
         run: npm run test:phase6:integration
 
+      - name: Verify Activity goals, source-scoped progress, suggestions and legacy preservation
+        run: npm run test:activity:integration
+
   android:
     name: Android build, tests, and lint
     runs-on: ubuntu-latest

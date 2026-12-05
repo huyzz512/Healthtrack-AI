@@ -17,3 +17,10 @@ Approved scope: [Phase 6 — Health Connect / UC-14](development/phase-6-proposa
 with CCR-008, DB-P6-001 and ADR-009. The user confirmed both owners' approval,
 including local migration. See the [Backend Phase 6 handoff](development/backend-phase-6-handoff.md)
 for implementation, verification and Android acceptance work remaining.
+
+Approved and implemented on Backend:
+[Activity & Goals / UC-16–18](development/activity-goals-proposal.md), under
+CCR-009 / DB-ACT-001 / ADR-010, including local migration. See the
+[Backend handoff](development/backend-activity-goals-handoff.md): 18 operations,
+431 tests PASS, eight applied migrations and zero drift. Android integration,
+phone E2E and joint acceptance remain pending; dependency audit remains blocked.

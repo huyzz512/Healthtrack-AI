@@ -2,6 +2,13 @@ import type { OpenAPIObject, ParameterObject, RequestBodyObject } from '@nestjs/
 
 // Synthetic documentation examples only; never store local credentials here.
 const bodyExamples: Record<string, unknown> = {
+  WorkoutCreateDto: { activityType: 'WALKING', startedAt: '2026-12-01T03:00:00Z', durationSeconds: 1800, steps: 2500, distanceMeters: null, caloriesBurnedKcal: null, note: null },
+  WorkoutPatchDto: { expectedVersion: 1, note: null },
+  GoalCreateDto: { type: 'WORKOUT_SESSIONS', targetValue: 2, unit: 'SESSIONS', period: 'WEEKLY', timezone: 'Asia/Ho_Chi_Minh', startDate: '2026-12-01', endDate: null, source: { sourceType: 'USER_INPUT' }, allowOverlap: false },
+  GoalPatchDto: { expectedVersion: 1, targetValue: 3 },
+  SuggestionCreateDto: { preferredActivityType: 'WALKING', requestedDurationMinutes: 20, intensity: 'LOW', needsProfessionalGuidance: false, activityGoalId: null },
+  SuggestionPatchDto: { expectedVersion: 1, status: 'ACCEPTED' },
+  ActivityVersionDto: { expectedVersion: 1 },
   SyncConnectionCreateDto: { installationId: '60000000-0000-4000-8000-000000000001', allowedDataTypes: ['WEIGHT', 'HEIGHT'], consentPolicyVersion: 'health-connect-upload-v1' },
   SyncConnectionPatchDto: { expectedVersion: 1, status: 'DISCONNECTED' },
   SyncBatchDto: { recordType: 'WEIGHT', connectionVersion: 1, sequence: 1, snapshotId: null, changes: [{

@@ -10,5 +10,6 @@ import { HealthSyncThrottleGuard } from './health-sync.guard.js';
 @Module({ imports: [AuthModule], controllers: [HealthSyncController],
   providers: [HealthSyncApplicationService, HealthSyncClock, PrivateResourceGuard, HealthSyncThrottleGuard,
     { provide: HealthSyncRepository, useClass: PrismaHealthSyncRepository }],
+  exports: [HealthSyncApplicationService],
 })
 export class HealthSyncModule {}

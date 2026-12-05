@@ -13,6 +13,15 @@ Phase 6 working tree (2026-12-05): [Backend handoff](backend-phase-6-handoff.md)
 zero drift and unchanged fingerprints of all 28 old tables. Dependency audit
 still fails; Android/device and hosted CI for this change remain NOT VERIFIED.
 
+Activity & Goals working tree (2026-12-05):
+[Backend handoff](backend-activity-goals-handoff.md). Backend/Android approval is
+recorded in CCR-009 / DB-ACT-001 / ADR-010, including local migration.
+268 Jest + 163 PostgreSQL/storage tests = **431 PASS**, no skips. Eight migrations
+are applied, zero drift, all 34 old tables preserve counts/fingerprints. Lint,
+typecheck/build, generated OpenAPI and real health/Swagger pass. Audit still
+fails with one critical cross-spawn issue; Android/device and hosted execution
+for this working tree are NOT VERIFIED.
+
 ## Static and generated contract
 
 From `backend/` with `DATABASE_URL` set:
@@ -40,6 +49,7 @@ npm exec prisma migrate status
 npm run integration:verify
 npm run storage:verify
 npm run test:phase6:integration
+npm run test:activity:integration
 ```
 
 The integration check boots the real application, queries PostgreSQL through the health endpoint, and loads Swagger. Storage verification creates a temporary object in the private local bucket, reads it, and deletes it in a `finally` block.
@@ -134,3 +144,18 @@ data is reset; synthetic schemas are retained. CI runs the suite after Phase 4.
 tests. Backend/Android proposal approval is recorded in CCR-006/DB-P5-001.
 See the [report](backend-phase-5.md) and [handoff](backend-phase-5-handoff.md).
 Android/device and hosted CI remain NOT VERIFIED; no food provider was introduced.
+
+## Backend Activity & Goals
+
+`npm run test:activity:integration` uses DATABASE_URL (or ACTIVITY_TEST_DATABASE_URL)
+and a fresh `activity_test_<random>` schema. It verifies approved additive migration
+preservation/rollback, same-owner FKs, all 18 private routes, workouts/goals/revisions,
+MOCK lifecycle, ownership/session revocation, retry/CAS/rollback/lost ACK, manual
+microseconds/imported nanoseconds, HC source coverage/deletion/disconnect and
+cross-module scope authorization. Scans go beyond one page; 100001 candidates
+must fail 422 without a truncated total. Schemas are retained; no reset/drop.
+
+`npm test` includes Activity validation/quantity/timezone/interval calculations
+and OpenAPI/fixture/approved-registry checks. CI runs the PostgreSQL Activity suite
+after Health Connect while keeping the audit gate. See the
+[handoff](backend-activity-goals-handoff.md) for evidence and ACT-01–12 Android gates.

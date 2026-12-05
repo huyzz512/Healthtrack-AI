@@ -40,6 +40,20 @@ All 28 old local tables retain their counts and fingerprints. See the
 Android tasks. Android implementation/device, hosted CI for this working tree and
 joint acceptance remain NOT VERIFIED. The dependency audit blocker remains open.
 
+Activity & Goals / UC-16–18 — **BACKEND IMPLEMENTED; ANDROID/JOINT ACCEPTANCE PENDING — 2026-12-05**.
+The user confirmed both owners' approval of [CCR-009](contract-changes/CCR-009-activity-goals.md),
+[DB-ACT-001](../database/proposals/DB-ACT-001-activity-goals.md) and
+[ADR-010](../architecture/decisions/ADR-010-activity-goal-progress.md), including
+architecture/security/privacy and local migration. Backend implements 18
+operations, versioned goals, manual workouts, source-scoped progress/history and
+labeled mock suggestions. Full regression: 268 Jest + 163 PostgreSQL/storage =
+**431 PASS**, no skipped tests. Local migration is applied, eight migrations
+are current and Prisma reports zero drift; counts/fingerprints of all 34 old
+tables are unchanged. OpenAPI and real health/Swagger pass. See the
+[handoff](../development/backend-activity-goals-handoff.md). Android implementation,
+phone E2E, hosted CI for the working tree and joint acceptance remain NOT VERIFIED.
+No dependency/Android change; the baseline critical cross-spawn audit blocker remains.
+
 Backend Phase 1 — **IMPLEMENTED: Backend integration candidate — 2026-11-25**.
 Backend implementation is assigned to this workstream; Android is owned by the
 user's collaborator. The user explicitly instructed Backend implementation after

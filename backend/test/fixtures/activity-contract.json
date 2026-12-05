@@ -1,0 +1,26 @@
+{
+  "goalTypes": ["STEPS","ACTIVE_MINUTES","WORKOUT_SESSIONS","DISTANCE","CALORIES_BURNED"],
+  "newErrors": ["ACTIVITY_ENTRY_INVALID","ACTIVITY_GOAL_CONFLICT","ACTIVITY_SOURCE_UNAVAILABLE","ACTIVITY_NO_RECOMMENDATION","ACTIVITY_QUERY_LIMIT_EXCEEDED"],
+  "workoutCreate": {"activityType":"WALKING","startedAt":"2026-12-01T03:00:00Z","durationSeconds":1800,"steps":2500,"distanceMeters":null,"caloriesBurnedKcal":null,"note":null},
+  "goalCreate": {"type":"WORKOUT_SESSIONS","targetValue":2,"unit":"SESSIONS","period":"WEEKLY","timezone":"Asia/Ho_Chi_Minh","startDate":"2026-12-01","endDate":null,"source":{"sourceType":"USER_INPUT"},"allowOverlap":false},
+  "workout": {"data":{
+    "id":"70000000-0000-4000-8000-000000000002","version":1,"createdAt":"2026-12-05T12:00:00.000Z","updatedAt":"2026-12-05T12:00:00.000Z",
+    "activityType":"WALKING","startedAt":"2026-12-01T03:00:00.000Z","endedAt":"2026-12-01T03:30:00.000Z","durationSeconds":1800,
+    "distanceMeters":null,"caloriesBurnedKcal":null,"caloriesBurnedSource":null,"steps":2500,"note":null,"sourceType":"USER_INPUT","sourceApp":null,"sourceDevice":null,"sourceRecordId":null,"dataState":"VALID"
+  }},
+  "goal": {"data":{
+    "id":"70000000-0000-4000-8000-000000000001","version":1,"createdAt":"2026-12-05T12:00:00.000Z","updatedAt":"2026-12-05T12:00:00.000Z",
+    "type":"WORKOUT_SESSIONS","targetValue":2,"unit":"SESSIONS","period":"WEEKLY","timezone":"Asia/Ho_Chi_Minh","startDate":"2026-12-01","endDate":null,"source":{"sourceType":"USER_INPUT"},"status":"ACTIVE","endedAt":null,"dataState":"VALID"
+  }},
+  "progress": {"data":{
+    "goalId":"70000000-0000-4000-8000-000000000001","goalVersion":1,"effectiveRevisionVersion":1,"date":"2026-12-05","period":"WEEKLY","timezone":"Asia/Ho_Chi_Minh",
+    "from":"2026-11-30T17:00:00.000000000Z","to":"2026-12-06T17:00:00.000000000Z","observedTo":"2026-12-05T12:00:00.000000000Z",
+    "source":{"sourceType":"USER_INPUT"},"unit":"SESSIONS","targetValue":2,"state":"AVAILABLE","actualValue":1,"exactValue":{"numerator":"1","denominator":"1"},"remainingValue":1,"completionPercent":50,
+    "observationCount":1,"excludedCount":0,"conflictingCount":0,"crossingBoundaryCount":0,"missingValueCount":0,"coverage":null,"asOf":"2026-12-05T12:00:00.000Z"
+  }},
+  "suggestion": {"data":{
+    "id":"70000000-0000-4000-8000-000000000003","version":1,"createdAt":"2026-12-05T12:00:00.000Z","updatedAt":"2026-12-05T12:00:00.000Z",
+    "activityGoalId":null,"goalVersion":null,"activityType":"WALKING","durationMinutes":20,"intensity":"LOW","title":"Mẫu vận động đã chọn","description":"Dữ liệu minh họa để kiểm tra luồng ứng dụng; không phải gợi ý cá nhân.",
+    "rationale":"Mẫu theo lựa chọn của bạn; chưa đánh giá phù hợp sức khỏe.","rationaleCode":"USER_CHOICE","contextState":"NO_HISTORY","mode":"MOCK","isMock":true,"catalogVersion":"activity-demo-v1","status":"SUGGESTED","generatedAt":"2026-12-05T12:00:00.000Z","expiresAt":null
+  }}
+}

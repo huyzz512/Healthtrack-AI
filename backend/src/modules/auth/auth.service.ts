@@ -25,6 +25,7 @@ function unwrap<T>(result: T | HttpException): T {
 
 @Injectable()
 export class AuthApplicationService {
+  private readonly authorizedScopes = new WeakMap<object, Principal>();
   constructor(
     @Inject(AccountUnitOfWork) private readonly uow: AccountUnitOfWork,
     @Inject(AuthRepository) private readonly repository: AuthRepository,
@@ -316,8 +317,17 @@ export class AuthApplicationService {
   runAuthorized<T>(principal: Principal, work: (scope: object) => Promise<T>): Promise<T> {
     return this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
       await this.requireSession(accounts, this.repository.in(scope), principal);
-      return work(scope);
+      this.authorizedScopes.set(scope, { ...principal });
+      try { return await work(scope); }
+      finally { this.authorizedScopes.delete(scope); }
     });
+  }
+  // A module may share an already authorized transaction, never manufacture one
+  // or borrow another account/session's context. No nested transaction/lock.
+  useAuthorizedScope<T>(principal: Principal, scope: object, work: () => Promise<T>): Promise<T> {
+    const owner = this.authorizedScopes.get(scope);
+    if (!owner || owner.userId !== principal.userId || owner.familyId !== principal.familyId) throw authError(401, 'AUTH_TOKEN_INVALID');
+    return work();
   }
   async logout(principal: Principal, scope: 'CURRENT' | 'ALL'): Promise<void> {
     await this.uow.run(`account:${principal.userId}`, async (accounts, transaction) => {

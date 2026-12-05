@@ -4,6 +4,7 @@ import type { HealthSyncConnection, HealthSyncImportedRecord, HealthSyncStream, 
 import { HealthSyncRepository } from './health-sync.port.js';
 import type { Connection, ImportedRecord, Snapshot, Stream, SyncRecords } from './health-sync.port.js';
 import type { SyncType } from './health-sync.input.js';
+import { resourceError } from '../../common/validation/health-input.js';
 
 const ns = (value: Prisma.Decimal | null) => value === null ? null : BigInt(value.toFixed(0));
 const storedNs = (value: bigint | null) => value === null ? null : value.toString();
@@ -26,6 +27,24 @@ export class PrismaHealthSyncRepository extends HealthSyncRepository {
   in(scope: object): SyncRecords {
     const db = scope as Prisma.TransactionClient;
     return {
+      async activityApps(owner) {
+        const rows = await db.healthSyncImportedRecord.findMany({ where: { userId: owner, sourceApp: { not: null }, recordType: { in: ['STEPS', 'EXERCISE'] } },
+          select: { connectionId: true, sourceApp: true }, distinct: ['connectionId', 'sourceApp'], take: 100_001 });
+        if (rows.length > 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED');
+        return rows.map(row => ({ connectionId: row.connectionId, sourceApp: row.sourceApp! }));
+      },
+      async activityRows(owner, type, from, to, overlap, source) {
+        const where: Prisma.HealthSyncImportedRecordWhereInput = { userId: owner, recordType: type, deletedAt: null,
+          ...(source ? { connectionId: source.connectionId, sourceApp: source.sourceApp } : {}),
+          eventStartNs: { lt: to.toString(), ...(overlap ? {} : { gte: from.toString() }) }, ...(overlap ? { eventEndNs: { gt: from.toString() } } : {}) };
+        const result: ImportedRecord[] = []; let cursor: string | null = null;
+        if (await db.healthSyncImportedRecord.count({ where }) > 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED');
+        for (;;) {
+          const rows: HealthSyncImportedRecord[] = await db.healthSyncImportedRecord.findMany({ where, orderBy: { id: 'asc' }, take: 500, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) });
+          for (const row of rows) { if (result.length >= 100_000) throw resourceError(422, 'ACTIVITY_QUERY_LIMIT_EXCEEDED'); result.push(record(row)); }
+          if (rows.length < 500) return result; cursor = rows.at(-1)!.id;
+        }
+      },
       async connection(owner, id) { const row = await db.healthSyncConnection.findFirst({ where: { id, userId: owner } }); return row ? connection(row) : null; },
       async connectionByKey(owner, key) { const row = await db.healthSyncConnection.findUnique({ where: { userId_creationKey: { userId: owner, creationKey: key } } }); return row ? connection(row) : null; },
       async activeConnection(owner) { const row = await db.healthSyncConnection.findFirst({ where: { userId: owner, status: 'ACTIVE' } }); return row ? connection(row) : null; },

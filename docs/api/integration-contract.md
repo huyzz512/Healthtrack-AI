@@ -144,6 +144,27 @@ return nine digits; existing endpoint precision remains unchanged. New error:
 HEALTH_SYNC_RATE_LIMITED. Synthetic fixtures: `backend/test/fixtures/phase6-contract.json`.
 Android implementation/device and joint acceptance remain NOT VERIFIED.
 
+## Activity & Goals approved addition — 2026-12-05
+
+Both owners' approval of [CCR-009](../governance/contract-changes/CCR-009-activity-goals.md),
+[DB-ACT-001](../database/proposals/DB-ACT-001-activity-goals.md) and
+[ADR-010](../architecture/decisions/ADR-010-activity-goal-progress.md) was confirmed
+by the user, including additive migration creation/application locally after tests.
+Eighteen private operations cover completed manual workouts, source-aware history/
+summary/source choices, versioned day/week goals/progress and labeled mock suggestions.
+New ActivityGoalType value WORKOUT_SESSIONS joins existing STEPS, ACTIVE_MINUTES,
+CALORIES_BURNED and DISTANCE. Goal period DAILY/WEEKLY, status ACTIVE/PAUSED/ENDED,
+and units STEPS/MINUTES/SESSIONS/METERS/KCAL follow CCR-009's type/unit mapping.
+
+Progress selects one source only; it does not sum manual + Health Connect/apps/
+connections. Missing/partial/ambiguous data yields null numerical progress. Source
+history stays at its owning resource, with no physical import projection. Manual
+time inputs stay 0–3 UTC fractional digits; federated/source queries preserve up
+to nine. Suggestions are explicitly MOCK with user-selected duration/intensity;
+ACCEPTED means saved interest and never creates a completed workout. No AI provider,
+clinical rules/catalog, sensor permission or dependency addition. Android/device
+and joint acceptance remain separate from Backend verification.
+
 ## Foundation error codes
 
 ```text
@@ -162,6 +183,11 @@ HEALTH_SYNC_DUPLICATE
 HEALTH_SYNC_REJECTED
 HEALTH_CONNECT_CONSENT_REQUIRED
 HEALTH_SYNC_RATE_LIMITED
+ACTIVITY_ENTRY_INVALID
+ACTIVITY_GOAL_CONFLICT
+ACTIVITY_SOURCE_UNAVAILABLE
+ACTIVITY_NO_RECOMMENDATION
+ACTIVITY_QUERY_LIMIT_EXCEEDED
 AI_CONSENT_REQUIRED
 AI_PROVIDER_UNAVAILABLE
 REMINDER_INVALID_SCHEDULE
