@@ -86,6 +86,11 @@ jobs:
           npm test
           npm run build
 
+      - name: Start approved private Silo storage and verify synthetic round trip
+        run: |
+          docker compose -f ../docker-compose.yml up -d --wait --wait-timeout 60 minio
+          npm run storage:verify
+
       - name: Audit production dependency tree
         run: npm audit --omit=dev --audit-level=high
 
@@ -101,6 +106,9 @@ jobs:
       - name: Verify Phase 2 ownership, versions, uploads and recovery on isolated PostgreSQL schema
         run: npm run test:phase2:integration
 
+      - name: Verify Phase 2 private file bytes and owner-only access on real storage
+        run: npm run test:phase2:storage
+
       - name: Verify Phase 3 measurements, provenance, retries and migration on isolated PostgreSQL schema
         run: npm run test:phase3:integration
 
@@ -115,6 +123,9 @@ jobs:
 
       - name: Verify Activity goals, source-scoped progress, suggestions and legacy preservation
         run: npm run test:activity:integration
+
+      - name: Verify Phase 8 analytics, authorized report jobs, PDF and migration preservation
+        run: npm run test:phase8:integration
 
   android:
     name: Android build, tests, and lint

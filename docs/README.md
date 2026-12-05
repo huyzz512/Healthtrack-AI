@@ -24,3 +24,11 @@ CCR-009 / DB-ACT-001 / ADR-010, including local migration. See the
 [Backend handoff](development/backend-activity-goals-handoff.md): 18 operations,
 431 tests PASS, eight applied migrations and zero drift. Android integration,
 phone E2E and joint acceptance remain pending; dependency audit remains blocked.
+
+Approved and implemented on Backend:
+[Phase 8 — Dashboard, Analytics & Reports / UC-19–20](development/phase-8-proposal.md),
+under CCR-010 / DB-P8-001 / ADR-011 / DR-002. See the
+[Phase 8 handoff](development/backend-phase-8-handoff.md): eight APIs, private
+real PDFs, durable authorized attempts, 485 tests PASS and nine local migrations
+with zero drift. Android/device/joint acceptance and hosted CI remain unverified;
+the baseline dependency audit blocker remains open.

@@ -159,3 +159,28 @@ localhost:5432/healthtrack, schema public. Food/mood row counts remained zero;
 synthetic migrations verify all original columns including invalid legacy
 business values and microseconds. No stored totals/mood scores or physical purge.
 See the [Phase 5 report](../development/backend-phase-5.md).
+
+## Backend Phase 8 additive migration — 2026-12-05
+
+Current local state supersedes historical migration counts above: **9 applied
+migrations, zero Prisma drift**, localhost:5432/healthtrack/public. Intermediate
+Health Connect and Activity migrations are documented in
+[DB-P6-001](proposals/DB-P6-001-health-connect-sync.md) and
+[DB-ACT-001](proposals/DB-ACT-001-activity-goals.md).
+
+D-037 / [DB-P8-001](proposals/DB-P8-001-report-generation.md) authorize additive
+Report metadata and ReportGenerationAttempt, migration
+`20261205040000_analytics_reports`. Original Report columns/statuses/AI marker/
+timestamps remain intact. contractVersion null marks legacy incomplete rows;
+managed rows add selection, owner/key/digest, version/attempt number, timestamps
+and private artifact MIME/length/SHA. No aggregate health snapshot is persisted.
+Attempts record initiating family/authorization deadline, status, lease nonce,
+candidate private key and failure metadata; same-owner composite FK and unique/
+CHECK constraints enforce valid managed states. Legacy rows are not backfilled.
+
+Local domain table count is 36; all 35 pre-existing tables retain row counts and
+fingerprints. Synthetic rehearsal verifies all four legacy statuses/arbitrary
+sections/AI flags/microseconds and failure/rollback/claim/retry constraints.
+No reset, drop or object/data purge. See the
+[Phase 8 handoff](../development/backend-phase-8-handoff.md); production retention
+and Android/device/joint acceptance remain separate gates.

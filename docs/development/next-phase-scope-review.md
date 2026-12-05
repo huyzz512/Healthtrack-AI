@@ -11,6 +11,14 @@ Sau đó người dùng xác nhận cả hai owner đã duyệt, gồm migration
 [bàn giao Android](backend-activity-goals-handoff.md) cho bằng chứng và gate còn lại.
 Không có thay đổi Android Health Connect nào được ghi trước khi chuyển phạm vi.
 
+Cập nhật tiếp theo ngày 05/12: người dùng chọn “triển khai phase 8” sau khi code
+Health Connect/Activity được push qua `2cd3eb0`. Xem
+[gói Phase 8 / UC-19–20](phase-8-proposal.md): CCR-010 / DB-P8-001 / ADR-011 /
+DR-002 đã được người dùng xác nhận cả hai owner duyệt toàn bộ, gồm dependency/PDF
+và migration local. Backend đã triển khai, 485 test PASS, chín migration local và
+zero drift; xem [bàn giao Phase 8](backend-phase-8-handoff.md). Android/device và
+nghiệm thu chung vẫn là gate riêng; không suy ra Phase 9 đã được triển khai.
+
 ## Nguồn và chênh lệch tên phase
 
 Đã đọc trực tiếp hai tài liệu, không sửa bản DOCX nguồn:
@@ -41,7 +49,7 @@ kế cũ chỉ để khớp số phase trong roadmap.
 |---|---|---|
 | Health Connect / UC-14 | Chín API và kho import đã triển khai, migration local đã áp dụng; xem [bàn giao](backend-phase-6-handoff.md) | Có availability UI/gateway; chưa có reader/queue/consent/sync UI theo CCR-008 trong mã nguồn hiện tại; device acceptance chưa đạt |
 | Activity & Goals / UC-16–18 | Đủ 18 API workout/goal/progress/history/MOCK, migration local đã áp dụng; [bàn giao](backend-activity-goals-handoff.md) | `ActivityFeature.kt` còn dùng màn hình Foundation; tích hợp/phone E2E chưa nghiệm thu |
-| Analytics & Reports / UC-19–20 | Chưa được nghiệm thu như luồng sản phẩm; cần contract và thiết kế tổng hợp/PDF riêng | Chưa có bằng chứng runtime cho feature hoàn chỉnh |
+| Analytics & Reports / UC-19–20 | Người dùng đã chọn Phase 8; gói CCR-010/DB-P8-001/ADR-011/DR-002 đã soạn, PENDING review; runtime modules vẫn rỗng | Chưa có bằng chứng runtime cho feature hoàn chỉnh |
 
 Health Connect không tự chiếu sang WorkoutSession, không tạo BMI hoặc cộng dữ
 liệu chồng nguồn vào dashboard. Không được xem kho import đã có là bằng chứng

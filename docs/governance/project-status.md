@@ -54,6 +54,21 @@ tables are unchanged. OpenAPI and real health/Swagger pass. See the
 phone E2E, hosted CI for the working tree and joint acceptance remain NOT VERIFIED.
 No dependency/Android change; the baseline critical cross-spawn audit blocker remains.
 
+Phase 8 / UC-19–20 — **BACKEND IMPLEMENTED; ANDROID/JOINT ACCEPTANCE PENDING — 2026-12-05**.
+The user confirmed both owners' approval of CCR-010 / DB-P8-001 / ADR-011 / DR-002,
+including dependencies/font/PDF local and additive migration after testing.
+Eight dashboard/analytics/report APIs, explicit-source exact aggregates, durable
+session-authorized generation and private PDFKit downloads are implemented.
+290 Jest + 163 existing PostgreSQL/storage + 32 Phase 8 integration tests:
+**485 PASS**, no skipped tests. Local migration is applied; nine migrations,
+zero Prisma drift and preserved counts/fingerprints of all 35 old tables.
+Real AppModule health/Swagger/private operations/provider/storage and OpenAPI pass.
+See the [Phase 8 handoff](../development/backend-phase-8-handoff.md).
+Android/device/joint acceptance, hosted CI and production are NOT VERIFIED.
+Full audit retains 18 moderate/2 high/1 critical, production 1 critical cross-spawn;
+same baseline advisory package set/counts, no new PDF advisory reported. Audit
+gate remains blocking; no waiver/remediation or production readiness claimed.
+
 Backend Phase 1 — **IMPLEMENTED: Backend integration candidate — 2026-11-25**.
 Backend implementation is assigned to this workstream; Android is owned by the
 user's collaborator. The user explicitly instructed Backend implementation after

@@ -1,5 +1,22 @@
 # Contract changelog
 
+## CCR-010 Dashboard, Analytics & Reports — approved 2026-12-05
+
+- Both owners' CCR-010 / DB-P8-001 / ADR-011 / DR-002 approval confirmed by user,
+  including pinned PDF dependencies/fonts, local activation and local migration.
+- Eight private operations: dated dashboard, options, selected daily analytics,
+  report create/list/detail/retry and authorized PDF content. Existing APIs and
+  schema contracts retained. Exact quantities, source/coverage/time/unit and
+  missing/conflict states remain explicit; no invented scores or implicit merge.
+- Durable attempt/grant/lease/CAS publication; selected aggregates only in memory,
+  real PDFKit rendering outside transactions, private bounded downloads. Mock
+  cannot READY. AI summary/comparison/medical embedding remain unavailable.
+- UUID replay/digest semantics, expectedVersion retry, queue/rate limits and
+  legacy incomplete metadata are documented in CCR-010; all new errors registered.
+- Nine migrations applied locally, 485 tests PASS; Android/device/hosted CI and
+  joint acceptance unverified. See the [handoff](../development/backend-phase-8-handoff.md).
+  Existing critical cross-spawn audit blocker remains open.
+
 ## CCR-009 Activity & Goals — approved 2026-12-05
 
 - User confirmed Backend/Android approval of CCR-009 / DB-ACT-001 / ADR-010,
