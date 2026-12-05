@@ -1,9 +1,8 @@
 package com.healthtrackai.app.feature.healthprofile
 
-import android.app.DatePickerDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -24,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,25 +32,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import com.healthtrackai.app.core.network.contract.ContractFormats
+import com.healthtrackai.app.ui.components.DatePickerField
+import com.healthtrackai.app.ui.components.EnumChipGroup
+import com.healthtrackai.app.ui.components.SectionContainer
+import com.healthtrackai.app.ui.components.ValidatedTextField
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,14 +66,23 @@ fun HealthProfileScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
+    val snackbarHost = remember { SnackbarHostState() }
+    fun requestBack() {
+        if (state.isDirty) showDiscardConfirmation = true else onBack()
+    }
+    BackHandler(enabled = state.isDirty && !state.isSaving) { showDiscardConfirmation = true }
+    LaunchedEffect(state.statusMessage) {
+        state.statusMessage?.let { snackbarHost.showSnackbar(it) }
+    }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text("Hồ sơ sức khỏe") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::requestBack, enabled = !state.isSaving) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
                     }
                 },
@@ -140,12 +151,9 @@ fun HealthProfileScreen(
                     item {
                         PersonalProfileCard(
                             draft = draft,
+                            fieldErrors = state.fieldErrors,
+                            todayUtc = todayUtc,
                             onDraftChange = onDraftChange,
-                            onChooseBirthDate = {
-                                showBirthDatePicker(context, draft.birthDate) { date ->
-                                    onDraftChange(draft.copy(birthDate = date))
-                                }
-                            },
                         )
                     }
                     item {
@@ -163,6 +171,7 @@ fun HealthProfileScreen(
                                 onDraftChange(draft.copy(allergies = draft.allergies.filterNot { it.key == key }))
                             },
                             enabled = draft.allergies.size < MAX_PROFILE_ENTRIES,
+                            fieldErrors = state.fieldErrors,
                         )
                     }
                     item {
@@ -180,6 +189,7 @@ fun HealthProfileScreen(
                                 onDraftChange(draft.copy(medicalHistory = draft.medicalHistory.filterNot { it.key == key }))
                             },
                             enabled = draft.medicalHistory.size < MAX_PROFILE_ENTRIES,
+                            fieldErrors = state.fieldErrors,
                         )
                     }
                     item {
@@ -203,21 +213,23 @@ fun HealthProfileScreen(
                                 )
                             },
                             enabled = draft.currentMedications.size < MAX_PROFILE_ENTRIES,
+                            fieldErrors = state.fieldErrors,
                         )
                     }
                     item {
-                        HealthProfileSectionCard(
+                        SectionContainer(
                             title = "Ghi chú",
                             description = "Tối đa 1.000 ký tự Unicode.",
                         ) {
-                            OutlinedTextField(
+                            ValidatedTextField(
                                 value = draft.notes,
                                 onValueChange = { onDraftChange(draft.copy(notes = it)) },
-                                label = { Text("Ghi chú hồ sơ") },
-                                placeholder = { Text("Thông tin bổ sung (không bắt buộc)") },
-                                modifier = Modifier.fillMaxWidth(),
+                                label = "Ghi chú hồ sơ",
+                                supportingText = "Thông tin bổ sung (không bắt buộc)",
+                                error = state.fieldErrors["notes"],
                                 minLines = 3,
                                 maxLines = 5,
+                                singleLine = false,
                             )
                         }
                     }
@@ -233,40 +245,48 @@ fun HealthProfileScreen(
             }
         }
     }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Thoát khi chưa lưu?") },
+            text = { Text("Bạn có thay đổi chưa lưu, thoát khỏi trang?") },
+            confirmButton = {
+                TextButton(onClick = { showDiscardConfirmation = false; onBack() }) { Text("Thoát") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Tiếp tục sửa") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun PersonalProfileCard(
     draft: HealthProfileDraft,
+    fieldErrors: Map<String, String>,
+    todayUtc: String,
     onDraftChange: (HealthProfileDraft) -> Unit,
-    onChooseBirthDate: () -> Unit,
 ) {
-    HealthProfileSectionCard(title = "Thông tin cơ bản", description = "Ngày sinh, giới tính và nhóm máu") {
-        OutlinedButton(onClick = onChooseBirthDate, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
-            Text(
-                draft.birthDate.ifBlank { "Chọn ngày sinh" },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (draft.birthDate.isNotBlank()) {
-            TextButton(
-                onClick = { onDraftChange(draft.copy(birthDate = "")) },
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text("Xóa ngày sinh")
-            }
-        }
-        SexDropdown(draft = draft, onDraftChange = onDraftChange)
-        OutlinedTextField(
-            value = draft.bloodType,
-            onValueChange = { onDraftChange(draft.copy(bloodType = it)) },
-            label = { Text("Nhóm máu") },
-            placeholder = { Text("Chưa ghi nhận") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+    SectionContainer(title = "Thông tin cơ bản", description = "Ngày sinh, giới tính và nhóm máu") {
+        DatePickerField(
+            value = draft.birthDate,
+            onValueChange = { onDraftChange(draft.copy(birthDate = it)) },
+            label = "Ngày sinh",
+            emptyLabel = "Chưa ghi nhận",
+            error = fieldErrors["birthDate"],
+            maxDate = todayUtc,
         )
+        SexDropdown(draft = draft, onDraftChange = onDraftChange)
+        Text("Nhóm máu", style = MaterialTheme.typography.labelLarge)
+        EnumChipGroup(
+            options = listOf("" to "Chưa rõ") + HEALTH_PROFILE_BLOOD_TYPES.map { it to it },
+            selectedValue = draft.bloodType.takeIf { it.isEmpty() || it in HEALTH_PROFILE_BLOOD_TYPES } ?: "__unsupported__",
+            onSelected = { onDraftChange(draft.copy(bloodType = it, bloodTypeChanged = true)) },
+        )
+        fieldErrors["bloodType"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (draft.bloodType.isNotBlank() && draft.bloodType !in HEALTH_PROFILE_BLOOD_TYPES && !draft.bloodTypeChanged) {
+            Text("Giá trị đang lưu chưa theo danh sách chuẩn. Chọn nhóm máu đúng nếu muốn thay đổi.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -308,8 +328,9 @@ private fun NamedEntriesCard(
     onUpdate: (String, HealthProfileEntryDraft) -> Unit,
     onRemove: (String) -> Unit,
     enabled: Boolean,
+    fieldErrors: Map<String, String>,
 ) {
-    HealthProfileSectionCard(title = title, description = description) {
+    SectionContainer(title = title, description = description) {
         entries.forEach { entry ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -332,6 +353,8 @@ private fun NamedEntriesCard(
                         label = { Text("Tên mục") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        isError = fieldErrors["${title.toProfileField()}:${entry.key}.name"] != null,
+                        supportingText = fieldErrors["${title.toProfileField()}:${entry.key}.name"]?.let { message -> { Text(message) } },
                     )
                     OutlinedTextField(
                         value = entry.notes,
@@ -340,6 +363,8 @@ private fun NamedEntriesCard(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 3,
+                        isError = fieldErrors["${title.toProfileField()}:${entry.key}.notes"] != null,
+                        supportingText = fieldErrors["${title.toProfileField()}:${entry.key}.notes"]?.let { message -> { Text(message) } },
                     )
                 }
             }
@@ -359,10 +384,11 @@ private fun MedicationsCard(
     onUpdate: (String, HealthProfileMedicationDraft) -> Unit,
     onRemove: (String) -> Unit,
     enabled: Boolean,
+    fieldErrors: Map<String, String>,
 ) {
-    HealthProfileSectionCard(
+    SectionContainer(
         title = "Thuốc đang sử dụng",
-        description = "Ngày dùng nhập theo định dạng YYYY-MM-DD; có thể để trống.",
+        description = "Chọn ngày dùng từ lịch; ngày bắt đầu và kết thúc có thể để trống.",
     ) {
         entries.forEachIndexed { index, medication ->
             Card(
@@ -386,6 +412,8 @@ private fun MedicationsCard(
                         label = { Text("Tên thuốc") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        isError = fieldErrors["medication:${medication.key}.name"] != null,
+                        supportingText = fieldErrors["medication:${medication.key}.name"]?.let { message -> { Text(message) } },
                     )
                     OutlinedTextField(
                         value = medication.notes,
@@ -394,25 +422,27 @@ private fun MedicationsCard(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 3,
+                        isError = fieldErrors["medication:${medication.key}.notes"] != null,
+                        supportingText = fieldErrors["medication:${medication.key}.notes"]?.let { message -> { Text(message) } },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        DatePickerField(
                             value = medication.startDate,
                             onValueChange = { onUpdate(medication.key, medication.copy(startDate = it)) },
-                            label = { Text("Ngày bắt đầu") },
-                            placeholder = { Text("YYYY-MM-DD") },
+                            label = "Ngày bắt đầu",
+                            emptyLabel = "Chưa chọn",
+                            error = fieldErrors["medication:${medication.key}.startDate"],
+                            allowClear = false,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         )
-                        OutlinedTextField(
+                        DatePickerField(
                             value = medication.endDate,
                             onValueChange = { onUpdate(medication.key, medication.copy(endDate = it)) },
-                            label = { Text("Ngày kết thúc") },
-                            placeholder = { Text("YYYY-MM-DD") },
+                            label = "Ngày kết thúc",
+                            emptyLabel = "Chưa chọn",
+                            error = fieldErrors["medication:${medication.key}.endDate"],
+                            allowClear = false,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         )
                     }
                 }
@@ -421,29 +451,6 @@ private fun MedicationsCard(
         TextButton(onClick = onAdd, enabled = enabled, modifier = Modifier.align(Alignment.Start)) {
             Icon(Icons.Rounded.Add, contentDescription = null)
             Text(if (enabled) "Thêm thuốc" else "Đã đủ 50 mục")
-        }
-    }
-}
-
-@Composable
-private fun HealthProfileSectionCard(
-    title: String,
-    description: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            content()
         }
     }
 }
@@ -461,19 +468,6 @@ private fun HealthProfileMessageCard(message: String, isError: Boolean) {
     }
 }
 
-private fun showBirthDatePicker(context: android.content.Context, currentValue: String, onSelected: (String) -> Unit) {
-    val current = currentValue.takeIf(String::isNotBlank)?.let(ContractFormats::parseLocalDateOrNull) ?: LocalDate.now()
-    DatePickerDialog(
-        context,
-        { _, year, month, day ->
-            onSelected(LocalDate.of(year, month + 1, day).format(DateTimeFormatter.ISO_LOCAL_DATE))
-        },
-        current.year,
-        current.monthValue - 1,
-        current.dayOfMonth,
-    ).show()
-}
-
 private fun HealthSex.displayName(): String = when (this) {
     HealthSex.FEMALE -> "Nữ"
     HealthSex.MALE -> "Nam"
@@ -483,3 +477,8 @@ private fun HealthSex.displayName(): String = when (this) {
 }
 
 private const val MAX_PROFILE_ENTRIES = 50
+
+private fun String.toProfileField(): String = when (this) {
+    "Dị ứng" -> "allergies"
+    else -> "medicalHistory"
+}

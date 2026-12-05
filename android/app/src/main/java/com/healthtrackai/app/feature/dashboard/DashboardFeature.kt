@@ -123,6 +123,8 @@ import com.healthtrackai.app.feature.reminders.remindersViewModel
 import com.healthtrackai.app.feature.vitals.VitalsRoute
 import com.healthtrackai.app.ui.screens.insights.InsightsScreen
 import com.healthtrackai.app.ui.screens.detail.HealthDetailScreen
+import com.healthtrackai.app.feature.activity.ActivityRoute
+import com.healthtrackai.app.feature.healthconnect.HealthConnectRoute
 import com.healthtrackai.app.ui.screens.overview.OverviewScreen
 import com.healthtrackai.app.ui.screens.profile.ProfileScreen
 import com.healthtrackai.app.ui.screens.today.TodayScreen
@@ -600,7 +602,7 @@ fun DashboardScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
+            if (!currentRoute.startsWith("detail/")) NavigationBar(
                 modifier = Modifier.drawBehind {
                     drawLine(
                         color = navigationDividerColor,
@@ -744,6 +746,10 @@ fun DashboardScreen(
                         onBack = { tabsNavController.popBackStack() },
                         onDataChanged = { onEvent(DashboardUiEvent.RefreshMood) },
                     )
+                } else if (feature == FoundationFeature.Activity) {
+                    ActivityRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.HealthConnect) {
+                    HealthConnectRoute(onBack = { tabsNavController.popBackStack() })
                 } else {
                     HealthDetailScreen(
                         feature = feature,

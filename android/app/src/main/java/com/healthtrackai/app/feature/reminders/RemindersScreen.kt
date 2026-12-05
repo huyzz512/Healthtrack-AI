@@ -8,9 +8,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -96,12 +96,21 @@ fun RemindersScreen(
     var deviceStatusRevision by remember { mutableIntStateOf(0) }
     var showEditor by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(ReminderDraft()) }
+    var initialEditorDraft by remember { mutableStateOf(ReminderDraft()) }
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     var editingReminder by remember { mutableStateOf<ReminderDto?>(null) }
     var deleteReminder by remember { mutableStateOf<ReminderDto?>(null) }
     var editWater by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var editWaterAmount by remember { mutableStateOf("") }
     var deleteIntake by remember { mutableStateOf<WaterIntakeDto?>(null) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deviceStatusRevision++ }
+    var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        deviceStatusRevision++
+        val pending = pendingPermissionAction
+        pendingPermissionAction = null
+        if (granted) pending?.invoke()
+        else scope.launch { snackbarHost.showSnackbar("Bạn chưa cấp quyền thông báo; thao tác tạo hoặc bật lịch chưa được thực hiện.") }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) deviceStatusRevision++
@@ -117,6 +126,28 @@ fun RemindersScreen(
     val exactAlarmGranted = deviceStatusRevision.let { !exactAlarmRequired || alarmManager.canScheduleExactAlarms() }
     val powerManager = context.getSystemService(PowerManager::class.java)
     val ignoresBatteryOptimizations = deviceStatusRevision.let { powerManager.isIgnoringBatteryOptimizations(context.packageName) }
+    fun requireNotificationPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 33 || hasNotificationPermission) action()
+        else {
+            pendingPermissionAction = action
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    fun requestCloseEditor() {
+        if (state.isSaving) return
+        if (draft != initialEditorDraft) showDiscardConfirmation = true
+        else {
+            showEditor = false
+            onEvent(RemindersUiEvent.ClearMessage)
+        }
+    }
+    BackHandler(enabled = showEditor && draft != initialEditorDraft && !state.isSaving) {
+        showDiscardConfirmation = true
+    }
+    LaunchedEffect(state.statusMessage) {
+        state.statusMessage?.let { snackbarHost.showSnackbar(it) }
+        if (state.statusMessage != null && showEditor && !state.isSaving) showEditor = false
+    }
 
     Scaffold(
         topBar = {
@@ -188,9 +219,13 @@ fun RemindersScreen(
                 Button(
                     enabled = !state.isSaving,
                     onClick = {
-                        editingReminder = null
-                        draft = ReminderDraft()
-                        showEditor = true
+                        requireNotificationPermission {
+                            editingReminder = null
+                            initialEditorDraft = ReminderDraft()
+                            draft = initialEditorDraft
+                            onEvent(RemindersUiEvent.ClearMessage)
+                            showEditor = true
+                        }
                     },
                 ) {
                     Icon(Icons.Rounded.Add, null)
@@ -217,13 +252,20 @@ fun RemindersScreen(
                     onEdit = {
                         try {
                             editingReminder = reminder
-                            draft = reminder.toDraft(json)
+                            initialEditorDraft = reminder.toDraft(json)
+                            draft = initialEditorDraft
+                            onEvent(RemindersUiEvent.ClearMessage)
                             showEditor = true
                         } catch (failure: ReminderScheduleException) {
                             scope.launch { snackbarHost.showSnackbar(failure.message ?: "Không thể mở cấu hình lịch này.") }
                         }
                     },
-                    onStatus = { onEvent(RemindersUiEvent.SetStatus(reminder, if (reminder.status == "ACTIVE") "PAUSED" else "ACTIVE")) },
+                    onStatus = {
+                        val nextStatus = if (reminder.status == "ACTIVE") "PAUSED" else "ACTIVE"
+                        if (nextStatus == "ACTIVE") {
+                            requireNotificationPermission { onEvent(RemindersUiEvent.SetStatus(reminder, nextStatus)) }
+                        } else onEvent(RemindersUiEvent.SetStatus(reminder, nextStatus))
+                    },
                     onDelete = { deleteReminder = reminder },
                     onReport = { result -> onEvent(RemindersUiEvent.Report(reminder, result)) },
                 )
@@ -241,15 +283,27 @@ fun RemindersScreen(
             error = state.errorMessage,
             isEditing = editingReminder != null,
             onDraftChange = { draft = it },
-            onDismiss = {
-                showEditor = false
-                onEvent(RemindersUiEvent.ClearMessage)
-            },
+            onDismiss = ::requestCloseEditor,
             onSave = {
                 val current = editingReminder
                 if (current == null) onEvent(RemindersUiEvent.Create(draft))
                 else onEvent(RemindersUiEvent.Update(current, draft))
             },
+        )
+    }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Thoát khi chưa lưu?") },
+            text = { Text("Bạn có thay đổi chưa lưu, thoát khỏi trang?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirmation = false
+                    showEditor = false
+                    onEvent(RemindersUiEvent.ClearMessage)
+                }) { Text("Thoát") }
+            },
+            dismissButton = { TextButton(onClick = { showDiscardConfirmation = false }) { Text("Tiếp tục sửa") } },
         )
     }
     if (deleteReminder != null) {
@@ -502,7 +556,7 @@ private fun ReminderCard(
 }
 
 @Composable
-private fun ReminderNotice(text: String, isError: Boolean) {
+internal fun ReminderNotice(text: String, isError: Boolean) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
@@ -516,97 +570,8 @@ private fun ReminderNotice(text: String, isError: Boolean) {
     }
 }
 
-@Composable
-private fun ReminderEditorDialog(
-    draft: ReminderDraft,
-    isSaving: Boolean,
-    error: String?,
-    isEditing: Boolean,
-    onDraftChange: (ReminderDraft) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isEditing) "Cấu hình nhắc lịch" else "Tạo nhắc lịch") },
-        text = {
-            Column(
-                Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("WATER", "SLEEP", "MEDICATION", "APPOINTMENT").forEach { type ->
-                        FilterChip(
-                            selected = draft.type == type,
-                            onClick = { onDraftChange(draft.copy(type = type)) },
-                            label = { Text(reminderTypeLabel(type)) },
-                        )
-                    }
-                }
-                DraftField("Tên nhắc lịch", draft.title, { onDraftChange(draft.copy(title = it)) })
-                DraftField("Múi giờ IANA", draft.timezone, { onDraftChange(draft.copy(timezone = it)) })
-                DraftField("Ghi chú (không bắt buộc)", draft.notes, { onDraftChange(draft.copy(notes = it)) })
-                if (draft.type != "APPOINTMENT") {
-                    DraftField("Ngày bắt đầu (yyyy-MM-dd)", draft.startDate, { onDraftChange(draft.copy(startDate = it)) })
-                    DraftField("Ngày kết thúc (để trống nếu không giới hạn)", draft.endDate, { onDraftChange(draft.copy(endDate = it)) })
-                    DraftField("Ngày lặp · ISO 1-7, phân tách bằng dấu phẩy", draft.weekdays, { onDraftChange(draft.copy(weekdays = it)) })
-                }
-                when (draft.type) {
-                    "WATER" -> {
-                        DraftField("Mục tiêu do bạn chọn (ml)", draft.waterTargetMl, { onDraftChange(draft.copy(waterTargetMl = it)) }, KeyboardType.Number)
-                        DraftField("Bắt đầu (HH:mm)", draft.waterStartTime, { onDraftChange(draft.copy(waterStartTime = it)) })
-                        DraftField("Kết thúc (HH:mm)", draft.waterEndTime, { onDraftChange(draft.copy(waterEndTime = it)) })
-                        DraftField("Khoảng cách (phút)", draft.waterIntervalMinutes, { onDraftChange(draft.copy(waterIntervalMinutes = it)) }, KeyboardType.Number)
-                    }
-                    "SLEEP" -> {
-                        DraftField("Giờ đi ngủ (HH:mm)", draft.bedtime, { onDraftChange(draft.copy(bedtime = it)) })
-                        DraftField("Giờ thức dậy (HH:mm)", draft.wakeTime, { onDraftChange(draft.copy(wakeTime = it)) })
-                        DraftField("Nhắc trước (phút)", draft.sleepLeadMinutes, { onDraftChange(draft.copy(sleepLeadMinutes = it)) }, KeyboardType.Number)
-                    }
-                    "MEDICATION" -> {
-                        DraftField("Tên thuốc", draft.medicationName, { onDraftChange(draft.copy(medicationName = it)) })
-                        DraftField("Liều dùng (văn bản do bạn nhập)", draft.dosage, { onDraftChange(draft.copy(dosage = it)) })
-                        DraftField("Hướng dẫn (không bắt buộc)", draft.instructions, { onDraftChange(draft.copy(instructions = it)) })
-                        DraftField("Giờ uống · HH:mm, phân tách bằng dấu phẩy", draft.medicationTimes, { onDraftChange(draft.copy(medicationTimes = it)) })
-                    }
-                    "APPOINTMENT" -> {
-                        DraftField("Thời gian hẹn (yyyy-MM-dd HH:mm)", draft.appointmentLocalDateTime, { onDraftChange(draft.copy(appointmentLocalDateTime = it)) })
-                        DraftField("Cơ sở y tế (không bắt buộc)", draft.appointmentProvider, { onDraftChange(draft.copy(appointmentProvider = it)) })
-                        DraftField("Địa điểm (không bắt buộc)", draft.appointmentLocation, { onDraftChange(draft.copy(appointmentLocation = it)) })
-                        DraftField("Nhắc trước (phút, 0-1439)", draft.appointmentLeadMinutes, { onDraftChange(draft.copy(appointmentLeadMinutes = it)) }, KeyboardType.Number)
-                    }
-                }
-                error?.let { ReminderNotice(it, isError = true) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onSave, enabled = !isSaving) {
-                if (isSaving) CircularProgressIndicator(Modifier.padding(end = 8.dp), strokeWidth = 2.dp)
-                Text(if (isEditing) "Lưu thay đổi" else "Tạo lịch")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Đóng") } },
-    )
-}
 
-@Composable
-private fun DraftField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Text,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-    )
-}
-
-private fun reminderTypeLabel(type: String): String = when (type) {
+internal fun reminderTypeLabel(type: String): String = when (type) {
     "WATER" -> "Uống nước"
     "SLEEP" -> "Giấc ngủ"
     "MEDICATION" -> "Thuốc"

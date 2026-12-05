@@ -45,11 +45,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,7 +95,10 @@ fun NutritionScreen(
     onEvent: (NutritionUiEvent) -> Unit,
     onBack: () -> Unit,
 ) {
+    val snackbarHost = remember { SnackbarHostState() }
+    LaunchedEffect(state.statusMessage) { state.statusMessage?.let { snackbarHost.showSnackbar(it) } }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text("Dinh dưỡng", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -234,6 +240,7 @@ fun NutritionScreen(
             saving = state.isSaving,
             portionChangedNeedsCalorieReview = state.portionChangedNeedsCalorieReview,
             validationMessage = state.validationMessage ?: state.errorMessage,
+            fieldErrorMessage = state.errorMessage,
             onChange = { onEvent(NutritionUiEvent.ChangeDraft(it)) },
             onDismiss = { onEvent(NutritionUiEvent.CloseEditor) },
             onSave = { onEvent(NutritionUiEvent.Save) },
@@ -513,6 +520,7 @@ private fun FoodEntryDialog(
     saving: Boolean,
     portionChangedNeedsCalorieReview: Boolean,
     validationMessage: String?,
+    fieldErrorMessage: String?,
     onChange: (FoodDraft) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -532,6 +540,8 @@ private fun FoodEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Tên món ăn") },
                     singleLine = true,
+                    isError = fieldErrorMessage != null,
+                    supportingText = fieldErrorMessage?.let { message -> { Text(message) } },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -541,6 +551,8 @@ private fun FoodEntryDialog(
                         label = { Text("Khẩu phần") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
+                        isError = fieldErrorMessage != null,
+                        supportingText = fieldErrorMessage?.let { message -> { Text(message) } },
                     )
                     Box {
                         AssistChip(
@@ -573,7 +585,7 @@ private fun FoodEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Tổng năng lượng của khẩu phần (kcal)") },
                     supportingText = {
-                        Text(
+                        Text(fieldErrorMessage ?:
                             if (portionChangedNeedsCalorieReview) {
                                 "Bạn đã thay đổi khẩu phần; hãy kiểm tra lại tổng kcal (ứng dụng không tự quy đổi)."
                             } else {
@@ -581,6 +593,7 @@ private fun FoodEntryDialog(
                             },
                         )
                     },
+                    isError = fieldErrorMessage != null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                 )
@@ -610,6 +623,7 @@ private fun FoodEntryDialog(
                     label = { Text("Thời điểm dùng") },
                     supportingText = { Text("dd/MM/yyyy HH:mm · giờ địa phương") },
                     singleLine = true,
+                    isError = fieldErrorMessage != null,
                 )
                 validationMessage?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)

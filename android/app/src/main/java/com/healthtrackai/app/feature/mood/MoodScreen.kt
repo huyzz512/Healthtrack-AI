@@ -39,11 +39,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,8 +86,11 @@ fun MoodScreen(
     onEvent: (MoodUiEvent) -> Unit,
     onBack: () -> Unit = {},
 ) {
+    val snackbarHost = remember { SnackbarHostState() }
+    LaunchedEffect(state.statusMessage) { state.statusMessage?.let { snackbarHost.showSnackbar(it) } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text("Tâm trạng", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -354,6 +361,9 @@ private fun MoodEntryContent(
             selectedMood = state.selectedMood,
             onSelect = { onEvent(MoodUiEvent.SelectMood(it)) },
         )
+        state.errorMessage?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         state.validationMessage?.let { message ->
             Text(
                 text = message,
@@ -371,9 +381,10 @@ private fun MoodEntryContent(
             minLines = 3,
             maxLines = 5,
             shape = RoundedCornerShape(18.dp),
+            isError = state.errorMessage != null,
             supportingText = {
                 Text(
-                    "$noteCodePoints / 1000 ký tự · để trống sẽ xóa ghi chú khi cập nhật",
+                    state.errorMessage ?: "$noteCodePoints / 1000 ký tự · để trống sẽ xóa ghi chú khi cập nhật",
                     color = if (noteCodePoints > 1000) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },

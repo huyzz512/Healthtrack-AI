@@ -48,11 +48,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,8 +100,11 @@ fun VitalsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val snackbarHost = remember { SnackbarHostState() }
+    LaunchedEffect(state.statusMessage) { state.statusMessage?.let { snackbarHost.showSnackbar(it) } }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text("Dấu hiệu sinh tồn") },
@@ -546,12 +553,12 @@ private fun VitalEditorDialog(
                     Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
                     Text(formatMeasuredAt(draft.measuredAt), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FieldError(fieldErrors["measuredAt"])
+                FieldError(fieldErrors["measuredAt"] ?: errorMessage)
                 VitalInput(
                     label = "Nhịp tim",
                     unit = "bpm",
                     value = draft.heartRateBpm,
-                    error = fieldErrors["heartRateBpm"],
+                    error = fieldErrors["heartRateBpm"] ?: errorMessage,
                     keyboardType = KeyboardType.Number,
                     onValueChange = { onDraftChange(draft.copy(heartRateBpm = it)) },
                 )
@@ -560,7 +567,7 @@ private fun VitalEditorDialog(
                         label = "Tâm thu",
                         unit = "mmHg",
                         value = draft.systolicMmHg,
-                        error = fieldErrors["systolicMmHg"],
+                        error = fieldErrors["systolicMmHg"] ?: errorMessage,
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                         onValueChange = { onDraftChange(draft.copy(systolicMmHg = it)) },
@@ -569,7 +576,7 @@ private fun VitalEditorDialog(
                         label = "Tâm trương",
                         unit = "mmHg",
                         value = draft.diastolicMmHg,
-                        error = fieldErrors["diastolicMmHg"],
+                        error = fieldErrors["diastolicMmHg"] ?: errorMessage,
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                         onValueChange = { onDraftChange(draft.copy(diastolicMmHg = it)) },
@@ -579,7 +586,7 @@ private fun VitalEditorDialog(
                     label = "Nhiệt độ cơ thể",
                     unit = "°C",
                     value = draft.bodyTemperatureCelsius,
-                    error = fieldErrors["bodyTemperatureCelsius"],
+                    error = fieldErrors["bodyTemperatureCelsius"] ?: errorMessage,
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(bodyTemperatureCelsius = it)) },
                 )
@@ -587,7 +594,7 @@ private fun VitalEditorDialog(
                     label = "Nhịp thở",
                     unit = "lần/phút",
                     value = draft.respiratoryRatePerMin,
-                    error = fieldErrors["respiratoryRatePerMin"],
+                    error = fieldErrors["respiratoryRatePerMin"] ?: errorMessage,
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(respiratoryRatePerMin = it)) },
                 )
@@ -595,7 +602,7 @@ private fun VitalEditorDialog(
                     label = "SpO₂",
                     unit = "%",
                     value = draft.oxygenSaturationPercent,
-                    error = fieldErrors["oxygenSaturationPercent"],
+                    error = fieldErrors["oxygenSaturationPercent"] ?: errorMessage,
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(oxygenSaturationPercent = it)) },
                 )

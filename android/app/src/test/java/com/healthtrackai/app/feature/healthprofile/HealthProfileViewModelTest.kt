@@ -10,12 +10,91 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HealthProfileViewModelTest {
+    @Test
+    fun allStandardBloodTypesPassClientValidation() {
+        HEALTH_PROFILE_BLOOD_TYPES.forEach { bloodType ->
+            val errors = validateHealthProfileDraft(
+                HealthProfileDraft(bloodType = bloodType, bloodTypeChanged = true),
+                java.time.LocalDate.of(2026, 12, 4),
+            )
+            assertFalse("$bloodType should be accepted", errors.containsKey("bloodType"))
+        }
+    }
+
+    @Test
+    fun invalidBloodTypeDatesAndNotesAreBlockedBeforeRepositoryCall() = runHealthProfileTest {
+        val repository = FakeHealthProfileRepository(listOf(profile(version = 1, sex = "FEMALE")))
+        val viewModel = HealthProfileViewModel(repository, ServerTimeProvider())
+        advanceUntilIdle()
+
+        val original = requireNotNull(viewModel.uiState.value.draft)
+        viewModel.updateDraft(
+            original.copy(
+                bloodType = "A",
+                bloodTypeChanged = true,
+                birthDate = "2024-02-30",
+                notes = "x".repeat(1_001),
+                currentMedications = listOf(
+                    HealthProfileMedicationDraft(name = "Medicine", startDate = "2025-02-01", endDate = "2025-01-01"),
+                ),
+            ),
+        )
+        assertTrue(viewModel.uiState.value.isDirty)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(setOf("bloodType", "birthDate", "notes", "medication:${viewModel.uiState.value.draft!!.currentMedications.single().key}.endDate"), viewModel.uiState.value.fieldErrors.keys)
+        assertTrue(repository.updateRequests.isEmpty())
+    }
+
+    @Test
+    fun standardBloodTypeAndEmptyRowsSaveWithoutSendingBlankEntries() = runHealthProfileTest {
+        val repository = FakeHealthProfileRepository(listOf(profile(version = 4, sex = "FEMALE")))
+        val viewModel = HealthProfileViewModel(repository, ServerTimeProvider())
+        advanceUntilIdle()
+        val emptyNamed = HealthProfileEntryDraft()
+        val emptyMedication = HealthProfileMedicationDraft()
+        viewModel.updateDraft(
+            requireNotNull(viewModel.uiState.value.draft).copy(
+                bloodType = "AB-",
+                bloodTypeChanged = true,
+                allergies = listOf(emptyNamed),
+                medicalHistory = listOf(emptyNamed.copy(key = "history")),
+                currentMedications = listOf(emptyMedication),
+            ),
+        )
+        viewModel.save()
+        advanceUntilIdle()
+
+        val request = repository.updateRequests.single()
+        assertEquals("AB-", request.bloodType)
+        assertTrue(request.allergies.isEmpty())
+        assertTrue(request.medicalHistory.isEmpty())
+        assertTrue(request.currentMedications.isEmpty())
+        assertFalse(viewModel.uiState.value.isDirty)
+    }
+
+    @Test
+    fun legacyBloodValueCanBePreservedUntilUserSelectsAStandardOption() = runHealthProfileTest {
+        val legacyProfile = profile(version = 1, sex = "FEMALE").copy(bloodType = "A")
+        val repository = FakeHealthProfileRepository(listOf(legacyProfile))
+        val viewModel = HealthProfileViewModel(repository, ServerTimeProvider())
+        advanceUntilIdle()
+        viewModel.updateDraft(requireNotNull(viewModel.uiState.value.draft).copy(notes = "Updated note"))
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals("A", repository.updateRequests.single().bloodType)
+        assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+    }
+
     @Test
     fun unknownSexIsSafeAndUnchangedUnknownEnumIsOmittedFromPatch() = runHealthProfileTest {
         val unknownProfile = profile(version = 3, sex = "FUTURE_SEX")
