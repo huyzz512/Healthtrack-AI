@@ -2,7 +2,43 @@
 
 ## Current stage
 
+Published integration baseline — **2026-12-05, source `32aaf57`**:
+
+- Backend lint/typecheck/build, OpenAPI drift, real database health/Swagger,
+  Prisma validation, all six applied migrations and zero schema drift: PASS.
+- 203 Jest + 114 PostgreSQL/real-storage tests: **317 PASS**, no skipped tests.
+  Real AppModule JWT readiness also passes with local optional registration.
+- Hosted [CI run 47356994771](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47356994771)
+  on the same SHA: Android build/unit tests/lint PASS; Backend audit FAIL.
+  Hosted OpenAPI/health/PostgreSQL steps were SKIPPED after that audit failure.
+  Local audit independently reports critical `cross-spawn@7.0.6`; dependency
+  review/remediation is required before security/CI closure.
+- Fresh-session device E2E, medical-file UI, offline retries/account isolation,
+  API 31+/33+ notification permissions, reboot and Doze remain NOT VERIFIED in
+  this verification. Earlier partial device evidence is retained below.
+- Backend Phases 2–5, CCR-007, JWT fix `24a9ae3`, merge `96cdc96` and subsequent
+  Android changes are published in Git history through `32aaf57`. Old statements
+  about uncommitted work describe the historical verification dates only.
+
+See the [verification report](../development/integration-verification-32aaf57.md)
+and [Android E2E handoff checklist](../development/android-e2e-handoff-32aaf57.md).
+This latest record supersedes older hosted-CI/publication uncertainty below; it
+does not change contract approvals or imply joint device acceptance.
+
 Foundation v0.1 — **COMPLETE AND VERIFIED — 2026-11-20**.
+
+Phase 6 / UC-14 — **BACKEND IMPLEMENTED; ANDROID/JOINT ACCEPTANCE PENDING — 2026-12-05**.
+The [proposal package](../development/phase-6-proposal.md) traces the approved BA
+and defines six imported types, foreground one-way sync, consent, bounded
+history/reconciliation and read-only source-aware storage. CCR-008, DB-P6-001 and
+ADR-009 are approved: the user confirmed both owners' review, including local
+migration. Backend adds nine operations and six private tables; the local additive
+migration is applied, seven migrations are current and Prisma reports zero drift.
+236 Jest + 29 Phase 6 PostgreSQL + 114 existing PostgreSQL/storage tests: **379 PASS**.
+All 28 old local tables retain their counts and fingerprints. See the
+[Phase 6 handoff](../development/backend-phase-6-handoff.md) for evidence and
+Android tasks. Android implementation/device, hosted CI for this working tree and
+joint acceptance remain NOT VERIFIED. The dependency audit blocker remains open.
 
 Backend Phase 1 — **IMPLEMENTED: Backend integration candidate — 2026-11-25**.
 Backend implementation is assigned to this workstream; Android is owned by the
@@ -70,8 +106,10 @@ status does not claim that UC-01–UC-20 are complete.
 
 CCR-002 Android review and joint acceptance remain open. The Android changes do
 not alter the shared contract or Backend implementation. Device review of
-notification permissions/exact alarms and hosted CI for the later phases remain
-pending. The user's Android prompts 1–9 cover this client scope; they do not
+notification permissions/exact alarms remains pending. Android hosted build,
+unit tests and lint now pass on `32aaf57`; Backend hosted integration steps are
+blocked by the audit failure recorded above. The user's Android prompts 1–9
+cover this client scope; they do not
 indicate completion of every product use case.
 
 ### Android prompt implementation status (2026-12-04)
@@ -121,7 +159,8 @@ The source DOCX remains outside the repository and should be archived in the pro
 - Foundation v0.1 has no outstanding in-scope work.
 - Backend Phase 1 endpoints, transaction adapters, tests and generated OpenAPI
   implemented under the user's follow-up instruction. Handoff fixtures and
-  CCR-002 document the candidate. Android integration/review remains pending.
+  CCR-002 document the candidate. Android integration exists; review and joint
+  runtime acceptance remain pending.
 - Backend Phase 2 implementation and local additive migration are complete;
   CCR-003/OpenAPI/fixtures and the handoff support collaborator integration.
 - Backend Phase 3 code, generated contract, fixtures, additive local migration
@@ -137,18 +176,26 @@ The source DOCX remains outside the repository and should be archived in the pro
 ## Blockers
 
 - No Foundation blocker; OQ-012 was resolved by CCR-001 and D-026.
+- Current integration security/CI closure: local production audit FAIL for
+  `cross-spawn@7.0.6`; hosted Backend job fails at audit, leaving the later
+  integration steps skipped. Android hosted build/test/lint PASS on `32aaf57`.
+  Resolve through dependency review without weakening the audit gate.
 - Phase 1 joint acceptance: Android review of CCR-002 and integration evidence
   are pending. Real OTP delivery needs OQ-002 provider selection; tests use mocks.
-- Phase 2 joint acceptance: Android review/integration and hosted CI evidence
-  remain pending. OQ-005 physical retention/abandoned-object maintenance is open;
+- Phase 2 joint acceptance: Android review/device acceptance and hosted Backend
+  integration evidence remain pending. OQ-005 physical retention/abandoned-object
+  maintenance is open;
   the candidate performs soft delete and identical-byte recovery, with no purge.
-- Phase 3 joint runtime acceptance: Android/device evidence and hosted CI
-  execution are NOT VERIFIED. Proposal/schema approvals are complete.
+- Phase 3 joint runtime acceptance: full Android/device evidence is NOT VERIFIED;
+  hosted Backend integration was skipped after audit failure. Proposal/schema
+  approvals are complete.
 - Phase 4 joint runtime acceptance: Android/device notification/permission and
-  scheduling evidence plus hosted CI are NOT VERIFIED. Contract/schema approvals
+  scheduling evidence are NOT VERIFIED; hosted Backend integration was skipped.
+  Contract/schema approvals
   are complete, including the explicit UC-10 lead=0 conflict resolution.
 - Phase 5 joint runtime acceptance: Android/device/offline/chart evidence and
-  hosted CI are NOT VERIFIED. Contract/schema approvals are complete. OQ-008
+  hosted Backend integration are NOT VERIFIED (hosted steps skipped at audit).
+  Contract/schema approvals are complete. OQ-008
   food provider remains deferred; manual input is implemented.
 - The approved v0.2 source was located in Downloads and UC-01/UC-02 were reviewed;
   its checksum and traceability are recorded in the Backend Phase 1 plan.
@@ -183,8 +230,9 @@ verification passes 9 Auth, 23 Phase 2 and 28 Phase 3 tests: 194 tests total.
 All four migrations are applied locally, Prisma diff is empty and migration
 tests preserve legacy readings/nulls/provenance/microsecond timestamps. Generated
 OpenAPI/fixtures and the handoff describe the approved Phase 3 contract.
-Android/device and hosted CI are NOT VERIFIED. Working-tree changes remain
-uncommitted and unpushed; no dependency or Android implementation was changed.
+Android/device and hosted CI were NOT VERIFIED at that verification date. The
+then-uncommitted Backend work is now published through the Git history recorded
+above; no dependency or Android implementation was changed by that Backend run.
 
 ## Backend Phase 4 verification (local, 2026-11-30)
 
@@ -194,8 +242,8 @@ Five migrations are applied locally, Prisma diff is empty, OpenAPI drift and
 real health/Swagger checks pass. Legacy preservation, effective schedule
 revisions, offline reports, IANA/DST/day boundaries, exact water totals and
 ownership/privacy are tested. See the Phase 4 report for full evidence and
-limits. Android/device and hosted CI remain NOT VERIFIED. All Phase 2/3/4
-working-tree changes remain uncommitted and unpushed.
+limits. Android/device and hosted CI were NOT VERIFIED at that date. The Phase
+2/3/4 changes were subsequently committed and pushed; see the current record.
 
 ## Backend Phase 5 verification (local, 2026-11-30)
 
@@ -204,9 +252,10 @@ verification passes 9 Auth + 23 Phase 2 + 28 Phase 3 + 24 Phase 4 + 22 Phase 5
 tests: 286 total. Six migrations are applied locally, Prisma diff is empty,
 OpenAPI drift and real health/Swagger checks pass. Food/mood preservation,
 exact decimal/local-day totals, descriptive trends, offline retry/CAS and private
-ownership are tested. Android/device and hosted CI remain NOT VERIFIED. See
+ownership are tested. Android/device and hosted CI were NOT VERIFIED at that date. See
 the Phase 5 report for commands, retained schemas and limitations. No commit/push,
-dependency change or Android implementation edit was performed.
+dependency change or Android implementation edit was performed during that run;
+publication has since occurred as recorded above.
 
 ## Android verification (local, 2026-12-04)
 
@@ -231,4 +280,3 @@ Both available devices report API 28; exact-alarm behavior on API 31+, Doze,
 reboot, and account-switch behavior are NOT VERIFIED. The Today FAB overlap at
 font scale 2.0 was removed; the full screenshot matrix and checks at 320dp,
 font scale 2.0, and both navigation modes remain NOT VERIFIED.
-

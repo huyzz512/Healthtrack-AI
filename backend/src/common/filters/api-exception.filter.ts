@@ -29,7 +29,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const request = context.getRequest<RequestWithId>();
     const response = context.getResponse<Response>();
     const traceId = request.requestId ?? randomUUID();
-    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries)(?:\/|$)/.test(request.path);
+    // Express can trim req.path while traversing mounted middleware, including
+    // unmatched routes. Use the original path so private suffixes stay redacted.
+    const requestPath = (request.originalUrl ?? request.path).split('?')[0]!;
+    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync)(?:\/|$)/i.test(requestPath);
     if (privateResource) response.setHeader('Cache-Control', 'no-store');
     const parserType = exception && typeof exception === 'object' && 'type' in exception ? exception.type : null;
     const status =
@@ -53,8 +56,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       method: request.method,
       // Query strings may contain secrets even when an endpoint rejects them.
       path: privateResource
-        ? request.path.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries))\/.*$/, '$1/:id')
-        : request.path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id'),
+        ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync))\/.*$/i, '$1/:id')
+        : requestPath.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id'),
       status,
       traceId,
     });

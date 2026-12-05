@@ -10,3 +10,10 @@ Project documentation is organized by governance, architecture, API, database, d
 - `governance/` — ownership, decisions, contract changes, status, and Foundation acceptance.
 - `security/` — Foundation security and privacy baseline.
 
+Current integration evidence: [Backend verification at `32aaf57`](development/integration-verification-32aaf57.md)
+and [Android E2E handoff checklist](development/android-e2e-handoff-32aaf57.md).
+
+Approved scope: [Phase 6 — Health Connect / UC-14](development/phase-6-proposal.md),
+with CCR-008, DB-P6-001 and ADR-009. The user confirmed both owners' approval,
+including local migration. See the [Backend Phase 6 handoff](development/backend-phase-6-handoff.md)
+for implementation, verification and Android acceptance work remaining.

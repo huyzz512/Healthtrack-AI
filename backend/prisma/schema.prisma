@@ -184,6 +184,7 @@ model User {
   foodEntries         FoodEntry[]
   moodEntries         MoodEntry[]
   syncRecords         HealthSyncRecord[]
+  syncConnections     HealthSyncConnection[]
   waterIntakeLogs     WaterIntakeLog[]
   activityGoals       ActivityGoal[]
   workoutSessions     WorkoutSession[]
@@ -586,6 +587,149 @@ model HealthSyncRecord {
   @@unique([userId, sourceType, sourceRecordId])
   @@index([userId, createdAt])
   @@map("health_sync_records")
+}
+
+model HealthSyncConnection {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  userId               String                   @db.Uuid
+  installationId       String                   @db.Uuid
+  status               String                   @default("ACTIVE") @db.VarChar(20)
+  version              Int                      @default(1)
+  allowedDataTypes     Json
+  consentPolicyVersion String                   @db.VarChar(64)
+  consentRecordedAt    DateTime                 @db.Timestamptz(6)
+  creationKey          String                   @db.Uuid
+  creationDigest       String                   @db.Char(64)
+  createdAt            DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime                 @updatedAt @db.Timestamptz(6)
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  events               HealthSyncConsentEvent[]
+  streams              HealthSyncStream[]
+
+  @@unique([id, userId])
+  @@unique([userId, creationKey])
+  @@index([userId, createdAt])
+  @@map("health_sync_connections")
+}
+
+model HealthSyncConsentEvent {
+  id                   String               @id @default(uuid()) @db.Uuid
+  userId               String               @db.Uuid
+  connectionId         String               @db.Uuid
+  connectionVersion    Int
+  allowedDataTypes     Json
+  status               String               @db.VarChar(20)
+  consentPolicyVersion String               @db.VarChar(64)
+  recordedAt           DateTime             @db.Timestamptz(6)
+  connection           HealthSyncConnection @relation(fields: [connectionId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([connectionId, connectionVersion])
+  @@map("health_sync_consent_events")
+}
+
+model HealthSyncStream {
+  id                      String                     @id @default(uuid()) @db.Uuid
+  userId                  String                     @db.Uuid
+  connectionId            String                     @db.Uuid
+  recordType              String                     @db.VarChar(20)
+  nextSequence            BigInt                     @default(1)
+  latestOutcomes          Json?
+  lastAcknowledgedBatchAt DateTime?                  @db.Timestamptz(6)
+  lastCompletedSnapshotAt DateTime?                  @db.Timestamptz(6)
+  coverageState           String                     @default("NEVER_SYNCED") @db.VarChar(30)
+  verifiedFromNs          Decimal?                   @db.Decimal(30, 0)
+  verifiedToNs            Decimal?                   @db.Decimal(30, 0)
+  connection              HealthSyncConnection       @relation(fields: [connectionId, userId], references: [id, userId], onDelete: Restrict)
+  batches                 HealthSyncBatch[]
+  records                 HealthSyncImportedRecord[]
+  snapshots               HealthSyncReconciliation[]
+
+  @@unique([connectionId, recordType])
+  @@unique([id, userId, connectionId, recordType])
+  @@map("health_sync_streams")
+}
+
+model HealthSyncBatch {
+  id                String                    @id @default(uuid()) @db.Uuid
+  userId            String                    @db.Uuid
+  connectionId      String                    @db.Uuid
+  streamId          String                    @db.Uuid
+  recordType        String                    @db.VarChar(20)
+  idempotencyKey    String                    @db.Uuid
+  sequence          BigInt
+  requestDigest     String                    @db.Char(64)
+  connectionVersion Int
+  snapshotId        String?                   @db.Uuid
+  receipt           Json
+  processedAt       DateTime                  @db.Timestamptz(6)
+  stream            HealthSyncStream          @relation(fields: [streamId, userId, connectionId, recordType], references: [id, userId, connectionId, recordType], onDelete: Restrict)
+  snapshot          HealthSyncReconciliation? @relation(fields: [snapshotId, streamId, userId, connectionId, recordType], references: [id, streamId, userId, connectionId, recordType], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([connectionId, idempotencyKey])
+  @@unique([streamId, sequence])
+  @@index([userId, connectionId, processedAt])
+  @@map("health_sync_batches")
+}
+
+model HealthSyncImportedRecord {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  userId              String                    @db.Uuid
+  connectionId        String                    @db.Uuid
+  streamId            String                    @db.Uuid
+  recordType          String                    @db.VarChar(20)
+  sourceRecordId      String                    @db.VarChar(255)
+  sourceApp           String?                   @db.VarChar(255)
+  sourceDeviceType    Int?
+  sourceModifiedNs    Decimal?                  @db.Decimal(30, 0)
+  eventStartNs        Decimal?                  @db.Decimal(30, 0)
+  eventEndNs          Decimal?                  @db.Decimal(30, 0)
+  payload             Json?
+  payloadDigest       String?                   @db.Char(64)
+  version             Int                       @default(1)
+  lastAppliedSequence BigInt
+  lastSeenSnapshotId  String?                   @db.Uuid
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                  @updatedAt @db.Timestamptz(6)
+  lastVerifiedAt      DateTime?                 @db.Timestamptz(6)
+  deletedAt           DateTime?                 @db.Timestamptz(6)
+  deleteReason        String?                   @db.VarChar(30)
+  stream              HealthSyncStream          @relation(fields: [streamId, userId, connectionId, recordType], references: [id, userId, connectionId, recordType], onDelete: Restrict)
+  snapshot            HealthSyncReconciliation? @relation(fields: [lastSeenSnapshotId, streamId, userId, connectionId, recordType], references: [id, streamId, userId, connectionId, recordType], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([connectionId, recordType, sourceRecordId])
+  @@index([userId, connectionId, recordType, eventStartNs, id])
+  @@index([streamId, lastSeenSnapshotId, eventStartNs])
+  @@map("health_sync_imported_records")
+}
+
+model HealthSyncReconciliation {
+  id                     String                     @id @default(uuid()) @db.Uuid
+  userId                 String                     @db.Uuid
+  connectionId           String                     @db.Uuid
+  streamId               String                     @db.Uuid
+  recordType             String                     @db.VarChar(20)
+  scopeConnectionVersion Int
+  fromNs                 Decimal                    @db.Decimal(30, 0)
+  toNs                   Decimal                    @db.Decimal(30, 0)
+  state                  String                     @default("OPEN") @db.VarChar(20)
+  seenCount              Int                        @default(0)
+  rejectedCount          Int                        @default(0)
+  startSequence          BigInt
+  creationKey            String                     @db.Uuid
+  creationDigest         String                     @db.Char(64)
+  finalizationKey        String?                    @db.Uuid
+  finalizationDigest     String?                    @db.Char(64)
+  completionReceipt      Json?
+  createdAt              DateTime                   @default(now()) @db.Timestamptz(6)
+  finalizedAt            DateTime?                  @db.Timestamptz(6)
+  stream                 HealthSyncStream           @relation(fields: [streamId, userId, connectionId, recordType], references: [id, userId, connectionId, recordType], onDelete: Restrict)
+  batches                HealthSyncBatch[]
+  records                HealthSyncImportedRecord[]
+
+  @@unique([id, streamId, userId, connectionId, recordType])
+  @@unique([connectionId, creationKey])
+  @@unique([connectionId, finalizationKey])
+  @@map("health_sync_reconciliations")
 }
 
 model ActivityGoal {

@@ -8,16 +8,22 @@ import { API_PREFIX } from './common/constants/api.constants.js';
 import { addSwaggerExamples } from './documentation/swagger-examples.js';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
+import { healthSyncIngress } from './modules/health-sync/health-sync.ingress.js';
 
 export function configureApplication(
   app: INestApplication,
   logger: ConsoleLogger,
 ): OpenAPIObject {
   app.setGlobalPrefix(API_PREFIX);
-  // Register the larger profile parser first, then retain the pre-existing
-  // 100 KiB JSON cap for every other route. The adapter skips bodies already
+  // Register route-specific sync/profile parsers before the pre-existing
+  // 100 KiB JSON cap. The adapter skips bodies already
   // parsed by the matching parser. No new direct Express dependency is needed.
   const adapter = app.getHttpAdapter() as ExpressAdapter;
+  app.use(healthSyncIngress());
+  adapter.useBodyParser('json', false, {
+    limit: 1_048_576,
+    type: request => /^\/api\/v1\/health-sync(?:\/|\?|$)/i.test(request.url ?? '') && /^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? ''),
+  });
   adapter.useBodyParser('json', false, {
     limit: 256 * 1024,
     type: request => /^\/api\/v1\/health-profile\/?(?:\?|$)/.test(request.url ?? '') && /^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? ''),
@@ -42,7 +48,7 @@ export function configureApplication(
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('HealthTrack AI API')
-    .setDescription('Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only.')
+    .setDescription('Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending')
     .setVersion(process.env.APP_VERSION ?? 'foundation-v0.1')
     .addBearerAuth()
     .build();

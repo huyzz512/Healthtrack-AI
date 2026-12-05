@@ -1,5 +1,22 @@
 # Contract changelog
 
+## CCR-008 Health Connect import/sync — approved 2026-12-05
+
+- The user confirmed Backend/Android approval of CCR-008, DB-P6-001 and ADR-009,
+  including creation and application of the additive migration locally.
+- Nine private operations: connections, consent updates/status, batches,
+  reconciliation start/complete, imported record lists/details. Six typed payloads
+  preserve source metadata, units, complete samples/stages and nanosecond instants.
+- Owner/connection/type identity, consent/version fencing, atomic stream sequences
+  and immutable receipts handle retries, edits, source tombstones and lost ACKs.
+  Complete bounded snapshots alone can mark comparable missing rows absent.
+- One active connection/account; historical imports retained on disconnect. No
+  projection into manual metrics, invented BMI or raw overlapping-source totals.
+- New error HEALTH_SYNC_RATE_LIMITED, 60 account mutations/minute including retries,
+  1 MiB batch, 512 KiB record and bounded local ingress. No dependency change.
+- Generated OpenAPI and synthetic fixtures accompany the Backend implementation;
+  Android/device acceptance and hosted CI are verified separately.
+
 ## Foundation v0.1 — released 2026-11-20
 
 - Established `/api/v1` root, response envelopes, trace identifiers, HTTP status semantics, initial error codes, shared enums, UTC/local-date rules, and explicit units.

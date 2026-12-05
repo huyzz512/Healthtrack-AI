@@ -110,6 +110,9 @@ jobs:
       - name: Verify Phase 5 nutrition, mood, daily aggregates and migrations
         run: npm run test:phase5:integration
 
+      - name: Verify Phase 6 Health Connect consent, receipts, reconciliation and migration preservation
+        run: npm run test:phase6:integration
+
   android:
     name: Android build, tests, and lint
     runs-on: ubuntu-latest

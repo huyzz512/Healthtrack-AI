@@ -1,0 +1,33 @@
+{
+  "policy": "health-connect-upload-v1",
+  "sourceApp": "example.synthetic.healthsource",
+  "sourceModifiedAt": "2026-12-01T04:00:00.123456789Z",
+  "from": "2026-12-01T00:00:00Z",
+  "to": "2026-12-02T00:00:00Z",
+  "payloads": {
+    "STEPS": {"startTime":"2026-12-01T03:00:00.123456789Z","endTime":"2026-12-01T03:01:00.987654321Z","count":1234},
+    "HEART_RATE": {"startTime":"2026-12-01T03:00:00.123456789Z","endTime":"2026-12-01T03:01:00.987654321Z","samples":[{"time":"2026-12-01T03:00:00.123456789Z","bpm":0},{"time":"2026-12-01T03:00:00.123456790Z","bpm":75},{"time":"2026-12-01T03:01:00.987654321Z","bpm":1000}]},
+    "SLEEP": {"startTime":"2026-12-01T03:00:00.123456789Z","endTime":"2026-12-01T03:01:00.987654321Z","stages":[{"startTime":"2026-12-01T03:00:00.123456789Z","endTime":"2026-12-01T03:01:00.987654321Z","stageCode":2147483647}]},
+    "EXERCISE": {"startTime":"2026-12-01T03:00:00.123456789Z","endTime":"2026-12-01T03:01:00.987654321Z","exerciseTypeCode":2147483647},
+    "WEIGHT": {"time":"2026-12-01T03:00:00.123456789Z","weightKg":68.5123456789},
+    "HEIGHT": {"time":"2026-12-01T03:00:00.123456790Z","heightCm":172.123456789}
+  },
+  "outcomes": ["APPLIED","UNCHANGED","DELETED","ALREADY_DELETED","STALE","REJECTED"],
+  "newErrors": ["HEALTH_SYNC_RATE_LIMITED"],
+  "connectionCreate": {"installationId":"60000000-0000-4000-8000-000000000001","allowedDataTypes":["WEIGHT","HEIGHT"],"consentPolicyVersion":"health-connect-upload-v1"},
+  "connection": {"data":{
+    "id":"60000000-0000-4000-8000-000000000010","installationId":"60000000-0000-4000-8000-000000000001","status":"ACTIVE","version":1,
+    "allowedDataTypes":["HEIGHT","WEIGHT"],"consentPolicyVersion":"health-connect-upload-v1","consentRecordedAt":"2026-12-05T12:00:00.000Z","createdAt":"2026-12-05T12:00:00.000Z","updatedAt":"2026-12-05T12:00:00.000Z"
+  }},
+  "receipt": {"data":{
+    "batchId":"60000000-0000-4000-8000-000000000011","sequence":1,"nextSequence":2,"processedAt":"2026-12-05T12:00:00.000Z",
+    "counts":{"applied":1,"unchanged":0,"deleted":0,"alreadyDeleted":0,"stale":0,"rejected":0},
+    "results":[{"changeId":"60000000-0000-4000-8000-000000000002","outcome":"APPLIED","resourceId":"60000000-0000-4000-8000-000000000012","errorCode":null}]
+  }},
+  "snapshot": {"data":{
+    "snapshotId":"60000000-0000-4000-8000-000000000013","recordType":"WEIGHT","connectionVersion":1,"from":"2026-12-01T00:00:00.000000000Z","to":"2026-12-02T00:00:00.000000000Z","startSequence":1,"createdAt":"2026-12-05T12:00:00.000Z"
+  }},
+  "snapshotResult": {"data":{
+    "snapshotId":"60000000-0000-4000-8000-000000000013","state":"COMPLETED","observedRecordCount":1,"absentCount":0,"finalizedAt":"2026-12-05T12:00:00.000Z"
+  }}
+}

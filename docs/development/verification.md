@@ -2,6 +2,17 @@
 
 Foundation changes are accepted only when the affected checks below pass without disabled tests or weakened expectations.
 
+Latest integration baseline: [verification of source `32aaf57`, 2026-12-05](integration-verification-32aaf57.md).
+Local Backend functional checks pass (317 automated tests); production dependency
+audit fails. Hosted Android build/test/lint pass on the same commit, while hosted
+Backend integration steps are skipped after the audit failure. Device acceptance
+uses the [Android E2E handoff checklist](android-e2e-handoff-32aaf57.md).
+
+Phase 6 working tree (2026-12-05): [Backend handoff](backend-phase-6-handoff.md).
+236 Jest + 143 PostgreSQL/storage tests = 379 PASS; local migration applied with
+zero drift and unchanged fingerprints of all 28 old tables. Dependency audit
+still fails; Android/device and hosted CI for this change remain NOT VERIFIED.
+
 ## Static and generated contract
 
 From `backend/` with `DATABASE_URL` set:
@@ -28,6 +39,7 @@ npm exec prisma migrate deploy
 npm exec prisma migrate status
 npm run integration:verify
 npm run storage:verify
+npm run test:phase6:integration
 ```
 
 The integration check boots the real application, queries PostgreSQL through the health endpoint, and loads Swagger. Storage verification creates a temporary object in the private local bucket, reads it, and deletes it in a `finally` block.

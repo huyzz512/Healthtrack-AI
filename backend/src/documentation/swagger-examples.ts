@@ -2,6 +2,14 @@ import type { OpenAPIObject, ParameterObject, RequestBodyObject } from '@nestjs/
 
 // Synthetic documentation examples only; never store local credentials here.
 const bodyExamples: Record<string, unknown> = {
+  SyncConnectionCreateDto: { installationId: '60000000-0000-4000-8000-000000000001', allowedDataTypes: ['WEIGHT', 'HEIGHT'], consentPolicyVersion: 'health-connect-upload-v1' },
+  SyncConnectionPatchDto: { expectedVersion: 1, status: 'DISCONNECTED' },
+  SyncBatchDto: { recordType: 'WEIGHT', connectionVersion: 1, sequence: 1, snapshotId: null, changes: [{
+    changeId: '60000000-0000-4000-8000-000000000002', operation: 'UPSERT', sourceRecordId: 'synthetic-weight-001', sourceApp: 'example.synthetic.healthsource', sourceDeviceType: null,
+    sourceModifiedAt: '2026-12-01T04:00:00.123456789Z', payload: { time: '2026-12-01T03:00:00.123456789Z', weightKg: 68.5123456789 },
+  }] },
+  SyncSnapshotCreateDto: { recordType: 'WEIGHT', connectionVersion: 1, from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' },
+  SyncSnapshotCompleteDto: { connectionVersion: 1, expectedNextSequence: 2, action: 'COMPLETE', observedRecordCount: 1 },
   "RegisterDto": {
     "email": "person@example.test",
     "fullName": "Test Person",
@@ -217,6 +225,7 @@ export function addSwaggerExamples(document: OpenAPIObject): void {
       const operation = item[method];
       if (!operation) continue;
       const notes = ['Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.'];
+      if (path.includes('/health-sync/')) notes.push('CCR-008: source times preserve nanoseconds. Read all SDK pages before COMPLETE; a batch ACK alone is not completed sync. Use status.nextSequence and current connection.version. Read APIs are source-aware and do not project dashboard totals.');
       if (path.includes('/auth/')) notes.push('Thay các giá trị REPLACE_WITH bằng dữ liệu thật từ phiên test. OTP mock không gửi/hiển thị mã; mã 123456 chỉ minh họa, không phải mã dùng chung.');
       if (path.includes('{id}')) notes.push('id: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key.');
       for (const entry of operation.parameters ?? []) {

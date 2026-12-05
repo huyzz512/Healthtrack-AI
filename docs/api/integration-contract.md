@@ -129,6 +129,21 @@ Android branches on HTTP status and `error.code`; it does not parse messages for
 
 Use 200, 201, and 204 for successful operations; 400 invalid request, 401 unauthenticated, 403 unauthorized, 404 not found, 409 conflict, 413 payload too large, 422 business validation, 429 rate limit, 500 unexpected server error, and 503 unavailable dependency.
 
+## Phase 6 approved addition — 2026-12-05
+
+The user confirmed both owners' approval of
+[CCR-008](../governance/contract-changes/CCR-008-health-connect-sync.md),
+[DB-P6-001](../database/proposals/DB-P6-001-health-connect-sync.md) and
+[ADR-009](../architecture/decisions/ADR-009-health-connect-import-store.md),
+including migration creation/application locally. Nine private operations implement
+consent, one active connection, ordered batches/receipts, source updates/deletes,
+bounded reconciliation and read-only imported records. Protocol types:
+STEPS | HEART_RATE | SLEEP | EXERCISE | WEIGHT | HEIGHT. DataSource is unchanged.
+Only these new source-time fields accept UTC fractions up to nine digits and
+return nine digits; existing endpoint precision remains unchanged. New error:
+HEALTH_SYNC_RATE_LIMITED. Synthetic fixtures: `backend/test/fixtures/phase6-contract.json`.
+Android implementation/device and joint acceptance remain NOT VERIFIED.
+
 ## Foundation error codes
 
 ```text
@@ -146,6 +161,7 @@ HEALTH_METRIC_INVALID
 HEALTH_SYNC_DUPLICATE
 HEALTH_SYNC_REJECTED
 HEALTH_CONNECT_CONSENT_REQUIRED
+HEALTH_SYNC_RATE_LIMITED
 AI_CONSENT_REQUIRED
 AI_PROVIDER_UNAVAILABLE
 REMINDER_INVALID_SCHEDULE
@@ -232,9 +248,20 @@ Database unavailability returns HTTP 503 using the error envelope.
 
 ## Health Connect boundary
 
-Android owns availability, permissions, reads, mapping, local cache, WorkManager, retry, and device integration. Backend owns authorization, validation, deduplication, idempotency, and persistence. Repeated sync of the same source record must not create duplicates.
+Android owns availability, permissions, reads, mapping, local cache, retry and
+device integration. Backend owns authorization, validation, deduplication,
+idempotency and persistence. CCR-008 authorizes foreground user-triggered sync;
+background/WorkManager reads and extended-history permissions are outside Phase 6.
 
-Final sync DTOs require a separate shared contract approval before UC-14 implementation.
+The approved [CCR-008 protocol](../governance/contract-changes/CCR-008-health-connect-sync.md)
+defines all nine operations, typed payloads, consent/version fencing, immutable
+receipts, source tombstones and safe snapshot finalization. Each stream is
+connection/type scoped. Raw overlapping sources remain separate; Phase 6 does
+not project imports into manual metrics or sum them as dashboard totals.
+Disconnect retains imported history and stops future uploads. Source provenance
+is client reported, not verified device evidence. Health Connect grants and
+Backend upload consent are separate. Android advances local encrypted
+checkpoints only after ACK and never equates a batch receipt with a complete read.
 
 ## Reminder boundary
 
@@ -259,4 +286,3 @@ Backend aggregates; Android renders. Missing data remains missing rather than be
 Android must safely handle unknown enum values. Removing/renaming fields, changing types/semantics, changing auth, errors, time, or units is breaking. Adding an optional field is non-breaking only after Android compatibility is confirmed.
 
 Foundation v0.1 is the initial released contract baseline. Later changes follow the contract-change process and changelog in `docs/governance/`.
-
