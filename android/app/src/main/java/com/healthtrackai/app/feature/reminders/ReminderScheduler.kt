@@ -121,7 +121,6 @@ class ReminderScheduler @Inject constructor(
         scheduledAt: Instant?,
         reminderVersion: Int?,
     ) {
-        ensureNotificationChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -145,7 +144,9 @@ class ReminderScheduler @Inject constructor(
         } catch (_: IOException) {
             false
         }
-        val notificationBuilder = Notification.Builder(context, CHANNEL_ID)
+        val vibrate = runCatching { notificationPreferences.vibrationEnabled(accountId, reminder.id) }.getOrDefault(true)
+        ensureNotificationChannel(vibrate)
+        val notificationBuilder = Notification.Builder(context, channelId(vibrate))
             .setSmallIcon(R.drawable.ic_stat_healthtrack)
             .setContentTitle(context.getString(R.string.notification_title))
             .setContentText(if (showDetails) "$typeLabel · ${reminder.title}" else typeLabel)
@@ -192,17 +193,20 @@ class ReminderScheduler @Inject constructor(
         ).build()
     }
 
-    private fun ensureNotificationChannel() {
+    private fun ensureNotificationChannel(vibrate: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
-            CHANNEL_ID,
+            channelId(vibrate),
             context.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = context.getString(R.string.notification_channel_description)
+            enableVibration(vibrate)
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
+
+    private fun channelId(vibrate: Boolean): String = if (vibrate) CHANNEL_ID else SILENT_CHANNEL_ID
 
     companion object {
         const val ACTION_FIRE = "com.healthtrackai.app.reminders.FIRE"
@@ -212,6 +216,7 @@ class ReminderScheduler @Inject constructor(
         const val EXTRA_REMINDER_VERSION = "reminderVersion"
         const val EXTRA_OCCURRENCE_STATUS = "occurrenceStatus"
         const val CHANNEL_ID = "healthtrack-reminders"
+        const val SILENT_CHANNEL_ID = "healthtrack-reminders-silent"
         const val ACTION_REPORT = "com.healthtrackai.app.reminders.REPORT_OCCURRENCE"
         private val ACTIONABLE_TYPES = setOf("MEDICATION", "APPOINTMENT")
     }

@@ -320,6 +320,14 @@ fun ProfileScreen(
                     }
                     InsetDivider()
                     ProfileAccessRow(
+                        "Cảnh báo theo dõi",
+                        "Ngưỡng do bạn tự cấu hình · thông tin tham khảo",
+                        Icons.Rounded.NotificationsActive,
+                    ) {
+                        onNavigate(FoundationFeature.SmartAlerts)
+                    }
+                    InsetDivider()
+                    ProfileAccessRow(
                         "Báo cáo sức khỏe",
                         FoundationFeature.Reports.availability()?.status?.label.orEmpty(),
                         Icons.Rounded.Assessment,
@@ -392,7 +400,7 @@ private fun ProfileMetricColumn(value: String, label: String, modifier: Modifier
     ) {
         Text(
             value,
-            fontSize = if (value.length > 10) 10.sp else 15.sp,
+            fontSize = if (value.length > 8) 10.sp else 15.sp,
             color = Teal,
             fontWeight = FontWeight.Bold,
             maxLines = 2,

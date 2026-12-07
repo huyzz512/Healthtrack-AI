@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -137,6 +139,7 @@ fun OverviewScreen(
     var previousServerWaterTotal by remember { mutableStateOf<Long?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     LaunchedEffect(reminderState?.waterSummary?.totalAmountMl, reminderState?.waterSummary?.targetAmountMl) {
         val total = reminderState?.waterSummary?.totalAmountMl
         val target = reminderState?.waterSummary?.targetAmountMl
@@ -155,6 +158,10 @@ fun OverviewScreen(
         }
     }
     val quickActions = listOfNotNull(
+        QuickAction("Nhắc lịch", Icons.Rounded.Alarm, Teal) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+            onNavigate(FoundationFeature.Reminders)
+        },
         if (onReminderEvent != null) {
             QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
@@ -191,7 +198,10 @@ fun OverviewScreen(
                 )
             }
             item {
-                AiInsightCard(onAskAi = { onNavigate(FoundationFeature.AiAssistant) })
+                AiInsightCard(
+                    largeText = largeText,
+                    onAskAi = { onNavigate(FoundationFeature.AiAssistant) },
+                )
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -521,17 +531,64 @@ private fun Header(
 }
 
 @Composable
-private fun AiInsightCard(onAskAi: () -> Unit) {
+private fun AiInsightCard(largeText: Boolean, onAskAi: () -> Unit) {
+    if (largeText) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(.85f),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Trợ lý HealthTrack AI",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        "Đã kết nối API",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal,
+                    )
+                }
+            }
+            Text(
+                "Trợ lý AI trả lời theo chính sách và consent bạn chọn. Câu trả lời có thể chưa sẵn sàng khi dịch vụ AI bị giới hạn.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+            TextButton(onClick = onAskAi, modifier = Modifier.align(Alignment.End)) {
+                Text("Chi tiết")
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant))).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(.85f), modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) } }
                 Text("Trợ lý HealthTrack AI", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(.85f)) { Text("Chưa khả dụng", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Teal, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(.85f)) { Text("Đã kết nối API", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Teal, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Chưa có API để tạo phân tích cá nhân hóa. Không có khuyến nghị tự động.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Trợ lý AI trả lời theo chính sách và consent bạn chọn. Câu trả lời có thể chưa sẵn sàng khi dịch vụ AI bị giới hạn.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             TextButton(onClick = onAskAi) { Text("Chi tiết", maxLines = 1) }
         }
     }

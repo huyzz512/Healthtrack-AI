@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,9 +18,21 @@ import com.healthtrackai.app.ui.theme.HealthPalette
 
 @Composable
 fun HealthScreenHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = HealthPalette.TextPrimary, maxLines = 1)
-        Text(subtitle, fontSize = 14.sp, color = HealthPalette.TextSecondary, maxLines = 2)
+        Text(
+            title,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            color = HealthPalette.TextPrimary,
+            maxLines = if (largeText) Int.MAX_VALUE else 1,
+        )
+        Text(
+            subtitle,
+            fontSize = 14.sp,
+            color = HealthPalette.TextSecondary,
+            maxLines = if (largeText) Int.MAX_VALUE else 2,
+        )
     }
 }
 

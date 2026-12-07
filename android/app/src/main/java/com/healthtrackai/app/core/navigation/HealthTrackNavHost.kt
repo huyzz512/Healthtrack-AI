@@ -22,6 +22,7 @@ fun HealthTrackNavHost(
     navController: NavHostController = rememberNavController(),
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    smartAlertId: String? = null,
 ) {
     NavHost(
         navController = navController,
@@ -35,6 +36,7 @@ fun HealthTrackNavHost(
             DashboardRoute(
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                smartAlertId = smartAlertId,
                 onNavigate = { destination ->
                     when (destination) {
                         RootNavigationDestination.AUTH -> navController.navigate(AUTH_ROUTE) {

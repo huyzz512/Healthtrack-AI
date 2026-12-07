@@ -42,7 +42,7 @@ Chiến lược xác thực Android: `AuthRepository.authorizedRequest` là đi�
 
 Lỗi API được phân tích qua một `ApiFailure` dùng chung, giữ `code`, HTTP status, `traceId`, `details` và thời gian chờ thử lại; thông báo hiển thị được gom về tiếng Việt phía Android. Client nhận diện các mã được mô tả trong CCR-002–006, gồm `UPLOAD_IN_PROGRESS` và `FILE_TRANSFER_LIMITED` trong luồng hồ sơ y tế. Việc tích hợp ứng dụng không tự thay thế nghiệm thu chung CCR; trạng thái phối hợp được theo dõi tại [governance](../governance/project-status.md).
 
-Android gọi các API Health/Auth/Users, Body Metrics, Vitals, Health Profile/Medical Records, Reminders/water intake và Nutrition/Mood theo các contract CCR-002 đến CCR-006. Medical Records có danh sách metadata và luồng tệp riêng; Nutrition/Mood có biểu mẫu, lịch sử/tóm tắt và lưu chờ offline theo phạm vi contract. Nhắc lịch hệ điều hành lập lịch cục bộ, exact alarm có điều kiện quyền, fallback báo có thể trễ, nhận biết quyền thiết bị và tùy chọn riêng tư thông báo; cấu hình nhắc vẫn thuộc server. Activity, Sleep, Analytics, Reports, AI và Health Connect chưa có tích hợp Android tương ứng. Không tự tạo endpoint hoặc khẳng định dữ liệu đã lưu/đồng bộ nếu chưa có xác nhận server.
+Android gọi các API Health/Auth/Users, Body Metrics, Vitals, Health Profile/Medical Records, Reminders/water intake và Nutrition/Mood theo các contract CCR-002 đến CCR-006. Các phần Android mới cho CCR-008 đến CCR-012 hiện nối Health Connect foreground sync, Activity & Goals, Analytics/Reports, AI Assistant và Smart Alerts vào API đã phát hành. Đây là trạng thái mã nguồn/build hiện tại, chưa phải nghiệm thu chung: Health Connect cần provider thiết bị; live AI bị backend handoff chặn do hết credit nhà cung cấp; các luồng Android mới chưa có bằng chứng E2E ở thiết bị trong lượt tích hợp này. Không tự tạo endpoint hoặc khẳng định dữ liệu đã lưu/đồng bộ nếu chưa có xác nhận server.
 
 Debug Android mặc định dùng `http://127.0.0.1:3001/api/v1/`; có thể thay bằng `-PhealthtrackApiBaseUrl=...` hoặc `HEALTHTRACK_API_BASE_URL`. Với LDPlayer, cần cấu hình `adb reverse` theo hướng dẫn khởi chạy. HTTP cleartext chỉ được cho phép ở build debug. Build release vẫn cần URL HTTPS thật được bàn giao; fallback hiện là địa chỉ không định tuyến `api.invalid`.
 
@@ -203,7 +203,7 @@ Mỗi feature cần danh sách trường riêng theo tài liệu nghiệp vụ v
 
 ### 5.5. Health Connect và nhắc lịch
 
-- Health Connect: chưa khả dụng, cần cấp quyền, sẵn sàng, đang đồng bộ, lỗi đồng bộ; chỉ hiển thị lần đồng bộ cuối nếu hợp đồng có dữ liệu đó. Giải thích quyền trước khi yêu cầu và cho phép dùng các chức năng không phụ thuộc Health Connect khi người dùng từ chối.
+- Health Connect: kiểm tra provider/quyền, xin quyền theo loại dữ liệu, consent upload riêng, tạo/ngắt/kết nối lại nguồn và đồng bộ foreground theo snapshot; hiển thị lỗi/quyền thiếu/record nhập chỉ đọc. Thiết bị không có provider không được trình bày là đã đồng bộ.
 - Nhắc lịch: biểu mẫu cấu hình → đã lưu → trạng thái quyền thông báo/lập lịch trên thiết bị. Thông báo rõ khi cấu hình đã lưu nhưng thiết bị chưa thể gửi nhắc.
 
 ### 5.6. Phân tích, báo cáo và AI
@@ -211,6 +211,33 @@ Mỗi feature cần danh sách trường riêng theo tài liệu nghiệp vụ v
 - **Phân tích:** bộ chọn khoảng thời gian, đơn vị, chú giải biểu đồ và trạng thái không có dữ liệu; biểu đồ có mô tả bằng văn bản.
 - **Báo cáo:** chỉ thiết kế luồng yêu cầu/trạng thái/tải xuống theo endpoint và cơ chế truy cập đã được phát hành; không tự giả định thời gian hoàn tất.
 - **Trợ lý AI:** tách chế độ hỏi thông tin chung khỏi chế độ dùng ngữ cảnh sức khỏe; xin consent trước; gắn nhãn AI và dùng nội dung an toàn đã được duyệt.
+
+### 5.7. Smart Alerts / UC-11 — CCR-012
+
+- Chỉ dùng sáu chỉ số sinh hiệu nhập tay mà `/smart-alerts/options` công bố; đơn vị và phiên bản policy lấy từ API. Không điền sẵn ngưỡng y tế.
+- Quy tắc mới phải lưu ở trạng thái tắt. Người dùng tự nhập ít nhất một cận; khi bật hoặc sửa cận, gửi policy version hiện hành và expected version. Xung đột version yêu cầu tải lại trước khi thao tác tiếp.
+- Mỗi alert được trình bày là `INFO`, kèm thời điểm, nguồn và evidence hiện còn được phép xem. `INVALIDATED` tách biệt với trạng thái đã xem/đã ẩn; evidence null hiển thị là nguồn đã bị xóa/che, không dùng bản cache cũ.
+- Android lưu mutation offline bằng hàng đợi mã hóa hiện có, theo account và idempotency key. Khi người dùng tải lại lúc online, app thử lại đúng payload/key; conflict được đưa ra để tải lại/reconcile, không ghi đè.
+- Quyền POST_NOTIFICATIONS của thiết bị và tùy chọn notification trên rule là hai trạng thái riêng. Lock screen chỉ hiện nội dung chung; app chỉ phát notification khi alert còn VALID/ACTIVE, evidence còn mới và server cung cấp `notificationEligibleAt`. Không hứa push hoặc phát thông báo nền liên tục.
+- Nội dung cảnh báo là tham khảo, không xác nhận sức khỏe bình thường/bất thường và không thay lời khuyên y tế.
+
+### 5.8. Backend Phase 11 compatibility review (2026-12-07)
+
+- Reviewed Backend handoff commit `b353f41`. Phase 11 changes dependency versions, backend logging behavior, worker recovery, verification scripts and operational guidance; it adds no API path, DTO, enum, error-code, unit, authentication or database contract change.
+- `docs/api/openapi.json` and `docs/api/integration-contract.md` are unchanged by the Phase 11 commit. No Android Retrofit or serialization change is required for this handoff.
+- Android verification on the current working tree with Gradle 9.9.1 and `--no-daemon`: `assembleDebug`, `testDebugUnitTest` (117 tests), and `lintDebug` pass. Lint reports 21 warnings; the two unused Smart Alerts string warnings were removed. Remaining findings are recorded in `android/app/build/reports/lint-results-debug.html` and have not been baseline-compared.
+- Installed the debug APK on `emulator-5554` and opened Smart Alerts against the live local NestJS/PostgreSQL service through `adb reverse tcp:3001 tcp:3000`. The screen loaded device notification permission, server options, empty rules and alert history without a crash. Screenshot: `artifacts/android-ui-qa/phase11-smart-alerts.png`. This was a read-only smoke check; no alert rule or health data was created.
+- Phase 11 device acceptance remains separate: session expiry/account switching, offline retries, private PDF download, AI consent and Smart Alert evidence invalidation after deleting its source need explicit device/backend evidence. This review did not run `connectedDebugAndroidTest`; live AI/provider acceptance also remains unverified as stated by the Backend handoff.
+
+### 5.9. CCR-008–CCR-012 Android integration status (2026-12-07)
+
+- `PhaseApi` mirrors the published OpenAPI operations; Android has no API/schema/backend edits in this integration work.
+- Activity & Goals calls workouts, source-scoped history, goals/progress and MOCK recommendations. Workout and goal create flows retain server-assigned provenance and versioned updates.
+- Analytics requires a user-selected source and explicit goal IDs for source-bound sections. Reports request content with AI summary disabled, refresh server status, retry failed requests and download only through the authenticated content endpoint.
+- AI defaults to GENERAL and temporary turns. Health context requires current consent and preview; saved history is opt-in. A pending turn reuses its idempotency key when polling must be resumed. Live provider success remains blocked by provider credit per backend handoff.
+- Health Connect reads only granted record types and uploads in foreground through bounded reconciliation snapshots with account-scoped encrypted queued batches. This first Android path does not implement provider change-token incremental sync; device/provider, crash/retry and account-switch acceptance remain pending.
+- Smart Alerts and local notification delivery were already integrated against CCR-012; device permission state remains distinct from server rules.
+- Current working-tree `assembleDebug` and `lintDebug` pass; lint findings are in `android/app/build/reports/lint-results-debug.html`. Unit tests, report download, Health Connect provider tests, and cross-feature device E2E must be marked NOT VERIFIED unless separately run for this tree.
 
 ## 6. Quy tắc trải nghiệm dùng chung
 

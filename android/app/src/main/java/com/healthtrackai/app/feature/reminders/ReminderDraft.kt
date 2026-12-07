@@ -38,7 +38,48 @@ data class ReminderDraft(
     val appointmentProvider: String = "",
     val appointmentLocation: String = "",
     val appointmentLeadMinutes: String = "60",
+    val vibrationEnabled: Boolean = true,
 )
+
+fun ReminderDraft.primaryReminderTime(): String = when (type) {
+    "SLEEP" -> bedtime
+    "MEDICATION" -> medicationTimes.split(',').firstOrNull()?.trim()?.takeIf(String::isNotBlank) ?: "08:00"
+    "APPOINTMENT" -> appointmentLocalDateTime.substringAfter(' ', "08:00").takeIf(String::isNotBlank) ?: "08:00"
+    else -> waterStartTime
+}
+
+fun ReminderDraft.withPrimaryReminderTime(value: String): ReminderDraft = when (type) {
+    "SLEEP" -> copy(bedtime = value)
+    "MEDICATION" -> {
+        val times = medicationTimes.split(',').map(String::trim).filter(String::isNotBlank).toMutableList()
+        if (times.isEmpty()) times += value else times[0] = value
+        copy(medicationTimes = times.distinct().sorted().joinToString(","))
+    }
+    "APPOINTMENT" -> {
+        val date = appointmentLocalDateTime.substringBefore(' ').takeIf(String::isNotBlank) ?: LocalDate.now().toString()
+        copy(appointmentLocalDateTime = "$date $value")
+    }
+    else -> copy(waterStartTime = value)
+}
+
+fun ReminderDraft.replaceMedicationTime(oldValue: String, value: String): ReminderDraft {
+    val times = medicationTimes.split(',').map(String::trim).filter(String::isNotBlank).toMutableList()
+    val index = times.indexOf(oldValue)
+    if (index < 0) times += value else times[index] = value
+    return copy(medicationTimes = times.distinct().sorted().joinToString(","))
+}
+
+fun ReminderDraft.repeatDaySet(): Set<Int> = weekdays.split(',').mapNotNull(String::toIntOrNull).filter { it in 1..7 }.toSet()
+
+fun ReminderDraft.repeatSummary(): String = when {
+    type == "APPOINTMENT" -> "Một lần"
+    startDate.isNotBlank() && startDate == endDate -> "Một lần"
+    repeatDaySet() == (1..7).toSet() -> "Hàng ngày"
+    repeatDaySet() == (1..5).toSet() -> "Thứ 2 – Thứ 6"
+    else -> repeatDaySet().sorted().joinToString(", ") { day ->
+        when (day) { 1 -> "T2"; 2 -> "T3"; 3 -> "T4"; 4 -> "T5"; 5 -> "T6"; 6 -> "T7"; else -> "CN" }
+    }.ifBlank { "Chưa chọn ngày" }
+}
 
 data class ReminderDraftValidation(val message: String)
 

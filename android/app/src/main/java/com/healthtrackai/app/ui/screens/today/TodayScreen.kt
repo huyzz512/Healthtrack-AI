@@ -1,7 +1,6 @@
 package com.healthtrackai.app.ui.screens.today
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +16,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.healthtrackai.app.core.presentation.FoundationFeature
 import com.healthtrackai.app.core.presentation.availability
 import com.healthtrackai.app.core.presentation.formatVietnameseInteger
+import com.healthtrackai.app.core.presentation.bouncyClick
 import com.healthtrackai.app.feature.nutrition.FoodEntryDto
 import com.healthtrackai.app.feature.nutrition.NutritionUiEvent
 import com.healthtrackai.app.feature.nutrition.NutritionUiState
@@ -115,6 +121,7 @@ fun TodayScreen(
     var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     val waterTotal = reminderState.waterSummary?.totalAmountMl
     val waterGoal = reminderState.waterSummary?.targetAmountMl
     val timelineItems = remember(reminderState.waterIntakes, nutritionState.entries) {
@@ -165,19 +172,26 @@ fun TodayScreen(
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     androidx.compose.material3.TextButton(
-                        onClick = { weekOffset -= 1 },
-                        modifier = Modifier.height(48.dp),
-                    ) { Text("Tuần trước") }
+                        onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            weekOffset -= 1
+                        },
+                        modifier = Modifier.height(48.dp).semantics { contentDescription = "Tuần trước" },
+                    ) { Text(if (largeText) "‹" else "Tuần trước") }
                     androidx.compose.material3.TextButton(
-                        onClick = { weekOffset += 1 },
-                        modifier = Modifier.height(48.dp),
-                    ) { Text("Tuần sau") }
+                        onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            weekOffset += 1
+                        },
+                        modifier = Modifier.height(48.dp).semantics { contentDescription = "Tuần sau" },
+                    ) { Text(if (largeText) "›" else "Tuần sau") }
                 }
                 WeekCalendarStrip(
                     today = today,
                     weekOffset = weekOffset,
                     selectedDate = selectedDate,
                     onSelect = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         selectedDateText = it.toString()
                         followsToday = it == today
                     },
@@ -408,7 +422,7 @@ private fun WeekCalendarStrip(
         (0L..6L).map { today.minusDays(6L).plusDays(weekOffset * 7L + it) }.forEach { date ->
             val selected = date == selectedDate
             androidx.compose.material3.Surface(
-                modifier = Modifier.weight(1f).clickable { onSelect(date) },
+                modifier = Modifier.weight(1f).bouncyClick { onSelect(date) },
                 shape = RoundedCornerShape(18.dp),
                 color = if (selected) Teal else MaterialTheme.colorScheme.surface,
                 border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

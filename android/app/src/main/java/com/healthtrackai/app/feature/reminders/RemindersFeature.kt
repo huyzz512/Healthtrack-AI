@@ -38,6 +38,7 @@ data class RemindersUiState(
     val pendingOperations: Int = 0,
     val dueSlots: Map<String, String> = emptyMap(),
     val reportedSlots: Set<String> = emptySet(),
+    val vibrationByReminder: Map<String, Boolean> = emptyMap(),
     val showNotificationDetails: Boolean = false,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
@@ -165,6 +166,9 @@ class RemindersViewModel @Inject constructor(
                 }.toMap()
                 val reported = occurrencePage.data.map { "${it.reminderId}:${Instant.parse(it.scheduledAt)}" }.toSet()
                 val pendingCount = repository.pendingOperationCount()
+                val vibrationByReminder = reminders.associate { reminder ->
+                    reminder.id to runCatching { notificationPreferences.vibrationEnabled(accountId, reminder.id) }.getOrDefault(true)
+                }
                 if (sequence == requestSequence) {
                     _uiState.value = RemindersUiState(
                         selectedDate = date,
@@ -174,6 +178,7 @@ class RemindersViewModel @Inject constructor(
                         pendingOperations = pendingCount,
                         dueSlots = dueSlots,
                         reportedSlots = reported,
+                        vibrationByReminder = vibrationByReminder,
                         statusMessage = pendingMessage,
                     )
                 }
@@ -231,6 +236,9 @@ class RemindersViewModel @Inject constructor(
     private fun create(draft: ReminderDraft) = performAction {
         val request = draft.toCreateRequest(json)
         val reminder = repository.createReminder(java.util.UUID.randomUUID().toString(), request)
+        repository.currentAccountId()?.let { accountId ->
+            runCatching { notificationPreferences.setVibrationEnabled(accountId, reminder.id, draft.vibrationEnabled) }
+        }
         scheduler.schedule(reminder)
         refresh(_uiState.value.selectedDate)
         "Đã lưu nhắc lịch trên máy chủ."
@@ -239,6 +247,9 @@ class RemindersViewModel @Inject constructor(
     private fun update(reminder: ReminderDto, draft: ReminderDraft) = performAction {
         val body = draft.toPatchJson(reminder.version, reminder, json)
         val updated = repository.updateReminder(reminder.id, body)
+        repository.currentAccountId()?.let { accountId ->
+            runCatching { notificationPreferences.setVibrationEnabled(accountId, reminder.id, draft.vibrationEnabled) }
+        }
         scheduler.schedule(updated)
         refresh(_uiState.value.selectedDate)
         "Đã cập nhật nhắc lịch."
@@ -259,7 +270,10 @@ class RemindersViewModel @Inject constructor(
 
     private fun delete(reminder: ReminderDto) = performAction {
         repository.deleteReminder(reminder.id, reminder.version)
-        repository.currentAccountId()?.let { scheduler.cancel(it, reminder.id) }
+        repository.currentAccountId()?.let {
+            scheduler.cancel(it, reminder.id)
+            runCatching { notificationPreferences.clearVibrationSetting(it, reminder.id) }
+        }
         refresh(_uiState.value.selectedDate)
         "Đã xóa mềm nhắc lịch trên máy chủ."
     }

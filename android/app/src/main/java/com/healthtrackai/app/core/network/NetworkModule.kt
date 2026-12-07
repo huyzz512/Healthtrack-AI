@@ -2,6 +2,7 @@ package com.healthtrackai.app.core.network
 
 import com.healthtrackai.app.BuildConfig
 import com.healthtrackai.app.core.network.contract.FoundationHealthApi
+import com.healthtrackai.app.core.network.contract.PhaseApi
 import com.healthtrackai.app.feature.auth.AuthApi
 import com.healthtrackai.app.feature.bodymetrics.BodyMetricsApi
 import com.healthtrackai.app.feature.bodymetrics.BodyMetricsRepository
@@ -25,6 +26,9 @@ import com.healthtrackai.app.feature.reminders.RemindersApi
 import com.healthtrackai.app.feature.vitals.DefaultVitalSignsRepository
 import com.healthtrackai.app.feature.vitals.VitalSignsApi
 import com.healthtrackai.app.feature.vitals.VitalSignsRepository
+import com.healthtrackai.app.feature.smartalerts.SmartAlertsApi
+import com.healthtrackai.app.feature.smartalerts.SmartAlertsRepository
+import com.healthtrackai.app.feature.smartalerts.DefaultSmartAlertsRepository
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -87,6 +91,10 @@ object NetworkModule {
     @Singleton
     fun provideFoundationHealthApi(retrofit: Retrofit): FoundationHealthApi =
         retrofit.create(FoundationHealthApi::class.java)
+
+    @Provides
+    @Singleton
+    fun providePhaseApi(retrofit: Retrofit): PhaseApi = retrofit.create(PhaseApi::class.java)
 
     @Provides
     @Singleton
@@ -188,4 +196,18 @@ object NetworkModule {
         json: Json,
         serverTimeProvider: ServerTimeProvider,
     ): VitalSignsRepository = DefaultVitalSignsRepository(api, authRepository, json, serverTimeProvider)
+
+    @Provides
+    @Singleton
+    fun provideSmartAlertsApi(retrofit: Retrofit): SmartAlertsApi =
+        retrofit.create(SmartAlertsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideSmartAlertsRepository(
+        api: SmartAlertsApi,
+        authRepository: AuthRepository,
+        pendingStore: JournalPendingStore,
+        json: Json,
+    ): SmartAlertsRepository = DefaultSmartAlertsRepository(api, authRepository, pendingStore, json)
 }

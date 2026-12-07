@@ -13,6 +13,26 @@ No API/schema/Android changes. See [handoff](../development/backend-phase-11-han
 Prior audit-blocked entries below are historical for their named commits; live
 AI/OTP, Android/device, external staging and production remain separate gates.
 
+## Android feature integration (Member 1, 2026-12-07)
+
+CCR-008–CCR-012 Android routes are now connected in the current working tree:
+Health Connect foreground snapshot sync, Activity & Goals, explicit-source
+Analytics, Reports, AI privacy/consent flows, and the existing Smart Alerts
+feature. The current working tree passes `assembleDebug` and `lintDebug`; lint
+reports 21 existing warnings and no errors. The debug APK installed and launched on
+`emulator-5554` (Android API 28); the Phân tích tab loaded without a crash while
+connected through `adb reverse` to the local NestJS service. Screenshot:
+`artifacts/android-ui-qa/phase8-analytics.png`. No Backend implementation or shared
+contract was changed. Health Connect uses bounded snapshot reconciliation and
+does not yet implement provider change-token incremental sync. The backend Phase
+9 handoff reports live provider requests blocked by insufficient provider credit.
+
+Android unit tests, connected/device E2E for the new phases, Health Connect
+provider permission/retry/reboot/account-switch cases, report PDF download, and
+live AI answer acceptance: **NOT VERIFIED for this working tree**. Backend Phase
+11/phase-specific verification does not certify the uncommitted Android tree or
+joint acceptance. See [Android requirements and UX](../android/requirements-and-ux.md).
+
 Phase 10 / UC-11 — **BACKEND IMPLEMENTED AND VERIFIED LOCALLY; ANDROID REVIEW/JOINT ACCEPTANCE PENDING — 2026-12-07**.
 After choosing the product direction (D-039), the user explicitly instructed
 Backend implementation under CCR-012 / DB-P10-001 / ADR-013 (D-040). Eight APIs

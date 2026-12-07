@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,12 +35,17 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +71,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +90,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.contentOrNull
 import com.healthtrackai.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +118,7 @@ fun RemindersScreen(
     var deleteReminder by remember { mutableStateOf<ReminderDto?>(null) }
     var editWater by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var editWaterAmount by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("ALL") }
     var deleteIntake by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -141,6 +158,18 @@ fun RemindersScreen(
             onEvent(RemindersUiEvent.ClearMessage)
         }
     }
+    fun openCreateEditor() {
+        editingReminder = null
+        val newDraft = ReminderDraft(
+            title = "Uống 1 ly nước",
+            timezone = ZoneId.systemDefault().id,
+            startDate = java.time.LocalDate.now(ZoneId.systemDefault()).toString(),
+        )
+        initialEditorDraft = newDraft
+        draft = newDraft
+        onEvent(RemindersUiEvent.ClearMessage)
+        showEditor = true
+    }
     BackHandler(enabled = showEditor && draft != initialEditorDraft && !state.isSaving) {
         showDiscardConfirmation = true
     }
@@ -152,7 +181,7 @@ fun RemindersScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (onBack == null) "Nhật ký hôm nay" else "Nhắc lịch") },
+                title = { Text("Nhắc lịch sức khỏe") },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại") }
@@ -165,85 +194,53 @@ fun RemindersScreen(
                 },
             )
         },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { requireNotificationPermission(::openCreateEditor) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(Icons.Rounded.Add, contentDescription = "Tạo nhắc lịch") }
+        },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { innerPadding ->
         Column(
-            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
+            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                "Các cấu hình được lưu trên máy chủ. Quyền thông báo trên thiết bị được quản lý riêng.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            ReminderDeviceStatusCard(
-                hasNotificationPermission = hasNotificationPermission,
-                exactAlarmRequired = exactAlarmRequired,
-                exactAlarmGranted = exactAlarmGranted,
-                ignoresBatteryOptimizations = ignoresBatteryOptimizations,
-                showNotificationDetails = state.showNotificationDetails,
-                onEnableNotifications = {
-                    if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                },
-                onRequestExactAlarms = { openExactAlarmSettings(context) },
-                onBatterySettings = {
-                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                },
-                onNotificationDetailsChange = { onEvent(RemindersUiEvent.SetNotificationDetails(it)) },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val activeCount = state.reminders.count { it.status == "ACTIVE" && !it.requiresReview }
+                Text(
+                    if (activeCount == 0) "Tất cả nhắc lịch đều tắt" else "$activeCount nhắc lịch đang bật",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("ALL" to "Tất cả", "WATER" to "Uống nước", "SLEEP" to "Giấc ngủ", "MEDICATION" to "Thuốc").forEach { (key, label) ->
+                    FilterChip(selected = selectedCategory == key, onClick = { selectedCategory = key }, label = { Text(label) })
+                }
+            }
             if (state.pendingOperations > 0) {
                 ReminderNotice(
-                    text = "${state.pendingOperations} thao tác đang chờ đồng bộ. Tổng lượng nước chỉ bao gồm dữ liệu đã xác nhận từ máy chủ.",
+                    text = "${state.pendingOperations} thao tác đang chờ đồng bộ. Cấu hình chưa được xác nhận vẫn hiển thị riêng.",
                     isError = false,
                 )
             }
             state.errorMessage?.let { ReminderNotice(it, isError = true) }
             state.statusMessage?.let { ReminderNotice(it, isError = false) }
             if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-
-            WaterIntakeCard(
-                state = state,
-                onAdd = { onEvent(RemindersUiEvent.AddWater(250, state.selectedDate)) },
-                onEdit = { intake ->
-                    editWater = intake
-                    editWaterAmount = intake.amountMl.toString()
-                },
-                onDelete = { deleteIntake = it },
-            )
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("Nhắc lịch", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Lịch do bạn thiết lập", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Button(
-                    enabled = !state.isSaving,
-                    onClick = {
-                        requireNotificationPermission {
-                            editingReminder = null
-                            initialEditorDraft = ReminderDraft()
-                            draft = initialEditorDraft
-                            onEvent(RemindersUiEvent.ClearMessage)
-                            showEditor = true
-                        }
-                    },
-                ) {
-                    Icon(Icons.Rounded.Add, null)
-                    Text(" Tạo")
-                }
-            }
-
-            if (state.reminders.isEmpty() && !state.isLoading) {
+            val visibleReminders = state.reminders.filter { selectedCategory == "ALL" || it.type == selectedCategory }
+            if (visibleReminders.isEmpty() && !state.isLoading) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Text(
-                        if (state.isOffline) "Chưa có bản ghi đã lưu trên thiết bị để hiển thị khi ngoại tuyến."
-                        else "Chưa có lịch nhắc nào. Tạo lịch đầu tiên của bạn.",
+                        if (state.isOffline) "Không có bản nhắc đã lưu để xem khi ngoại tuyến."
+                        else if (selectedCategory == "ALL") "Chưa có nhắc lịch. Chạm dấu + để tạo lịch đầu tiên."
+                        else "Chưa có nhắc lịch thuộc danh mục này.",
                         Modifier.padding(18.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            state.reminders.forEach { reminder ->
+            visibleReminders.forEach { reminder ->
                 ReminderCard(
                     reminder = reminder,
                     dueAt = state.dueSlots[reminder.id],
@@ -252,7 +249,9 @@ fun RemindersScreen(
                     onEdit = {
                         try {
                             editingReminder = reminder
-                            initialEditorDraft = reminder.toDraft(json)
+                            initialEditorDraft = reminder.toDraft(json).copy(
+                                vibrationEnabled = state.vibrationByReminder[reminder.id] ?: true,
+                            )
                             draft = initialEditorDraft
                             onEvent(RemindersUiEvent.ClearMessage)
                             showEditor = true
@@ -270,6 +269,29 @@ fun RemindersScreen(
                     onReport = { result -> onEvent(RemindersUiEvent.Report(reminder, result)) },
                 )
             }
+            Text("Trạng thái thiết bị", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            ReminderDeviceStatusCard(
+                hasNotificationPermission = hasNotificationPermission,
+                exactAlarmRequired = exactAlarmRequired,
+                exactAlarmGranted = exactAlarmGranted,
+                ignoresBatteryOptimizations = ignoresBatteryOptimizations,
+                showNotificationDetails = state.showNotificationDetails,
+                onEnableNotifications = {
+                    if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                onRequestExactAlarms = { openExactAlarmSettings(context) },
+                onBatterySettings = {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                onNotificationDetailsChange = { onEvent(RemindersUiEvent.SetNotificationDetails(it)) },
+            )
+            Text("Nước đã ghi nhận", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            WaterIntakeCard(
+                state = state,
+                onAdd = { onEvent(RemindersUiEvent.AddWater(250, state.selectedDate)) },
+                onEdit = { intake -> editWater = intake; editWaterAmount = intake.amountMl.toString() },
+                onDelete = { deleteIntake = it },
+            )
             if (state.isOffline) {
                 Text("Đang xem bản sao cục bộ đã mã hóa; thay đổi chưa xác nhận không được tính vào tổng máy chủ.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
@@ -277,7 +299,7 @@ fun RemindersScreen(
     }
 
     if (showEditor) {
-        ReminderEditorDialog(
+        CreateEditReminderSheet(
             draft = draft,
             isSaving = state.isSaving,
             error = state.errorMessage,
@@ -503,6 +525,7 @@ private fun WaterIntakeCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReminderCard(
     reminder: ReminderDto,
@@ -514,20 +537,54 @@ private fun ReminderCard(
     onDelete: () -> Unit,
     onReport: (String) -> Unit,
 ) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
-                    Text(reminder.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${reminderTypeLabel(reminder.type)} · ${reminderStatusLabel(reminder.status)} · v${reminder.version}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    val active = reminder.status == "ACTIVE"
+    val style = reminderCategoryStyle(reminder.type)
+    Card(
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            enabled = !isSaving,
+            onClick = onEdit,
+            onLongClick = onDelete,
+        ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).alpha(if (active) 1f else 0.58f)) {
+                    Text(
+                        reminderDisplayTime(reminder),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Surface(color = style.second, shape = RoundedCornerShape(50)) {
+                            Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(style.first, contentDescription = null, tint = style.third, modifier = Modifier.size(15.dp))
+                                Text(reminderTypeLabel(reminder.type), color = style.third, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Text(reminder.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        reminderFrequency(reminder),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
-                IconButton(onClick = onEdit, enabled = !isSaving) { Icon(Icons.Rounded.Edit, contentDescription = "Sửa nhắc lịch") }
+                Switch(
+                    checked = active,
+                    onCheckedChange = { onStatus() },
+                    enabled = !isSaving && !reminder.requiresReview,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                )
             }
             if (reminder.requiresReview) {
                 ReminderNotice("Lịch cũ chưa được xác nhận. Rà soát và lưu lại toàn bộ cấu hình trước khi bật thông báo.", isError = false)
             } else {
-                Text(reminderScheduleSummary(reminder), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Múi giờ ${reminder.timezone} · Chạm để sửa, nhấn giữ để xóa", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dueAt != null && !reported && reminder.status == "ACTIVE") {
                     Text(
                         "Kỳ gần nhất: ${Instant.parse(dueAt).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))}",
@@ -542,14 +599,6 @@ private fun ReminderCard(
                 } else if (reported) {
                     Text("Kỳ gần nhất đã được ghi nhận.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (!reminder.requiresReview && reminder.status in setOf("ACTIVE", "PAUSED")) {
-                    TextButton(onClick = onStatus, enabled = !isSaving) {
-                        Text(if (reminder.status == "ACTIVE") "Tạm dừng" else "Bật lại")
-                    }
-                }
-                TextButton(onClick = onDelete, enabled = !isSaving) { Text("Xóa") }
             }
         }
     }
@@ -579,21 +628,42 @@ internal fun reminderTypeLabel(type: String): String = when (type) {
     else -> "Loại khác"
 }
 
-private fun reminderStatusLabel(status: String): String = when (status) {
-    "ACTIVE" -> "Đang bật"
-    "PAUSED" -> "Tạm dừng"
-    "ARCHIVED" -> "Đã lưu trữ"
-    else -> "Trạng thái khác"
+private fun reminderDisplayTime(reminder: ReminderDto): String {
+    if (reminder.type == "APPOINTMENT") {
+        return reminder.appointment?.scheduledAt?.let {
+            Instant.parse(it).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("HH:mm"))
+        } ?: "--:--"
+    }
+    val schedule = runCatching { reminder.schedule?.jsonObject }.getOrNull() ?: return "--:--"
+    val time = when (reminder.type) {
+        "WATER" -> schedule["startTime"]?.jsonPrimitive?.contentOrNull
+        "SLEEP" -> schedule["bedtime"]?.jsonPrimitive?.contentOrNull
+        "MEDICATION" -> schedule["times"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull
+        else -> null
+    }
+    return time?.take(5) ?: "--:--"
 }
 
-private fun reminderScheduleSummary(reminder: ReminderDto): String = when (reminder.type) {
-    "WATER" -> "Mục tiêu ${reminder.targetAmountMl ?: "—"} ml · ${reminder.timezone}"
-    "SLEEP" -> "Giờ đi ngủ theo múi giờ ${reminder.timezone}"
-    "MEDICATION" -> "Lịch do bạn nhập · ${reminder.timezone}"
-    "APPOINTMENT" -> reminder.appointment?.scheduledAt?.let {
-        "Cuộc hẹn ${Instant.parse(it).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}"
-    } ?: "Chưa có chi tiết cuộc hẹn"
-    else -> "Lịch chưa được hỗ trợ"
+private fun reminderFrequency(reminder: ReminderDto): String {
+    if (reminder.type == "APPOINTMENT" || (reminder.startDate != null && reminder.startDate == reminder.endDate)) return "Một lần"
+    val days = runCatching {
+        reminder.schedule?.jsonObject?.get("weekdays")?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }?.toSet().orEmpty()
+    }.getOrDefault(emptySet())
+    return when (days) {
+        (1..7).toSet() -> "Hàng ngày"
+        (1..5).toSet() -> "Thứ 2 – Thứ 6"
+        else -> days.sorted().joinToString(", ") { day ->
+            when (day) { 1 -> "T2"; 2 -> "T3"; 3 -> "T4"; 4 -> "T5"; 5 -> "T6"; 6 -> "T7"; 7 -> "CN"; else -> "" }
+        }.ifBlank { "Lặp theo lịch" }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun reminderCategoryStyle(type: String): Triple<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color> = when (type) {
+    "WATER" -> Triple(Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent)
+    "SLEEP" -> Triple(Icons.Rounded.Bedtime, com.healthtrackai.app.ui.theme.HealthPalette.SleepBackground, com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent)
+    "MEDICATION" -> Triple(Icons.Rounded.Medication, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent)
+    else -> Triple(Icons.Rounded.Event, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent)
 }
 
 private object NumberFormatVi {

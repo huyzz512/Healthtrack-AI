@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,7 +126,11 @@ import com.healthtrackai.app.feature.vitals.VitalsRoute
 import com.healthtrackai.app.ui.screens.insights.InsightsScreen
 import com.healthtrackai.app.ui.screens.detail.HealthDetailScreen
 import com.healthtrackai.app.feature.activity.ActivityRoute
+import com.healthtrackai.app.feature.smartalerts.SmartAlertsRoute
 import com.healthtrackai.app.feature.healthconnect.HealthConnectRoute
+import com.healthtrackai.app.feature.analytics.AnalyticsRoute
+import com.healthtrackai.app.feature.reports.ReportsRoute
+import com.healthtrackai.app.feature.aiassistant.AiAssistantRoute
 import com.healthtrackai.app.ui.screens.overview.OverviewScreen
 import com.healthtrackai.app.ui.screens.profile.ProfileScreen
 import com.healthtrackai.app.ui.screens.today.TodayScreen
@@ -529,6 +535,7 @@ fun DashboardRoute(
     onNavigate: (RootNavigationDestination) -> Unit,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    smartAlertId: String? = null,
     viewModel: DashboardViewModel = dashboardViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -554,6 +561,7 @@ fun DashboardRoute(
             onReminderEvent = remindersViewModel::onEvent,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
+            smartAlertId = smartAlertId,
             modifier = Modifier.padding(padding),
         )
     }
@@ -568,6 +576,7 @@ fun DashboardScreen(
     onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    smartAlertId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val tabsNavController = rememberNavController()
@@ -575,6 +584,7 @@ fun DashboardScreen(
     val currentRoute = backStackEntry?.destination?.route ?: "overview"
     val navigationDividerColor = MaterialTheme.colorScheme.outlineVariant
     val fontScale = LocalDensity.current.fontScale
+    val haptics = LocalHapticFeedback.current
     fun navigateToTab(tab: DashboardTab) {
         tabsNavController.navigate(tab.route, navOptions {
             popUpTo(tabsNavController.graph.findStartDestination().id) { saveState = true }
@@ -598,6 +608,11 @@ fun DashboardScreen(
             }
         }
     }
+    LaunchedEffect(smartAlertId) {
+        if (!smartAlertId.isNullOrBlank()) {
+            tabsNavController.navigate("detail/smart-alerts/$smartAlertId") { launchSingleTop = true }
+        }
+    }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -619,7 +634,10 @@ fun DashboardScreen(
                     NavigationBarItem(
                         modifier = Modifier.testTag("dashboard-tab-${tab.name.lowercase()}"),
                         selected = selected,
-                        onClick = { navigateToTab(tab) },
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            navigateToTab(tab)
+                        },
                         icon = {
                             Box(
                                 modifier = Modifier.size(width = 52.dp, height = 28.dp)
@@ -699,7 +717,7 @@ fun DashboardScreen(
             composable(DashboardTab.TODAY.route) {
                 TodayRoute(onOpenNutrition = { navigateToFeature(FoundationFeature.Nutrition) })
             }
-            composable(DashboardTab.SOURCES.route) { InsightsScreen() }
+            composable(DashboardTab.SOURCES.route) { AnalyticsRoute() }
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
                     onNavigate = navigateToFeature,
@@ -713,6 +731,15 @@ fun DashboardScreen(
                     healthProfile = state.healthProfile,
                     isLoadingHealthProfile = state.isLoadingHealthProfile,
                     healthProfileError = state.healthProfileError,
+                )
+            }
+            composable(
+                route = "detail/smart-alerts/{alertId}",
+                arguments = listOf(navArgument("alertId") { type = NavType.StringType }),
+            ) { entry ->
+                SmartAlertsRoute(
+                    onBack = { tabsNavController.popBackStack() },
+                    initialAlertId = entry.arguments?.getString("alertId"),
                 )
             }
             composable(
@@ -750,6 +777,12 @@ fun DashboardScreen(
                     ActivityRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.HealthConnect) {
                     HealthConnectRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.SmartAlerts) {
+                    SmartAlertsRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.Reports) {
+                    ReportsRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.AiAssistant) {
+                    AiAssistantRoute(onBack = { tabsNavController.popBackStack() })
                 } else {
                     HealthDetailScreen(
                         feature = feature,

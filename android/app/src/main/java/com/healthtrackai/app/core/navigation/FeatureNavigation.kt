@@ -33,6 +33,7 @@ fun FoundationFeature.navigationTarget(): FeatureNavigationTarget = when (this) 
     FoundationFeature.HealthConnect,
     FoundationFeature.AiAssistant,
     FoundationFeature.Activity,
+    FoundationFeature.SmartAlerts,
     FoundationFeature.Reports,
     FoundationFeature.Sleep,
     -> FeatureNavigationTarget.Detail(route)

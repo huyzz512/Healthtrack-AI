@@ -13,11 +13,6 @@ data class FeatureAvailability(
 )
 
 fun FoundationFeature.availability(): FeatureAvailability? = when (this) {
-    FoundationFeature.Activity,
-    FoundationFeature.Analytics,
-    FoundationFeature.Reports,
-    FoundationFeature.AiAssistant,
-    FoundationFeature.HealthConnect,
     FoundationFeature.Sleep,
     -> FeatureAvailability(
         status = FeatureAvailabilityStatus.UNAVAILABLE,
@@ -35,5 +30,7 @@ fun FoundationFeature.availability(): FeatureAvailability? = when (this) {
     FoundationFeature.Mood,
     FoundationFeature.MedicalRecords,
     FoundationFeature.Account,
+    FoundationFeature.SmartAlerts,
     -> null
+    else -> null
 }

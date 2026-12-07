@@ -325,6 +325,7 @@ private fun FoundationFeature.detailTitle(): String = when (this) {
     FoundationFeature.Activity -> "Hoạt động"
     FoundationFeature.Analytics -> "Phân tích"
     FoundationFeature.Reports -> "Báo cáo sức khỏe"
+    FoundationFeature.SmartAlerts -> "Cảnh báo theo dõi"
     FoundationFeature.Sleep -> "Giấc ngủ"
     FoundationFeature.Account -> "Tài khoản"
 }
@@ -353,6 +354,7 @@ private fun detailHeader(feature: FoundationFeature?): Triple<ImageVector, Color
         FoundationFeature.Sleep -> Icons.Rounded.Bedtime
         FoundationFeature.Analytics, FoundationFeature.Reports -> Icons.Rounded.Assessment
         FoundationFeature.AiAssistant -> Icons.Rounded.AutoAwesome
+        FoundationFeature.SmartAlerts -> Icons.Rounded.NotificationsActive
         FoundationFeature.Auth, FoundationFeature.Account, FoundationFeature.Dashboard, null -> Icons.Rounded.Person
     }
     val accent = if (feature == FoundationFeature.BodyMetrics) HealthPalette.NutritionAccent else MaterialTheme.colorScheme.primary
@@ -380,6 +382,7 @@ private fun localizedSummary(feature: FoundationFeature): String = when (feature
     FoundationFeature.Sleep -> "Theo dõi thời lượng và chất lượng giấc ngủ."
     FoundationFeature.BodyMetrics -> "Theo dõi các chỉ số cơ thể."
     FoundationFeature.Account -> "Đăng nhập và quản lý thông tin tài khoản."
+    FoundationFeature.SmartAlerts -> "Theo dõi ngưỡng cá nhân do bạn cấu hình."
 }
 
 private fun formatMeasuredDate(value: String): String = runCatching {

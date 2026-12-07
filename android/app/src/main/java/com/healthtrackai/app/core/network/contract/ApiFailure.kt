@@ -96,6 +96,8 @@ fun apiFailureMessage(code: String): String = when (code) {
     "REMINDER_INVALID_SCHEDULE" -> "Lịch nhắc không hợp lệ hoặc thời điểm không còn phù hợp."
     "REPORT_NOT_READY" -> "Báo cáo chưa sẵn sàng."
     "REPORT_GENERATION_FAILED" -> "Không thể tạo báo cáo. Vui lòng thử lại."
+    "SMART_ALERT_RULE_EXISTS" -> "Bạn đã có quy tắc theo dõi cho chỉ số này. Hãy chỉnh sửa quy tắc hiện có."
+    "SMART_ALERT_POLICY_CHANGED" -> "Chính sách theo dõi đã cập nhật. Hãy tải lại quy tắc trước khi bật hoặc sửa ngưỡng."
     "OPERATION_PENDING" -> "Đã lưu yêu cầu được mã hóa trên thiết bị; sẽ gửi lại khi bạn đồng bộ."
     "LOCAL_DATA_UNAVAILABLE" -> "Không thể đọc dữ liệu nhắc lịch đã mã hóa. Dữ liệu vẫn được giữ nguyên."
     else -> "Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại."

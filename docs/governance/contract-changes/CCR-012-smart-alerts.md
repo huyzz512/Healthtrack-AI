@@ -1,6 +1,6 @@
 # [CONTRACT] CCR-012 — Configured informational smart alerts
 
-Status: BACKEND IMPLEMENTED under D-040; Android review/joint acceptance PENDING, 2026-12-07.
+Status: BACKEND IMPLEMENTED under D-040; Android client review complete; joint acceptance PENDING, 2026-12-07.
 UC/Feature: UC-11, Phase 10 initial scope; [proposal](../../development/phase-10-proposal.md).
 Type: NON-BREAKING additive candidate; old OpenAPI paths/schemas preserved; regression PASS.
 Baseline before D-040: empty SmartAlertsModule with existing SmartAlert table.
@@ -15,7 +15,7 @@ Backward compatibility: no old routes/fields/enum values changed; legacy alerts
 not silently converted to personal rules; additive APIs return only v1 rows.
 Tests required: P10-01–11, existing API regression and unknown-value clients.
 Backend approval: explicit user instruction to implement after this package (D-040).
-Android approval: PENDING; user agreement on direction is not joint approval.
+Android review: completed by implementing the Android client against this wire contract on 2026-12-07. Joint acceptance remains pending.
 
 ## Implemented operations
 
@@ -107,6 +107,28 @@ offline cancellation is not guaranteed. No push provider/real-time promise.
 GET history never marks an alert read. Unknown enum values remain safe for client.
 Android testing includes lost ACK, offline retry, 409, process death, account
 switch, permission denial and stale deep links. Android implementation is separate.
+
+## Android owner review and implementation — 2026-12-07
+
+- Android uses the eight operations above without changing paths, DTO fields,
+  enums, ownership, or error behavior. The UI creates disabled rules, labels all
+  alerts `INFO`, shows provenance/time/evidence, and separates validity from
+  acknowledged/dismissed state.
+- Mutations that lose network connectivity are saved in the existing encrypted,
+  account-scoped journal queue with their original Idempotency-Key and payload.
+  Refresh replays the same operation; version conflict removes the stale queued
+  mutation and reloads server state for user reconciliation.
+- Server notification preference and Android 13+ permission are shown separately.
+  Eligible local notifications use generic lock-screen content and account+alert
+  deduplication; current validity and evidence freshness are checked before
+  posting. There is no push or background delivery guarantee.
+- Manual device verification on `emulator-5554`: authenticated options/rules/
+  alerts loaded; create disabled rule and soft-delete completed through the real
+  NestJS/PostgreSQL API. The synthetic rule was removed from the active list.
+- Automated Android build, unit tests and lint are recorded in the current
+  verification run. Notification delivery with a generated alert, permission
+  denial, lost-ACK replay, account-switch isolation, and stale deep-link behavior
+  still require dedicated acceptance; this review does not claim joint release.
 
 ## Approval scope
 
