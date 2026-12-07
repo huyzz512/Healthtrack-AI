@@ -30,7 +30,8 @@
     "test:phase6:integration": "npm run build && node --test test/phase6.postgres.integration.mjs",
     "test:activity:integration": "npm run build && node --test test/activity.postgres.integration.mjs",
     "test:phase8:integration": "npm run build && node --test test/phase8.postgres.integration.mjs",
-    "test:phase9:integration": "npm run build && node --test test/phase9.postgres.integration.mjs"
+    "test:phase9:integration": "npm run build && node --test test/phase9.postgres.integration.mjs",
+    "test:phase10:integration": "npm run build && node --test test/phase10.postgres.integration.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",

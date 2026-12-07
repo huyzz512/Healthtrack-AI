@@ -159,6 +159,10 @@ enum ConsentStatus {
 }
 
 model User {
+  alertRules          SmartAlertRule[]
+  alertSourceChanges  SmartAlertSourceChange[]
+  alertMutations      SmartAlertMutation[]
+  alertAudits         SmartAlertAudit[]
   id                  String                   @id @default(uuid()) @db.Uuid
   fullName            String                   @db.VarChar(80)
   email               String?                  @unique @db.VarChar(320)
@@ -507,22 +511,157 @@ model WaterIntakeLog {
 }
 
 model SmartAlert {
-  id          String           @id @default(uuid()) @db.Uuid
-  userId      String           @db.Uuid
-  alertType   String           @db.VarChar(80)
-  severity    AlertSeverity
-  title       String           @db.VarChar(150)
-  message     String           @db.Text
-  ruleVersion String           @db.VarChar(50)
-  evidence    Json?
-  status      SmartAlertStatus @default(ACTIVE)
-  triggeredAt DateTime         @db.Timestamptz(6)
-  resolvedAt  DateTime?        @db.Timestamptz(6)
-  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revision               SmartAlertRuleRevision? @relation(fields: [userId, ruleId, ruleRevision], references: [userId, ruleId, version], onDelete: Restrict)
+  cooldowns              SmartAlertCooldown[]
+  evaluations            SmartAlertEvaluation[]
+  contractVersion        Int?
+  ruleId                 String?                 @db.Uuid
+  ruleRevision           Int?
+  sourceId               String?                 @db.Uuid
+  sourceVersion          Int?
+  metric                 String?                 @db.VarChar(40)
+  evaluatedAt            DateTime?               @db.Timestamptz(6)
+  lastObservedAt         DateTime?               @db.Timestamptz(6)
+  expiresAt              DateTime?               @db.Timestamptz(6)
+  validity               String?                 @db.VarChar(20)
+  invalidationReason     String?                 @db.VarChar(30)
+  notificationEligibleAt DateTime?               @db.Timestamptz(6)
+  version                Int                     @default(1)
+  id                     String                  @id @default(uuid()) @db.Uuid
+  userId                 String                  @db.Uuid
+  alertType              String                  @db.VarChar(80)
+  severity               AlertSeverity
+  title                  String                  @db.VarChar(150)
+  message                String                  @db.Text
+  ruleVersion            String                  @db.VarChar(50)
+  evidence               Json?
+  status                 SmartAlertStatus        @default(ACTIVE)
+  triggeredAt            DateTime                @db.Timestamptz(6)
+  resolvedAt             DateTime?               @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, id])
   @@index([userId, status, triggeredAt])
+  @@index([userId, sourceId])
+  @@index([userId, ruleId])
+  @@index([contractVersion, validity, expiresAt])
   @@map("smart_alerts")
+}
+
+model SmartAlertRule {
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions            SmartAlertRuleRevision[]
+  cooldowns            SmartAlertCooldown[]
+  id                   String                   @id @db.Uuid
+  userId               String                   @db.Uuid
+  metric               String                   @db.VarChar(40)
+  lower                Decimal?                 @db.Decimal(8, 2)
+  upper                Decimal?                 @db.Decimal(8, 2)
+  enabled              Boolean                  @default(false)
+  notificationsEnabled Boolean
+  policyVersion        String                   @db.VarChar(50)
+  version              Int
+  effectiveAt          DateTime                 @db.Timestamptz(6)
+  createdAt            DateTime                 @db.Timestamptz(6)
+  updatedAt            DateTime                 @db.Timestamptz(6)
+  deletedAt            DateTime?                @db.Timestamptz(6)
+
+  @@unique([userId, id])
+  @@index([userId, deletedAt])
+  @@map("smart_alert_rules")
+}
+
+model SmartAlertRuleRevision {
+  rule          SmartAlertRule         @relation(fields: [userId, ruleId], references: [userId, id], onDelete: Restrict)
+  alerts        SmartAlert[]
+  evaluations   SmartAlertEvaluation[]
+  id            String                 @id @db.Uuid
+  userId        String                 @db.Uuid
+  ruleId        String                 @db.Uuid
+  version       Int
+  configuration Json
+  createdAt     DateTime               @db.Timestamptz(6)
+
+  @@unique([userId, ruleId, version])
+  @@map("smart_alert_rule_revisions")
+}
+
+model SmartAlertCooldown {
+  rule            SmartAlertRule @relation(fields: [userId, ruleId], references: [userId, id], onDelete: Restrict)
+  alert           SmartAlert     @relation(fields: [userId, alertId], references: [userId, id], onDelete: Restrict)
+  id              String         @id @db.Uuid
+  userId          String         @db.Uuid
+  ruleId          String         @db.Uuid
+  lastTriggeredAt DateTime       @db.Timestamptz(6)
+  alertId         String         @db.Uuid
+
+  @@unique([userId, ruleId])
+  @@map("smart_alert_cooldowns")
+}
+
+model SmartAlertEvaluation {
+  revision      SmartAlertRuleRevision @relation(fields: [userId, ruleId, ruleVersion], references: [userId, ruleId, version], onDelete: Restrict)
+  alert         SmartAlert?            @relation(fields: [userId, alertId], references: [userId, id], onDelete: Restrict)
+  id            String                 @id @db.Uuid
+  userId        String                 @db.Uuid
+  ruleId        String                 @db.Uuid
+  ruleVersion   Int
+  sourceId      String                 @db.Uuid
+  sourceVersion Int
+  outcome       String                 @db.VarChar(30)
+  alertId       String?                @db.Uuid
+  evaluatedAt   DateTime               @db.Timestamptz(6)
+
+  @@unique([userId, ruleId, ruleVersion, sourceId, sourceVersion], map: "smart_alert_evaluation_identity")
+  @@map("smart_alert_evaluations")
+}
+
+model SmartAlertSourceChange {
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String    @id @db.Uuid
+  userId        String    @db.Uuid
+  sourceId      String    @db.Uuid
+  sourceVersion Int
+  changeType    String    @db.VarChar(10)
+  occurredAt    DateTime  @db.Timestamptz(6)
+  status        String    @default("PENDING") @db.VarChar(10)
+  attempts      Int       @default(0)
+  leaseToken    String?   @db.Uuid
+  leaseUntil    DateTime? @db.Timestamptz(6)
+  completedAt   DateTime? @db.Timestamptz(6)
+  errorCode     String?   @db.VarChar(40)
+
+  @@unique([userId, sourceId, sourceVersion])
+  @@index([status, leaseUntil, occurredAt])
+  @@map("smart_alert_source_changes")
+}
+
+model SmartAlertMutation {
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String   @id @db.Uuid
+  userId     String   @db.Uuid
+  operation  String   @db.VarChar(100)
+  requestKey String   @db.Uuid
+  digest     String   @db.Char(64)
+  result     Json
+  createdAt  DateTime @db.Timestamptz(6)
+
+  @@unique([userId, operation, requestKey])
+  @@map("smart_alert_mutations")
+}
+
+model SmartAlertAudit {
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @db.Uuid
+  userId    String   @db.Uuid
+  entityId  String   @db.Uuid
+  action    String   @db.VarChar(40)
+  version   Int
+  createdAt DateTime @db.Timestamptz(6)
+
+  @@index([userId, entityId, createdAt])
+  @@map("smart_alert_audits")
 }
 
 model FoodEntry {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AlertSourceSink } from '../smart-alerts/alerts.port.js';
 import type { ReadWindow } from '../../common/analytics/source.js';
 import { readOwnedObservations } from '../../infrastructure/database/owned-analytics-read.js';
 import type { VitalSign, Prisma } from '../../generated/prisma/client.js';
@@ -24,7 +25,7 @@ function where(owner: string, query: HistoryQuery): Prisma.VitalSignWhereInput {
 }
 @Injectable()
 export class PrismaVitalSignsRepository extends VitalSignsRepository {
-  constructor(@Inject(ConfigService) private readonly analyticsConfig: ConfigService) { super(); }
+  constructor(@Inject(ConfigService) private readonly analyticsConfig: ConfigService, @Inject(AlertSourceSink) private readonly alerts: AlertSourceSink) { super(); }
   analyticsRead(scope: object, owner: string, window: ReadWindow) {
     return readOwnedObservations(scope, this.analyticsConfig, 'vital_signs', 'measuredAt', ["heartRateBpm","systolicMmHg","diastolicMmHg","bodyTemperatureCelsius","respiratoryRatePerMin","oxygenSaturationPercent"], null, window, owner);
   }
@@ -45,14 +46,17 @@ export class PrismaVitalSignsRepository extends VitalSignsRepository {
     return { rows: rows.map(stored), total };
   }
   async create(scope: object, owner: string, values: VitalValues, measuredAt: Date, key: string, digest: string) {
-    return stored(await (scope as Prisma.TransactionClient).vitalSign.create({ data: {
+    const row = stored(await (scope as Prisma.TransactionClient).vitalSign.create({ data: {
       userId: owner, ...values, measuredAt, sourceType: 'USER_INPUT', idempotencyKey: key, creationDigest: digest,
     } }));
+    await this.alerts.changed(scope, owner, row.id, row.version, 'CREATE');
+    return row;
   }
   async update(scope: object, owner: string, id: string, version: number, values: VitalValues, measuredAt: Date) {
     const db = (scope as Prisma.TransactionClient).vitalSign;
     const changed = await db.updateMany({ where: { id, userId: owner, sourceType: 'USER_INPUT', version, deletedAt: null }, data: { ...values, measuredAt, version: { increment: 1 } } });
     if (changed.count !== 1) throw resourceError(409, 'VERSION_CONFLICT');
+    await this.alerts.changed(scope, owner, id, version + 1, 'UPDATE');
     return stored(await db.findFirstOrThrow({ where: { id, userId: owner } }));
   }
   async remove(scope: object, owner: string, id: string, version: number, now: Date): Promise<void> {
@@ -60,5 +64,6 @@ export class PrismaVitalSignsRepository extends VitalSignsRepository {
       where: { id, userId: owner, sourceType: 'USER_INPUT', version, deletedAt: null }, data: { deletedAt: now, version: { increment: 1 } },
     });
     if (changed.count !== 1) throw resourceError(409, 'VERSION_CONFLICT');
+    await this.alerts.changed(scope, owner, id, version + 1, 'DELETE');
   }
 }

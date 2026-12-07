@@ -3,6 +3,26 @@
 Ngày 05/12/2026. Baseline Git trước Phase 9: `b921ed0`.
 **BACKEND IMPLEMENTED; LIVE AI BLOCKED BY PROVIDER CREDIT; ANDROID/JOINT ACCEPTANCE PENDING.**
 
+## Kiểm tra lại sau khi bật Docker ngày 07/12/2026
+
+Source kiểm thử: `2203e38`. Kết quả này thay thế trạng thái database không kết
+nối được của lần kiểm tra trước commit bên dưới.
+
+- Lint, typecheck, build: PASS.
+- Jest: **321/321 PASS**, 22 suites; Phase 9 HTTP/PostgreSQL: **33/33 PASS**.
+  Tổng lần chạy này: **354 PASS**, không fail hoặc skip.
+- Database health và Swagger, OpenAPI drift, Prisma validate: PASS.
+  `prisma migrate status`: đủ 10 migration, database hiện hành.
+- Suite Phase 9 chạy migration trong schema tổng hợp riêng
+  `phase9_test_e52e4e3b53ef4b04af816a35d7218dd5`, kiểm chứng bảo toàn dữ liệu
+  legacy; schema được giữ lại, không reset database hoặc dọn dữ liệu người dùng.
+- Không chạy lại 195 PostgreSQL/storage tests cũ trong lượt này; tổng 549 bên
+  dưới vẫn là bằng chứng ngày 05/12. Schema drift diff, audit, hosted CI,
+  Android/device và AI thật: NOT VERIFIED trong lượt này.
+- Provider AI được thay bằng test double; không phát sinh cuộc gọi AI tính phí.
+  Có cảnh báo deprecation của pg về query đồng thời trên một client; toàn bộ
+  test vẫn PASS. Không thay đổi dependency hoặc mã nguồn ứng dụng.
+
 ## Kiểm tra trước commit ngày 07/12/2026
 
 - Lint, typecheck, build, 321 Jest tests / 22 suites, OpenAPI drift và Prisma

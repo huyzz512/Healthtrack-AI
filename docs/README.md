@@ -39,3 +39,10 @@ Eleven private APIs, consent-bound aggregate context, temporary or encrypted
 opt-in history, and capped OpenAI GPT-6.1 Terra calls. See the
 [Backend handoff](development/backend-phase-9-handoff.md) for evidence and the
 Android checklist. Device/joint acceptance and production remain separate.
+
+Phase 10 Backend implemented and locally verified under D-040:
+[Smart Alerts / UC-11](development/phase-10-proposal.md), CCR-012 / DB-P10-001 /
+ADR-013. Personal configured INFO thresholds implement the selected roadmap
+exception; medical rules still require OQ-007. See the
+[handoff](development/backend-phase-10-handoff.md): 598 tests PASS, 11 local
+migrations, zero drift. Android review/joint acceptance and audit closure remain open.

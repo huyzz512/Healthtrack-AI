@@ -414,3 +414,41 @@ AI_HISTORY_UNAVAILABLE/AI_PROVIDER_UNAVAILABLE; 504 AI_PROVIDER_TIMEOUT. Existin
 AI_CONSENT_REQUIRED is 403; existing auth, database, owner-404, CAS and idempotency
 errors retain their meaning. Persisted safe failure metadata can additionally
 report AI_AUTHORIZATION_EXPIRED or AI_TURN_CANCELLED.
+
+
+## Phase 10 ? configured personal smart alerts (Backend candidate)
+
+2026-12-07: Backend implemented under the user's explicit D-040 instruction,
+CCR-012 / DB-P10-001 / ADR-013. Android review and joint acceptance remain pending;
+this does not redefine the previous joint release. See [CCR-012](../governance/contract-changes/CCR-012-smart-alerts.md)
+and [handoff](../development/backend-phase-10-handoff.md).
+
+Eight authenticated operations: GET /smart-alerts/options; POST/GET
+/smart-alert-rules; PATCH/DELETE /smart-alert-rules/{id}; GET /smart-alerts;
+GET/PATCH /smart-alerts/{id}. All use existing owner-scoped JWT, envelopes,
+strict query/input parsing, UTC instants and no-store. Existing APIs/enums unchanged.
+
+Rules configure one of six manual vital fields with nullable lower/upper bounds
+(at least one), canonical CCR-004 units/precision and personal-threshold-info-v1
+policy. Created disabled; enabling requires current policy. No medical defaults,
+clinical labels or Health Connect inference. New alerts emit severity INFO,
+referenceOnly=true and immutable evidence; source deletion masks evidence=null.
+
+All writes require UUID Idempotency-Key; mutation receipts replay the current
+resource to preserve deletion/status semantics. expectedVersion is required for
+PATCH/DELETE. New errors: 409 SMART_ALERT_RULE_EXISTS and 409
+SMART_ALERT_POLICY_CHANGED. Existing VALIDATION_FAILED, RESOURCE_NOT_FOUND,
+VERSION_CONFLICT, IDEMPOTENCY_CONFLICT and DATABASE_UNAVAILABLE retain semantics.
+
+SmartAlertStatus remains ACTIVE | ACKNOWLEDGED | DISMISSED. New validity field
+VALID | INVALIDATED is independent from read/hidden status. Invalidation reasons:
+SOURCE_CHANGED | SOURCE_DELETED | RULE_CHANGED | RULE_DISABLED | RULE_DELETED |
+DATA_EXPIRED. No reopen, medical resolution or safety conclusion is inferred.
+
+Freshness/cooldown 24h, server UTC; no backfill before current evaluation criteria
+became effective. Durable account-serialized evaluation follows source writes;
+no alert is promised synchronously in the existing vital-sign response. Notification
+preference does not disable evaluation/history; disabling clears eligibility,
+re-enabling does not replay old notifications. Android owns local notification
+permissions/dedup/delivery; no server push provider added. OQ-007 medical rules
+remain deferred. Synthetic examples: backend/test/fixtures/phase10-contract.json.

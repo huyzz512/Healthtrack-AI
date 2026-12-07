@@ -5912,6 +5912,868 @@
         "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
       }
     },
+    "/api/v1/smart-alerts/options": {
+      "get": {
+        "operationId": "AlertsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertOptionsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/smart-alert-rules": {
+      "post": {
+        "operationId": "AlertsController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      },
+      "get": {
+        "operationId": "AlertsController_rules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRulesEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/smart-alert-rules/{id}": {
+      "patch": {
+        "operationId": "AlertsController_patchRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRulePatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key.\n\nexpectedVersion: dùng version mới nhất từ GET; hồ sơ chưa lưu có version 0. Version cũ trả 409."
+      },
+      "delete": {
+        "operationId": "AlertsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/smart-alerts": {
+      "get": {
+        "operationId": "AlertsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "integer"
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "ACKNOWLEDGED",
+                "DISMISSED"
+              ]
+            }
+          },
+          {
+            "name": "validity",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VALID",
+                "INVALIDATED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/smart-alerts/{id}": {
+      "get": {
+        "operationId": "AlertsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      },
+      "patch": {
+        "operationId": "AlertsController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertStatusInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "smart-alerts"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
     "/api/v1/food-entries": {
       "get": {
         "operationId": "NutritionController_list",
@@ -14619,7 +15481,7 @@
   },
   "info": {
     "title": "HealthTrack AI API",
-    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending. Phase 8 Dashboard/Analytics/Reports: CCR-010, DB-P8-001, ADR-011 and DR-002 approved; eight private APIs, source-scoped daily aggregates and local private PDF generation; Android/device and joint acceptance pending. Phase 9 AI Assistant: CCR-011, DB-P9-001, ADR-012 and DR-003 approved; eleven private APIs, explicit scoped consent, temporary or encrypted opt-in history, and capped real OpenAI Responses calls; Android/device and joint acceptance pending.",
+    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending. Phase 8 Dashboard/Analytics/Reports: CCR-010, DB-P8-001, ADR-011 and DR-002 approved; eight private APIs, source-scoped daily aggregates and local private PDF generation; Android/device and joint acceptance pending. Phase 9 AI Assistant: CCR-011, DB-P9-001, ADR-012 and DR-003 approved; eleven private APIs, explicit scoped consent, temporary or encrypted opt-in history, and capped real OpenAI Responses calls; Android/device and joint acceptance pending. Phase 10 Smart Alerts: Backend implementation authorized under CCR-012/DB-P10-001/ADR-013; eight private APIs for configured personal INFO thresholds and source evidence; Android review/joint acceptance pending.",
     "version": "foundation-v0.1",
     "contact": {}
   },
@@ -17055,6 +17917,522 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AlertMetricOptionDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heartRateBpm",
+              "systolicMmHg",
+              "diastolicMmHg",
+              "bodyTemperatureCelsius",
+              "respiratoryRatePerMin",
+              "oxygenSaturationPercent"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT"
+            ]
+          }
+        },
+        "required": [
+          "metric",
+          "unit",
+          "sourceType"
+        ]
+      },
+      "AlertOptionsDto": {
+        "type": "object",
+        "properties": {
+          "policyVersion": {
+            "type": "string",
+            "enum": [
+              "personal-threshold-info-v1"
+            ]
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertMetricOptionDto"
+            }
+          },
+          "freshnessSeconds": {
+            "type": "integer",
+            "enum": [
+              86400
+            ]
+          },
+          "cooldownSeconds": {
+            "type": "integer",
+            "enum": [
+              86400
+            ]
+          },
+          "maxRules": {
+            "type": "integer",
+            "enum": [
+              6
+            ]
+          },
+          "defaultEnabled": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO"
+            ]
+          },
+          "referenceOnly": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "disclosure": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "metrics",
+          "freshnessSeconds",
+          "cooldownSeconds",
+          "maxRules",
+          "defaultEnabled",
+          "severity",
+          "referenceOnly",
+          "disclosure"
+        ]
+      },
+      "AlertOptionsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AlertOptionsDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AlertRuleCreateDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heartRateBpm",
+              "systolicMmHg",
+              "diastolicMmHg",
+              "bodyTemperatureCelsius",
+              "respiratoryRatePerMin",
+              "oxygenSaturationPercent"
+            ]
+          },
+          "lower": {
+            "type": "number",
+            "nullable": true,
+            "description": "Personal lower threshold; no medical default. At least one bound non-null."
+          },
+          "upper": {
+            "type": "number",
+            "nullable": true
+          },
+          "policyVersion": {
+            "type": "string",
+            "enum": [
+              "personal-threshold-info-v1"
+            ]
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "metric",
+          "lower",
+          "upper",
+          "policyVersion",
+          "notificationsEnabled"
+        ]
+      },
+      "AlertRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heartRateBpm",
+              "systolicMmHg",
+              "diastolicMmHg",
+              "bodyTemperatureCelsius",
+              "respiratoryRatePerMin",
+              "oxygenSaturationPercent"
+            ]
+          },
+          "lower": {
+            "type": "number",
+            "nullable": true
+          },
+          "upper": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "metric",
+          "lower",
+          "upper",
+          "unit",
+          "sourceType",
+          "enabled",
+          "notificationsEnabled",
+          "policyVersion",
+          "version",
+          "effectiveAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AlertRuleEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AlertRuleDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AlertRulesEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertRuleDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AlertRulePatchDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          },
+          "lower": {
+            "type": "number",
+            "nullable": true
+          },
+          "upper": {
+            "type": "number",
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "policyVersion": {
+            "type": "string",
+            "enum": [
+              "personal-threshold-info-v1"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "AlertVersionDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "AlertEvidenceDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heartRateBpm",
+              "systolicMmHg",
+              "diastolicMmHg",
+              "bodyTemperatureCelsius",
+              "respiratoryRatePerMin",
+              "oxygenSaturationPercent"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "lower": {
+            "type": "number",
+            "nullable": true
+          },
+          "upper": {
+            "type": "number",
+            "nullable": true
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "metric",
+          "value",
+          "unit",
+          "lower",
+          "upper",
+          "measuredAt",
+          "sourceType",
+          "sourceId",
+          "sourceVersion"
+        ]
+      },
+      "SmartAlertDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ACKNOWLEDGED",
+              "DISMISSED"
+            ]
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "INVALIDATED"
+            ]
+          },
+          "invalidationReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "SOURCE_CHANGED",
+              "SOURCE_DELETED",
+              "RULE_CHANGED",
+              "RULE_DISABLED",
+              "RULE_DELETED",
+              "DATA_EXPIRED"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "referenceOnly": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "evidence": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlertEvidenceDto"
+              }
+            ]
+          },
+          "triggeredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastObservedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notificationEligibleAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "ruleId",
+          "ruleVersion",
+          "severity",
+          "status",
+          "validity",
+          "invalidationReason",
+          "title",
+          "message",
+          "referenceOnly",
+          "evidence",
+          "triggeredAt",
+          "evaluatedAt",
+          "lastObservedAt",
+          "notificationEligibleAt",
+          "version"
+        ]
+      },
+      "AlertsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartAlertDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MeasurementPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "AlertEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SmartAlertDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AlertStatusInputDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACKNOWLEDGED",
+              "DISMISSED"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "status"
         ]
       },
       "FoodQueryDto": {

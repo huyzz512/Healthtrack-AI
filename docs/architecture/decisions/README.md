@@ -23,3 +23,8 @@ under approved CCR-011 / DB-P9-001 / DR-003 and D-038. Both owners approved the
 real provider/privacy/budget and local migration. See the
 [Phase 9 handoff](../../development/backend-phase-9-handoff.md); Android/device
 and joint acceptance remain separate.
+
+Implemented for Backend under D-040:
+[ADR-013 — configured informational smart alerts](ADR-013-configured-smart-alerts.md),
+with CCR-012 / DB-P10-001. The user instructed implementation after the concrete
+package. Android review/joint acceptance remain pending; this is not medical approval.

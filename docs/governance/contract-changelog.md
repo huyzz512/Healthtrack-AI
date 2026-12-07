@@ -163,3 +163,16 @@ This is the initial contract baseline. Breaking changes require explicit Backend
   OpenAPI, shared fixtures, mocks and tests accompany the change. No schema or
   dependency change. See the CCR-007 handoff for actual verification results;
   real email/SMS delivery remains OQ-002 and is NOT VERIFIED.
+
+
+## 2026-12-07 ? CCR-012 Backend candidate: personal configured smart alerts
+
+User instructed Backend implementation after CCR-012 / DB-P10-001 / ADR-013
+(D-040); Android review/joint acceptance remains pending. Adds eight private APIs,
+six manual-vital personal thresholds, INFO evidence, validity independent of read
+status, durable source evaluation and 24h freshness/cooldown. Mutation replay
+re-reads current state; source deletion masks evidence. New errors:
+SMART_ALERT_RULE_EXISTS and SMART_ALERT_POLICY_CHANGED (409). Existing paths,
+schemas and shared enums are unchanged. No medical defaults, external AI,
+notification provider or Android implementation added. Local migration applied;
+598 tests PASS. [Handoff](../development/backend-phase-10-handoff.md).

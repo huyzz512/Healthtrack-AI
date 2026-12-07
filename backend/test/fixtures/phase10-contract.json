@@ -1,0 +1,12 @@
+{
+  "policyVersion": "personal-threshold-info-v1",
+  "operations": [["smart-alerts/options","get"],["smart-alert-rules","post"],["smart-alert-rules","get"],["smart-alert-rules/{id}","patch"],["smart-alert-rules/{id}","delete"],["smart-alerts","get"],["smart-alerts/{id}","get"],["smart-alerts/{id}","patch"]],
+  "ruleFields": ["id","metric","lower","upper","unit","sourceType","enabled","notificationsEnabled","policyVersion","version","effectiveAt","createdAt","updatedAt"],
+  "alertFields": ["id","ruleId","ruleVersion","severity","status","validity","invalidationReason","title","message","referenceOnly","evidence","triggeredAt","evaluatedAt","lastObservedAt","notificationEligibleAt","version"],
+  "evidenceFields": ["metric","value","unit","lower","upper","measuredAt","sourceType","sourceId","sourceVersion"],
+  "createRule": {"metric":"heartRateBpm","lower":null,"upper":100,"policyVersion":"personal-threshold-info-v1","notificationsEnabled":false},
+  "fixtureNotice": "Synthetic test threshold only. No medical default or recommendation.",
+  "enableRule": {"expectedVersion":1,"enabled":true,"policyVersion":"personal-threshold-info-v1"},
+  "acknowledge": {"expectedVersion":1,"status":"ACKNOWLEDGED"},
+  "newErrors": ["SMART_ALERT_RULE_EXISTS","SMART_ALERT_POLICY_CHANGED"]
+}

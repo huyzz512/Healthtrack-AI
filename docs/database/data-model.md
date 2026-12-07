@@ -196,3 +196,19 @@ request HMAC/status/authorization/cost metadata, consent receipts and persistent
 quotas. Temporary prompt/answer/facts have no persistence columns. See
 [DB-P9-001](proposals/DB-P9-001-ai-consent-chat.md) and the
 [handoff](../development/backend-phase-9-handoff.md) for constraints and verification.
+
+
+## Phase 10 additive schema (2026-12-07)
+
+D-040 implementation adds SmartAlertRule, SmartAlertRuleRevision,
+SmartAlertCooldown, SmartAlertEvaluation, SmartAlertSourceChange,
+SmartAlertMutation and SmartAlertAudit; SmartAlert gains nullable v1 provenance,
+validity, expiry and version metadata. Legacy alert rows are preserved and not
+exposed by v1 APIs. Composite FKs guard owner-consistent references; partial
+unique index allows one non-deleted rule per owner/metric. Application numeric
+validation follows CCR-004 technical ranges, without medical defaults.
+
+[DB-P10-001](proposals/DB-P10-001-smart-alerts.md) documents managed SQL constraints
+and replay/privacy behavior. Migration 20261207090000_smart_alerts applied locally:
+11 migrations, zero drift, 46 data tables; all 39 old data tables preserve
+counts/fingerprints. Android/joint acceptance and retention OQ-005 remain separate.

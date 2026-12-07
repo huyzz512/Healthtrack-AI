@@ -9,6 +9,9 @@ export class VitalSignsApplicationService extends MeasurementApplicationService<
   protected readonly fields = Object.keys(VITAL_LIMITS);
   protected override readonly vital = true;
   constructor(@Inject(AuthApplicationService) auth: AuthApplicationService, @Inject(VitalSignsRepository) repository: VitalSignsRepository, @Inject(MeasurementClock) clock: MeasurementClock) { super(auth, repository, clock); }
+  // Internal application interface. Caller owns an account-locked transaction
+  // and validates the active account; the repository enforces source ownership.
+  alertSource(scope: object, owner: string, id: string) { return this.repository.find(scope, owner, id); }
   protected values(raw: Record<string, unknown>, current?: VitalValues): VitalValues {
     const result = {} as VitalValues;
     for (const field of this.fields as (keyof VitalValues)[]) {

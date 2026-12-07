@@ -2,6 +2,21 @@
 
 ## Current stage
 
+Phase 10 / UC-11 — **BACKEND IMPLEMENTED AND VERIFIED LOCALLY; ANDROID REVIEW/JOINT ACCEPTANCE PENDING — 2026-12-07**.
+After choosing the product direction (D-039), the user explicitly instructed
+Backend implementation under CCR-012 / DB-P10-001 / ADR-013 (D-040). Eight APIs
+provide personal configured INFO thresholds for six manual vital fields, durable
+evaluation, evidence, cooldown and atomic source invalidation. 344 Jest/contract
++ 254 PostgreSQL/storage = **598 PASS**, no skips. Lint/typecheck/build, real
+health/Swagger, OpenAPI and Prisma validation/drift PASS. Local additive migration
+applied: 11 migrations, 46 data tables; all 39 old tables preserve counts/fingerprints.
+See [handoff](../development/backend-phase-10-handoff.md). OQ-007 remains open for
+medical defaults/rules; this is partial UC-11, not full product acceptance.
+Android belongs to the collaborator; its review/device/joint acceptance and
+hosted CI/production are NOT VERIFIED. Audit retry could not access npm registry;
+escalated approval review failed due to workspace credit exhaustion. No dependency
+change or waiver; previous cross-spawn audit blocker remains unresolved.
+
 Published integration baseline — **2026-12-05, source `32aaf57`**:
 
 - Backend lint/typecheck/build, OpenAPI drift, real database health/Swagger,

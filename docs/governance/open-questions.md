@@ -10,7 +10,7 @@ These questions do not block the repository and core Foundation phases unless ma
 | OQ-004 | Which production S3-compatible service and region will be used? | Backend/Infrastructure | Deferred |
 | OQ-005 | What are medical-document, audit-log, chat-history, and generated-report retention periods? | Project/Privacy | Open before production design |
 | OQ-006 | What Android branding, icon, and localization set will be used? | Android | Deferred |
-| OQ-007 | Which medical expert approves smart-alert thresholds and rule versions? | Project | Blocking before real alert rules |
+| OQ-007 | Which medical expert approves smart-alert thresholds and rule versions? | Project | OPEN, blocking medical rules/defaults. D-039/D-040 select and authorize Backend personal configured INFO thresholds under CCR-012; this roadmap exception is not medical approval. Android review/joint acceptance remains pending. |
 | OQ-008 | Will a food database provider be integrated or will calorie data remain user-entered? | Product | Deferred |
 | OQ-009 | Which smartwatch/vendor combinations are in the verification matrix? | Android | Deferred |
 | OQ-010 | Which production S3-compatible service, region, and operational controls will be approved independently of the local Silo service? | Backend/Infrastructure | Blocking before production design |
