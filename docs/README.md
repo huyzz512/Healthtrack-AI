@@ -5,8 +5,10 @@ Project documentation is organized by governance, architecture, API, database, d
 Latest backend hardening: [Phase 11 handoff](development/backend-phase-11-handoff.md),
 [security review](security/phase-11-review.md), [staging runbook](development/staging-runbook.md).
 618 local tests PASS; production audit clean, full tree has 18 moderate advisories.
-This supersedes older dependency-audit blocker statements below for the Phase 11
-working tree; hosted and external-staging acceptance are separate.
+Published code `04320b8` has successful Backend and Android
+[hosted CI](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47815413923).
+This supersedes older dependency-audit blocker statements below. Staging
+configuration/instructions are complete; no server deployment was requested.
 
 - `api/` — released integration contract, conventions, and generated OpenAPI.
 - `architecture/` — system/Android/Backend boundaries, dependency rules, provider abstractions, and ADRs.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {before,after,beforeEach,test} from 'node:test';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
-import {readFile,readdir,writeFile} from 'node:fs/promises';
+import {readFile,readdir,writeFile,mkdir} from 'node:fs/promises';
 import dotenv from 'dotenv';import pg from 'pg';import {PrismaPg} from '@prisma/adapter-pg';import {Test} from '@nestjs/testing';import {ConfigService} from '@nestjs/config';
 import {PrismaClient} from '../dist/generated/prisma/client.js';import {PrismaService} from '../dist/infrastructure/database/prisma.service.js';
 import {AppModule} from '../dist/app.module.js';import {configureApplication} from '../dist/app.setup.js';import {AuthCrypto} from '../dist/modules/auth/auth.crypto.js';import {AuthApplicationService} from '../dist/modules/auth/auth.service.js';import {AuthClock} from '../dist/modules/auth/auth.port.js';
@@ -114,7 +114,10 @@ test('disconnected HC remains readable with PARTIAL null instead of fabricated p
 test('real PDF report/private storage round trip has owner-only content, selected model and stable metadata',async()=>{
  await drain();const a=await active();ok(await post('food-entries',food,a),201);ok(await post('mood-entries',{mood:'HAPPY',note:'private-mood-note-marker',recordedAt:'2026-12-01T03:00:00Z'},a),201);
  const r=ok(await createReport(a),202),ready=await generate(r.id,a);assert.equal(ready.status,'READY');assert.ok(ready.byteCount>100);assert.equal(ready.contentType,'application/pdf');assert.equal(ready.includeAiSummary,false);assert.ok(!JSON.stringify(renderModel).includes('private-'));assert.ok(!JSON.stringify(renderModel).includes('@example.test'));
- const content=await request(`reports/${r.id}/content`,a);assert.equal(content.status,200);assert.ok(Buffer.isBuffer(content.body));assert.equal(createHash('sha256').update(content.body).digest('hex'),ready.sha256);assert.equal(content.headers.get('x-content-type-options'),'nosniff');assert.ok(content.headers.get('content-disposition').includes(r.id));assert.equal(content.headers.get('cache-control'),'no-store');await writeFile('../tmp/phase8-synthetic-report.pdf',content.body);
+ const content=await request(`reports/${r.id}/content`,a);assert.equal(content.status,200);assert.ok(Buffer.isBuffer(content.body));assert.equal(createHash('sha256').update(content.body).digest('hex'),ready.sha256);assert.equal(content.headers.get('x-content-type-options'),'nosniff');assert.ok(content.headers.get('content-disposition').includes(r.id));assert.equal(content.headers.get('cache-control'),'no-store');
+ // A clean CI checkout has no ignored tmp directory. Create the artifact parent
+ // explicitly so verification does not depend on earlier local runs.
+ await mkdir('../tmp',{recursive:true});await writeFile('../tmp/phase8-synthetic-report.pdf',content.body);
  const b=await active();err(await request(`reports/${r.id}/content`,b),404,'RESOURCE_NOT_FOUND');storageMode='corrupt';err(await request(`reports/${r.id}/content`,a),503,'REPORT_CONTENT_UNAVAILABLE');storageMode='real';assert.equal(ok(await request(`reports/${r.id}`,a)).version,ready.version);
  const internal=await db.report.findUnique({where:{id:r.id}});assert.ok(!JSON.stringify(ready).includes(internal.storageKey));assert.ok(!JSON.stringify(await db.reportGenerationAttempt.findFirst({where:{reportId:r.id}})).includes(a.token));
 });
