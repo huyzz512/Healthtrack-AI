@@ -71,7 +71,8 @@ describe('approved real AI adapter and privacy primitives',()=>{
  it('retains approved keys/policies and rejects budget/config escalation',()=>{
   const base={DATABASE_URL:'postgresql://synthetic.invalid/test',AI_PROVIDER:'openai',AI_REAL_ENABLED:'true',OPENAI_API_KEY:'synthetic',AI_PROVIDER_POLICY_VERSION:'rotated-v2'};
   expect(validateEnvironment(base)).toMatchObject({AI_PROVIDER:'openai',AI_REAL_ENABLED:true,OPENAI_API_KEY:'synthetic',AI_PROVIDER_POLICY_VERSION:'rotated-v2'});
-  for(const extra of [{AI_PROJECT_DAY_BUDGET_USD:2},{AI_PROJECT_MONTH_BUDGET_USD:11},{AI_PROVIDER:'unknown'},{AI_REAL_ENABLED:'yes'}])expect(()=>validateEnvironment({...base,...extra})).toThrow();
+  expect(validateEnvironment({...base,AI_PROJECT_DAY_BUDGET_USD:2})).toHaveProperty('AI_PROJECT_DAY_BUDGET_USD',2);
+  for(const extra of [{AI_PROJECT_DAY_BUDGET_USD:2.01},{AI_PROJECT_DAY_BUDGET_USD:-1},{AI_PROJECT_DAY_BUDGET_USD:NaN},{AI_PROJECT_MONTH_BUDGET_USD:11},{AI_PROVIDER:'unknown'},{AI_REAL_ENABLED:'yes'}])expect(()=>validateEnvironment({...base,...extra})).toThrow();
  });
  it('keeps validation disclaimer-compatible',()=>{expect(answerText(REFUSAL)).toBe(REFUSAL);});
 });

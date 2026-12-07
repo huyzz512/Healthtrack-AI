@@ -87,7 +87,9 @@ account controls. No health payload is sent simply to test credentials.
   for new saved message content; fixed key ID validated, never in DB/log/Git.
   No live key rotation/destructive re-encryption in this package. Missing key
   fails saved-history writes closed; temporary mode still requires HMAC secret.
-- AI_PROJECT_MONTH_BUDGET_USD=10; AI_PROJECT_DAY_BUDGET_USD=1; quotas and concurrency
+- AI_PROJECT_MONTH_BUDGET_USD=10; AI_PROJECT_DAY_BUDGET_USD=1 at initial approval;
+  the daily ceiling was explicitly increased to USD 2 on 2026-12-08 in
+  [AI recovery](../../development/ai-night-recovery-2026-12-08.md); quotas and concurrency
   per CCR-011. These caps are approved for the local trial; auto top-up is not authorized.
 
 ## Cost calculation and enforcement
