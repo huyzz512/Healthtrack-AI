@@ -21,3 +21,7 @@ PostgreSQL and object-storage ports bind to `127.0.0.1` only. Silo is a maintain
 
 The Backend runs outside Docker during Foundation development and connects through `DATABASE_URL` and MinIO environment variables.
 
+Phase 11 staging preparation: [configuration template](staging/backend.env.example)
+and [operational runbook](../docs/development/staging-runbook.md). These use the
+existing architecture; a hosted target and production storage are not provisioned.
+

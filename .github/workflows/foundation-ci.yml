@@ -94,6 +94,9 @@ jobs:
       - name: Audit production dependency tree
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Audit complete dependency tree for high severity issues
+        run: npm audit --audit-level=high
+
       - name: Verify OpenAPI is current
         run: npm run openapi:check
 
@@ -132,6 +135,9 @@ jobs:
 
       - name: Verify Phase 10 personal thresholds, evidence invalidation and durable evaluation
         run: npm run test:phase10:integration
+
+      - name: Verify Phase 11 security boundaries, recovery and synthetic performance
+        run: npm run test:phase11:integration
 
   android:
     name: Android build, tests, and lint

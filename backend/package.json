@@ -31,7 +31,9 @@
     "test:activity:integration": "npm run build && node --test test/activity.postgres.integration.mjs",
     "test:phase8:integration": "npm run build && node --test test/phase8.postgres.integration.mjs",
     "test:phase9:integration": "npm run build && node --test test/phase9.postgres.integration.mjs",
-    "test:phase10:integration": "npm run build && node --test test/phase10.postgres.integration.mjs"
+    "test:phase10:integration": "npm run build && node --test test/phase10.postgres.integration.mjs",
+    "test:phase11:integration": "npm run build && node --test test/phase11.postgres.integration.mjs",
+    "staging:check": "node scripts/verify-staging-config.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1169.0",
@@ -68,6 +70,8 @@
     "typescript-eslint": "8.73.0"
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "cross-spawn": "7.1.1",
+    "minimatch@11.0.5": "11.0.10"
   }
 }

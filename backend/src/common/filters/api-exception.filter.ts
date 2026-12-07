@@ -49,7 +49,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const message =
       status === HttpStatus.INTERNAL_SERVER_ERROR
         ? 'An unexpected error occurred.'
-        : this.publicMessage(payload.message, status);
+        : status === HttpStatus.NOT_FOUND && !payload.code
+          ? 'Resource not found.'
+          : this.publicMessage(payload.message, status);
 
     this.logger.error({
       code,
@@ -57,7 +59,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       // Query strings may contain secrets even when an endpoint rejects them.
       path: privateResource
         ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports|ai|smart-alerts|smart-alert-rules))\/.*$/i, '$1/:id')
-        : requestPath.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id'),
+        : typeof request.route?.path === 'string' ? request.route.path : '/:unmatched',
       status,
       traceId,
     });

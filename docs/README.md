@@ -2,6 +2,12 @@
 
 Project documentation is organized by governance, architecture, API, database, domain, security, and development concerns.
 
+Latest backend hardening: [Phase 11 handoff](development/backend-phase-11-handoff.md),
+[security review](security/phase-11-review.md), [staging runbook](development/staging-runbook.md).
+618 local tests PASS; production audit clean, full tree has 18 moderate advisories.
+This supersedes older dependency-audit blocker statements below for the Phase 11
+working tree; hosted and external-staging acceptance are separate.
+
 - `api/` — released integration contract, conventions, and generated OpenAPI.
 - `architecture/` — system/Android/Backend boundaries, dependency rules, provider abstractions, and ADRs.
 - `database/` — approved Prisma/PostgreSQL foundation and migrations.

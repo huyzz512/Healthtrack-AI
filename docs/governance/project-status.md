@@ -2,6 +2,17 @@
 
 ## Current stage
 
+Phase 11 / Backend hardening — **LOCALLY VERIFIED; HOSTED CI / TARGET STAGING
+PENDING — 2026-12-07**. User explicitly authorized items 1–6 (D-041).
+DR-004 fixes cross-spawn/minimatch with same-major exact overrides: production
+audit 0, full tree 18 moderate and 0 high/critical. 360 Jest + 258 PostgreSQL/storage
+= **618 PASS**; lint/typecheck/build, OpenAPI, health/Swagger, Prisma status/drift
+PASS. Added unknown-route privacy fix, 103-operation auth sweep, worker recovery,
+20k-row benchmark, staging preflight/runbook and synthetic DB/private PDF restore.
+No API/schema/Android changes. See [handoff](../development/backend-phase-11-handoff.md).
+Prior audit-blocked entries below are historical for their named commits; live
+AI/OTP, Android/device, external staging and production remain separate gates.
+
 Phase 10 / UC-11 — **BACKEND IMPLEMENTED AND VERIFIED LOCALLY; ANDROID REVIEW/JOINT ACCEPTANCE PENDING — 2026-12-07**.
 After choosing the product direction (D-039), the user explicitly instructed
 Backend implementation under CCR-012 / DB-P10-001 / ADR-013 (D-040). Eight APIs
