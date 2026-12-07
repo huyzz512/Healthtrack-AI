@@ -184,3 +184,15 @@ sections/AI flags/microseconds and failure/rollback/claim/retry constraints.
 No reset, drop or object/data purge. See the
 [Phase 8 handoff](../development/backend-phase-8-handoff.md); production retention
 and Android/device/joint acceptance remain separate gates.
+
+## Phase 9 AI persistence — approved DB-P9-001
+
+Additive migration `20261205060000_ai_assistant` preserves all legacy chat and
+consent columns/values. Existing conversations gain version, opt-in policy, mode
+and creation/deletion retry metadata; managed messages store AES-256-GCM envelopes
+with owner/turn bindings. Legacy consent revision 0 is ineffective until explicit
+new grant. New tables ai_turns, ai_consent_events and ai_usage_windows contain
+request HMAC/status/authorization/cost metadata, consent receipts and persistent
+quotas. Temporary prompt/answer/facts have no persistence columns. See
+[DB-P9-001](proposals/DB-P9-001-ai-consent-chat.md) and the
+[handoff](../development/backend-phase-9-handoff.md) for constraints and verification.

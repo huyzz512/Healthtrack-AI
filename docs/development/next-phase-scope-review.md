@@ -19,6 +19,14 @@ và migration local. Backend đã triển khai, 485 test PASS, chín migration l
 zero drift; xem [bàn giao Phase 8](backend-phase-8-handoff.md). Android/device và
 nghiệm thu chung vẫn là gate riêng; không suy ra Phase 9 đã được triển khai.
 
+Sau khi push Phase 8 qua `b921ed0`, người dùng giao chuẩn bị Phase 9 và chọn
+hướng tích hợp AI thật. [Gói Phase 9 / UC-15](phase-9-proposal.md) đã được soạn
+với CCR-011 / DB-P9-001 / ADR-012 / DR-003; ba mode, consent và history/temporary,
+provider/budget và migration local đã được cả hai owner duyệt (D-038). Backend triển khai theo gói; xem
+[bàn giao Phase 9](backend-phase-9-handoff.md). Backend đã triển khai, 549 test PASS;
+live output bị chặn bởi OpenAI hết credit. Các ghi chú rà soát trước đây là lịch sử.
+Production và Android/device/joint acceptance chưa được nghiệm thu.
+
 ## Nguồn và chênh lệch tên phase
 
 Đã đọc trực tiếp hai tài liệu, không sửa bản DOCX nguồn:

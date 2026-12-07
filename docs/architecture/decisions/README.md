@@ -17,3 +17,9 @@ The user confirmed both owners' architecture/security/privacy/dependency/schema
 and local migration approval under CCR-010 / DB-P8-001 / DR-002. Backend is
 implemented; see the [Phase 8 handoff](../../development/backend-phase-8-handoff.md).
 Android/device/joint acceptance and production deployment remain separate.
+
+Accepted: [ADR-012 — consent-bound AI context and optional private history](ADR-012-ai-consent-context-privacy.md),
+under approved CCR-011 / DB-P9-001 / DR-003 and D-038. Both owners approved the
+real provider/privacy/budget and local migration. See the
+[Phase 9 handoff](../../development/backend-phase-9-handoff.md); Android/device
+and joint acceptance remain separate.

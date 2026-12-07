@@ -32,3 +32,10 @@ under CCR-010 / DB-P8-001 / ADR-011 / DR-002. See the
 real PDFs, durable authorized attempts, 485 tests PASS and nine local migrations
 with zero drift. Android/device/joint acceptance and hosted CI remain unverified;
 the baseline dependency audit blocker remains open.
+
+Approved Phase 9 scope: [real AI Assistant / UC-15](development/phase-9-proposal.md),
+CCR-011 / DB-P9-001 / ADR-012 / DR-003, confirmed by both owners (D-038).
+Eleven private APIs, consent-bound aggregate context, temporary or encrypted
+opt-in history, and capped OpenAI GPT-6.1 Terra calls. See the
+[Backend handoff](development/backend-phase-9-handoff.md) for evidence and the
+Android checklist. Device/joint acceptance and production remain separate.

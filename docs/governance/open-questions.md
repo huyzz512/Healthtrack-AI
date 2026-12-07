@@ -6,7 +6,7 @@ These questions do not block the repository and core Foundation phases unless ma
 |---|---|---|---|
 | OQ-001 | What GitHub organization and remote URL will host the repository? | Project | Resolved: `https://github.com/huyzz512/Healthtrack-AI.git` |
 | OQ-002 | Which production SMS/email OTP providers will be used? | Backend | Deferred; mock-first |
-| OQ-003 | Which production AI model/provider configuration will be approved? | Backend + Privacy | Deferred; mock-first |
+| OQ-003 | Which production AI model/provider configuration will be approved? | Backend + Privacy | D-038 approves OpenAI GPT-6.1 Terra for the local Phase 9 trial; production region/retention/operational acceptance remains OPEN |
 | OQ-004 | Which production S3-compatible service and region will be used? | Backend/Infrastructure | Deferred |
 | OQ-005 | What are medical-document, audit-log, chat-history, and generated-report retention periods? | Project/Privacy | Open before production design |
 | OQ-006 | What Android branding, icon, and localization set will be used? | Android | Deferred |
@@ -16,4 +16,5 @@ These questions do not block the repository and core Foundation phases unless ma
 | OQ-010 | Which production S3-compatible service, region, and operational controls will be approved independently of the local Silo service? | Backend/Infrastructure | Blocking before production design |
 | OQ-011 | Approve the exact Android/Gradle/Kotlin/dependency version set and local Android SDK CLI installation? | Project + Android | Resolved by D-024 |
 | OQ-012 | How should the locked Foundation shared enums be reconciled with the approved Prisma persistence enums? | Project + Backend + Android | Resolved by CCR-001 and D-026 on 2026-11-20 |
+| OQ-013 | Approve the Phase 9 real API trial budget, billing owner and dedicated key configuration? | Project + Backend | D-038 approves USD 10/project/month, USD 1/day and <=USD 0.50 synthetic acceptance; dedicated production billing/key operations remain OPEN |
 

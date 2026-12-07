@@ -127,6 +127,9 @@ jobs:
       - name: Verify Phase 8 analytics, authorized report jobs, PDF and migration preservation
         run: npm run test:phase8:integration
 
+      - name: Verify Phase 9 AI consent, encrypted history, privacy fences and durable cost caps
+        run: npm run test:phase9:integration
+
   android:
     name: Android build, tests, and lint
     runs-on: ubuntu-latest

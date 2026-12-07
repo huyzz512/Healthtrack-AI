@@ -1,0 +1,11 @@
+{
+  "modes": ["GENERAL", "HEALTH_CONTEXT", "PERSONAL_SUMMARY"],
+  "policies": {"provider": "openai-terra-privacy-v1", "context": "ai-health-context-v1", "history": "ai-history-v1"},
+  "temporary": {"mode":"GENERAL","prompt":"Giải thích một thói quen sống lành mạnh nói chung.","providerPolicyVersion":"openai-terra-privacy-v1","saveHistory":false,"conversationId":null,"expectedConversationVersion":null,"includeHistory":false},
+  "grant": {"status":"GRANTED","expectedRevision":0,"policyVersion":"ai-health-context-v1","providerPolicyVersion":"openai-terra-privacy-v1","allowedSections":["NUTRITION"]},
+  "preview": {"mode":"HEALTH_CONTEXT","providerPolicyVersion":"openai-terra-privacy-v1","context":{"startDate":"2026-12-01","endDate":"2026-12-01","timezone":"UTC","sections":["NUTRITION"]}},
+  "conversationFields": ["id","title","mode","version","dataState","saveHistory","historyPolicyVersion","providerPolicyVersion","createdAt","updatedAt"],
+  "turnFields": ["turnId","conversationId","mode","status","version","answer","isAiGenerated","isMock","provider","model","disclaimer","contextAsOf","contextSummary","usage","errorCode","createdAt","completedAt"],
+  "messageFields": ["id","conversationId","turnId","role","content","createdAt","dataState","isAiGenerated","isMock","provider","model","contextCategories"],
+  "newErrors": ["AI_FEATURE_UNAVAILABLE","AI_CONSENT_CHANGED","AI_CONTEXT_CHANGED","AI_REQUEST_IN_PROGRESS","AI_EPHEMERAL_RESULT_UNAVAILABLE","AI_TURN_FAILED","AI_NO_CONTEXT_DATA","AI_CONTEXT_UNAVAILABLE","AI_CONTEXT_TOO_LARGE","AI_OUTPUT_REJECTED","AI_RATE_LIMITED","AI_BUDGET_EXCEEDED","AI_CAPACITY_UNAVAILABLE","AI_HISTORY_UNAVAILABLE","AI_PROVIDER_TIMEOUT"]
+}

@@ -69,6 +69,22 @@ Full audit retains 18 moderate/2 high/1 critical, production 1 critical cross-sp
 same baseline advisory package set/counts, no new PDF advisory reported. Audit
 gate remains blocking; no waiver/remediation or production readiness claimed.
 
+Phase 9 / UC-15 — **BACKEND IMPLEMENTED; LIVE BLOCKED BY PROVIDER CREDIT; ANDROID/JOINT ACCEPTANCE PENDING — 2026-12-05**.
+Both owners approved CCR-011 / DB-P9-001 / ADR-012 / DR-003 (D-038), including
+OpenAI/privacy/budget and local migration. Eleven private APIs, scoped consent
+and preview, temporary or encrypted opt-in history, durable receipts/quotas and
+conservative cost reservations are implemented. 321 Jest + 195 old PostgreSQL/
+storage + 33 Phase 9 PostgreSQL = **549 PASS**, no skips. Required checks, OpenAPI,
+real health/Swagger and schema drift checks PASS. Ten migrations/39 tables;
+all 36 old local tables preserve counts/fingerprints. No dependency/Android changes.
+Local real provider is configured, but live Responses acceptance failed: OpenAI
+429 credit_balance_exhausted / insufficient_quota. No successful answer or usage;
+live quality/safety/cost reconciliation NOT VERIFIED. Two synthetic attempts
+within total USD 0.50 reservation; no further paid calls or automatic top-up.
+See [Phase 9 handoff](../development/backend-phase-9-handoff.md). Android/device/
+joint/hosted CI/production remain NOT VERIFIED; existing critical cross-spawn
+audit blocker remains (18 moderate/2 high/1 critical).
+
 Backend Phase 1 — **IMPLEMENTED: Backend integration candidate — 2026-11-25**.
 Backend implementation is assigned to this workstream; Android is owned by the
 user's collaborator. The user explicitly instructed Backend implementation after

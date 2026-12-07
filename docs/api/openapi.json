@@ -9137,6 +9137,2088 @@
         "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nCCR-008: source times preserve nanoseconds. Read all SDK pages before COMPLETE; a batch ACK alone is not completed sync. Use status.nextSequence and current connection.version. Read APIs are source-aware and do not project dashboard totals.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
       }
     },
+    "/api/v1/ai/options": {
+      "get": {
+        "operationId": "AiController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiOptionsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/ai/consents": {
+      "get": {
+        "operationId": "AiController_consents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/ai/consents/{type}": {
+      "put": {
+        "operationId": "AiController_consent",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "AI_HEALTH_CONTEXT",
+                "AI_MEDICAL_DOCUMENT",
+                "AI_REPORT_SUMMARY"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConsentInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ]
+      }
+    },
+    "/api/v1/ai/context/preview": {
+      "post": {
+        "operationId": "AiController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiPreviewInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiPreviewEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/ai/conversations": {
+      "post": {
+        "operationId": "AiController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConversationInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConversationEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      },
+      "get": {
+        "operationId": "AiController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "integer"
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            },
+            "example": 20
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConversationsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/ai/conversations/{id}": {
+      "get": {
+        "operationId": "AiController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConversationEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      },
+      "delete": {
+        "operationId": "AiController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiExpectedVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/ai/conversations/{id}/messages": {
+      "get": {
+        "operationId": "AiController_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "integer"
+            },
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            },
+            "example": 20
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiMessagesEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/ai/turns": {
+      "post": {
+        "operationId": "AiController_send",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "73c08fb1-dc84-4c21-8ad5-6e970afd632b",
+            "description": " UUID mẫu: tạo UUID mới cho mỗi bản ghi mới bằng PowerShell [guid]::NewGuid().ToString(). Khi gửi lại cùng thao tác, giữ nguyên key và body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTurnInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTurnEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/ai/turns/{id}": {
+      "get": {
+        "operationId": "AiController_turn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": " Lấy ID thật từ response của API tạo/danh sách."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTurnEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "ai-assistant"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key."
+      }
+    },
+    "/api/v1/analytics/options": {
+      "get": {
+        "operationId": "AnalyticsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOptionsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/analytics/query": {
+      "post": {
+        "operationId": "AnalyticsController_query",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
+    "/api/v1/dashboard": {
+      "get": {
+        "operationId": "DashboardController_get",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            },
+            "example": "2026-11-30",
+            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
+          },
+          {
+            "name": "timezone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Asia/Ho_Chi_Minh",
+              "type": "string"
+            },
+            "example": "Asia/Ho_Chi_Minh",
+            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "dashboard"
+        ],
+        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
+      }
+    },
     "/api/v1/workouts": {
       "post": {
         "operationId": "WorkoutsController_create",
@@ -11795,414 +13877,6 @@
         "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng.\n\nid: lấy từ data.id của API tạo hoặc danh sách, không dùng Idempotency-Key.\n\nexpectedVersion: dùng version mới nhất từ GET; hồ sơ chưa lưu có version 0. Version cũ trả 409."
       }
     },
-    "/api/v1/analytics/options": {
-      "get": {
-        "operationId": "AnalyticsController_options",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnalyticsOptionsEnvelopeDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "description": ""
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "analytics"
-        ],
-        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
-      }
-    },
-    "/api/v1/analytics/query": {
-      "post": {
-        "operationId": "AnalyticsController_query",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnalyticsQueryDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnalyticsEnvelopeDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "description": ""
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "analytics"
-        ],
-        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
-      }
-    },
-    "/api/v1/dashboard": {
-      "get": {
-        "operationId": "DashboardController_get",
-        "parameters": [
-          {
-            "name": "date",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            },
-            "example": "2026-11-30",
-            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
-          },
-          {
-            "name": "timezone",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "Asia/Ho_Chi_Minh",
-              "type": "string"
-            },
-            "example": "Asia/Ho_Chi_Minh",
-            "description": " Chỉ nhập bộ lọc cần dùng. Với nhật ký ăn uống/tâm trạng: dùng date + timezone HOẶC from + to, không gửi đồng thời."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DashboardEnvelopeDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "description": ""
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "dashboard"
-        ],
-        "description": "Dữ liệu mẫu là dữ liệu giả để test. Bấm Try it out để sử dụng."
-      }
-    },
     "/api/v1/reports": {
       "post": {
         "operationId": "ReportsController_create",
@@ -12945,7 +14619,7 @@
   },
   "info": {
     "title": "HealthTrack AI API",
-    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending. Phase 8 Dashboard/Analytics/Reports: CCR-010, DB-P8-001, ADR-011 and DR-002 approved; eight private APIs, source-scoped daily aggregates and local private PDF generation; Android/device and joint acceptance pending.",
+    "description": "Foundation health; Backend Phase 1 Auth/Users and Phase 2 Health Profile/Medical Records: Android review pending (CCR-002/CCR-003). Phase 3 Body Metrics/Vital Signs: CCR-004 and DB-P3-001 approved by Backend and Android. Phase 4 Reminders/Water: CCR-005 and DB-P4-001 approved by Backend and Android; runtime integration pending. Phase 5 Nutrition/Mood: CCR-006 and DB-P5-001 approved by Backend and Android; runtime integration pending. CCR-007 optional registration and voluntary Account contact verification approved by both owners; real OTP delivery remains mock-only. Phase 6 Health Connect: CCR-008, DB-P6-001 and ADR-009 approved by Backend and Android; nine private sync/import operations, nanosecond source instants and separate typed records; Android/device acceptance pending. Activity & Goals: CCR-009, DB-ACT-001 and ADR-010 approved by Backend and Android; eighteen private operations, single-source observed progress, versioned goals and labeled MOCK suggestions; joint acceptance pending. Phase 8 Dashboard/Analytics/Reports: CCR-010, DB-P8-001, ADR-011 and DR-002 approved; eight private APIs, source-scoped daily aggregates and local private PDF generation; Android/device and joint acceptance pending. Phase 9 AI Assistant: CCR-011, DB-P9-001, ADR-012 and DR-003 approved; eleven private APIs, explicit scoped consent, temporary or encrypted opt-in history, and capped real OpenAI Responses calls; Android/device and joint acceptance pending.",
     "version": "foundation-v0.1",
     "contact": {}
   },
@@ -17391,6 +19065,2336 @@
           "sourceApp"
         ]
       },
+      "AiCapabilitiesDto": {
+        "type": "object",
+        "properties": {
+          "realProviderConfigured": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "openai"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "temporary": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "savedHistory": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "medicalDocuments": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "reportSummary": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "streaming": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          }
+        },
+        "required": [
+          "realProviderConfigured",
+          "provider",
+          "model",
+          "temporary",
+          "savedHistory",
+          "medicalDocuments",
+          "reportSummary",
+          "streaming"
+        ]
+      },
+      "AiLimitsDto": {
+        "type": "object",
+        "properties": {
+          "requestsPerMinute": {
+            "type": "number",
+            "enum": [
+              6
+            ]
+          },
+          "requestsPerDay": {
+            "type": "number",
+            "enum": [
+              30
+            ]
+          },
+          "activePerAccount": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "activePerProject": {
+            "type": "number",
+            "enum": [
+              2
+            ]
+          },
+          "maxDays": {
+            "type": "number",
+            "enum": [
+              31
+            ]
+          },
+          "maxGoals": {
+            "type": "number",
+            "enum": [
+              5
+            ]
+          },
+          "maxPromptCharacters": {
+            "type": "number",
+            "enum": [
+              4000
+            ]
+          },
+          "maxHistoryPairs": {
+            "type": "number",
+            "enum": [
+              3
+            ]
+          },
+          "maxProviderBytes": {
+            "type": "number",
+            "enum": [
+              49152
+            ]
+          },
+          "maxAnswerCharacters": {
+            "type": "number",
+            "enum": [
+              8000
+            ]
+          },
+          "deadlineSeconds": {
+            "type": "number",
+            "enum": [
+              30
+            ]
+          }
+        },
+        "required": [
+          "requestsPerMinute",
+          "requestsPerDay",
+          "activePerAccount",
+          "activePerProject",
+          "maxDays",
+          "maxGoals",
+          "maxPromptCharacters",
+          "maxHistoryPairs",
+          "maxProviderBytes",
+          "maxAnswerCharacters",
+          "deadlineSeconds"
+        ]
+      },
+      "AiProviderPolicyDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "description",
+          "provider",
+          "model",
+          "endpoint",
+          "reference"
+        ]
+      },
+      "AiPolicyDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "description"
+        ]
+      },
+      "AiPoliciesDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/AiProviderPolicyDto"
+          },
+          "context": {
+            "$ref": "#/components/schemas/AiPolicyDto"
+          },
+          "history": {
+            "$ref": "#/components/schemas/AiPolicyDto"
+          }
+        },
+        "required": [
+          "provider",
+          "context",
+          "history"
+        ]
+      },
+      "AiOptionsDto": {
+        "type": "object",
+        "properties": {
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "GENERAL",
+                "HEALTH_CONTEXT",
+                "PERSONAL_SUMMARY"
+              ]
+            }
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/AiCapabilitiesDto"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AiLimitsDto"
+          },
+          "policies": {
+            "$ref": "#/components/schemas/AiPoliciesDto"
+          }
+        },
+        "required": [
+          "modes",
+          "capabilities",
+          "limits",
+          "policies"
+        ]
+      },
+      "AiOptionsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AiOptionsDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AiConsentDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "AI_HEALTH_CONTEXT",
+              "AI_MEDICAL_DOCUMENT",
+              "AI_REPORT_SUMMARY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GRANTED",
+              "REVOKED"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "policyVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "providerPolicyVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedSections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effective": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "revision",
+          "policyVersion",
+          "providerPolicyVersion",
+          "allowedSections",
+          "effective",
+          "reason",
+          "grantedAt",
+          "revokedAt"
+        ]
+      },
+      "AiConsentsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConsentDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AiConsentInputDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "REVOKED"
+            ]
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "providerPolicyVersion": {
+            "type": "string"
+          },
+          "allowedSections": {
+            "description": "Nonempty selected section scope for GRANTED only.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "expectedRevision"
+        ]
+      },
+      "AiConsentEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AiConsentDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AiSelectionDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local range, max 31 days for AI."
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Explicit IANA timezone or UTC; DST-aware calendar boundaries.",
+            "example": "Asia/Ho_Chi_Minh"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "bodySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "vitalsSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "activitySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "sleepSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ],
+            "description": "Requires one HEALTH_CONNECT connection/app; no manual sleep source."
+          },
+          "goalIds": {
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "description": "Required only with GOALS; period/source/timezone remain owned goal configuration.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "sections"
+        ]
+      },
+      "AiPreviewInputDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "context": {
+            "$ref": "#/components/schemas/AiSelectionDto"
+          },
+          "providerPolicyVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "context",
+          "providerPolicyVersion"
+        ]
+      },
+      "AiCoverageDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "SOURCE_UNAVAILABLE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "state"
+        ]
+      },
+      "ExactQuantityDto": {
+        "type": "object",
+        "properties": {
+          "numerator": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "denominator": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator"
+        ]
+      },
+      "AiFactBucketDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "observationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "exactValue": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExactQuantityDto"
+              }
+            ]
+          },
+          "min": {
+            "type": "number",
+            "nullable": true
+          },
+          "max": {
+            "type": "number",
+            "nullable": true
+          },
+          "latest": {
+            "type": "number",
+            "nullable": true
+          },
+          "latestAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "counts": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Mood or meal label counts; never a numerical mood score."
+          },
+          "latestMood": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HAPPY",
+              "NORMAL",
+              "SAD",
+              "STRESSED",
+              "ANXIOUS"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "state",
+          "observationCount",
+          "excludedCount",
+          "value",
+          "exactValue",
+          "min",
+          "max",
+          "latest",
+          "latestAt",
+          "counts",
+          "latestMood"
+        ]
+      },
+      "AiFactSeriesDto": {
+        "type": "object",
+        "properties": {
+          "sourceRef": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT",
+              "HEALTH_CONNECT"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "MEAN",
+              "SUM",
+              "UNION",
+              "COUNT",
+              "COUNTS"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AiFactBucketDto"
+          },
+          "days": {
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiFactBucketDto"
+            }
+          }
+        },
+        "required": [
+          "sourceRef",
+          "sourceType",
+          "metric",
+          "unit",
+          "aggregation",
+          "state",
+          "summary",
+          "days"
+        ]
+      },
+      "AiFactGoalDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "period": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "targetValue": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "actualValue": {
+            "type": "number",
+            "nullable": true
+          },
+          "exactValue": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExactQuantityDto"
+              }
+            ]
+          },
+          "completionPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "USER_INPUT",
+              "HEALTH_CONNECT"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "period",
+          "timezone",
+          "unit",
+          "targetValue",
+          "state",
+          "actualValue",
+          "exactValue",
+          "completionPercent",
+          "sourceRef",
+          "sourceType"
+        ]
+      },
+      "AiFactSectionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "SOURCE_UNAVAILABLE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiFactSeriesDto"
+            }
+          },
+          "goals": {
+            "maxItems": 155,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiFactGoalDto"
+            }
+          }
+        },
+        "required": [
+          "section",
+          "state",
+          "series",
+          "goals"
+        ]
+      },
+      "AiFactsDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "sections": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiFactSectionDto"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "sections"
+        ]
+      },
+      "AiPreviewDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "context": {
+            "$ref": "#/components/schemas/AiSelectionDto"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCoverageDto"
+            }
+          },
+          "facts": {
+            "description": "Allowlisted minimized facts; no contacts, notes, source record IDs or raw samples.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiFactsDto"
+              }
+            ]
+          },
+          "previewToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "mode",
+          "context",
+          "asOf",
+          "coverage",
+          "facts",
+          "previewToken",
+          "expiresAt"
+        ]
+      },
+      "AiPreviewEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AiPreviewDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AiConversationInputDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "saveHistory": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "historyPolicyVersion": {
+            "type": "string"
+          },
+          "providerPolicyVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "saveHistory",
+          "historyPolicyVersion",
+          "providerPolicyVersion"
+        ]
+      },
+      "AiConversationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GENERAL",
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "dataState": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "LEGACY_INCOMPLETE"
+            ]
+          },
+          "saveHistory": {
+            "type": "boolean",
+            "nullable": true,
+            "enum": [
+              true
+            ]
+          },
+          "historyPolicyVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "providerPolicyVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "mode",
+          "version",
+          "dataState",
+          "saveHistory",
+          "historyPolicyVersion",
+          "providerPolicyVersion",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AiConversationEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AiConversationDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AiConversationsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConversationDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MeasurementPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "AiMessageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "turnId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "ASSISTANT"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataState": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "LEGACY_INCOMPLETE"
+            ]
+          },
+          "isAiGenerated": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "isMock": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "contextCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "turnId",
+          "role",
+          "content",
+          "createdAt",
+          "dataState",
+          "isAiGenerated",
+          "isMock",
+          "provider",
+          "model",
+          "contextCategories"
+        ]
+      },
+      "AiMessagesEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiMessageDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MeasurementPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "AiExpectedVersionDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "AiTurnInputDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "NFC, <=16 KiB UTF-8. Typed personal text still goes to provider in GENERAL."
+          },
+          "providerPolicyVersion": {
+            "type": "string"
+          },
+          "saveHistory": {
+            "type": "boolean"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "expectedConversationVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "nullable": true
+          },
+          "includeHistory": {
+            "type": "boolean",
+            "description": "Explicitly share <=3 matching completed pairs; false for temporary."
+          },
+          "context": {
+            "$ref": "#/components/schemas/AiSelectionDto"
+          },
+          "previewToken": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "retryOfTurnId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "prompt",
+          "providerPolicyVersion",
+          "saveHistory",
+          "conversationId",
+          "expectedConversationVersion",
+          "includeHistory"
+        ]
+      },
+      "AiContextSummaryDto": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sections",
+          "startDate",
+          "endDate",
+          "timezone"
+        ]
+      },
+      "AiUsageDto": {
+        "type": "object",
+        "properties": {
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "inputTokens",
+          "outputTokens"
+        ]
+      },
+      "AiTurnDto": {
+        "type": "object",
+        "properties": {
+          "turnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "HEALTH_CONTEXT",
+              "PERSONAL_SUMMARY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "GENERATING",
+              "SUCCEEDED",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true
+          },
+          "isAiGenerated": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "isMock": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "disclaimer": {
+            "type": "string"
+          },
+          "contextAsOf": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "contextSummary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiContextSummaryDto"
+              }
+            ]
+          },
+          "usage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiUsageDto"
+              }
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "turnId",
+          "conversationId",
+          "mode",
+          "status",
+          "version",
+          "answer",
+          "isAiGenerated",
+          "isMock",
+          "provider",
+          "model",
+          "disclaimer",
+          "contextAsOf",
+          "contextSummary",
+          "usage",
+          "errorCode",
+          "createdAt",
+          "completedAt"
+        ]
+      },
+      "AiTurnEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AiTurnDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "DashboardQueryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Ho_Chi_Minh"
+          }
+        },
+        "required": [
+          "date",
+          "timezone"
+        ]
+      },
+      "AnalyticsMetricOptionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "aggregation": {
+            "type": "string"
+          },
+          "sourceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "USER_INPUT",
+                "HEALTH_CONNECT"
+              ]
+            }
+          }
+        },
+        "required": [
+          "section",
+          "metric",
+          "unit",
+          "aggregation",
+          "sourceTypes"
+        ]
+      },
+      "AnalyticsCoverageOptionDto": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordType",
+          "state"
+        ]
+      },
+      "AnalyticsSourceOptionDto": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "USER_INPUT",
+              "HEALTH_CONNECT"
+            ]
+          },
+          "connectionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "sourceApp": {
+            "type": "string",
+            "nullable": true
+          },
+          "connectionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "ACTIVE",
+              "DISCONNECTED"
+            ]
+          },
+          "supportedSections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "supportedMetrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverage": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCoverageOptionDto"
+            }
+          }
+        },
+        "required": [
+          "sourceType",
+          "connectionId",
+          "sourceApp",
+          "connectionStatus",
+          "supportedSections",
+          "supportedMetrics",
+          "coverage"
+        ]
+      },
+      "AnalyticsLimitsDto": {
+        "type": "object",
+        "properties": {
+          "maxDays": {
+            "type": "number",
+            "enum": [
+              366
+            ]
+          },
+          "maxGoals": {
+            "type": "number",
+            "enum": [
+              10
+            ]
+          },
+          "maxCandidateRecords": {
+            "type": "number",
+            "enum": [
+              100000
+            ]
+          },
+          "maxObservations": {
+            "type": "number",
+            "enum": [
+              100000
+            ]
+          },
+          "maxGoalPeriods": {
+            "type": "number",
+            "enum": [
+              3660
+            ]
+          }
+        },
+        "required": [
+          "maxDays",
+          "maxGoals",
+          "maxCandidateRecords",
+          "maxObservations",
+          "maxGoalPeriods"
+        ]
+      },
+      "AnalyticsCapabilitiesDto": {
+        "type": "object",
+        "properties": {
+          "aiSummary": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "comparison": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "medicalAttachments": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "realPdfEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "aiSummary",
+          "comparison",
+          "medicalAttachments",
+          "realPdfEnabled"
+        ]
+      },
+      "AnalyticsOptionsDto": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsMetricOptionDto"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSourceOptionDto"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AnalyticsLimitsDto"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/AnalyticsCapabilitiesDto"
+          }
+        },
+        "required": [
+          "sections",
+          "metrics",
+          "sources",
+          "limits",
+          "capabilities"
+        ]
+      },
+      "AnalyticsOptionsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsOptionsDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AnalyticsQueryDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local date, years 0001..9999; max 366 selected days."
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Explicit IANA timezone or UTC; DST-aware calendar boundaries.",
+            "example": "Asia/Ho_Chi_Minh"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "BODY_METRICS",
+                "VITAL_SIGNS",
+                "ACTIVITY",
+                "NUTRITION",
+                "MOOD",
+                "GOALS",
+                "SLEEP"
+              ]
+            }
+          },
+          "bodySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "vitalsSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "activitySource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "sleepSource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ],
+            "description": "Requires one HEALTH_CONNECT connection/app; no manual sleep source."
+          },
+          "goalIds": {
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Required only with GOALS; period/source/timezone remain owned goal configuration.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "sections"
+        ]
+      },
+      "AnalyticsBucketDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "observationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "exactValue": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExactQuantityDto"
+              }
+            ]
+          },
+          "min": {
+            "type": "number",
+            "nullable": true
+          },
+          "max": {
+            "type": "number",
+            "nullable": true
+          },
+          "latest": {
+            "type": "number",
+            "nullable": true
+          },
+          "latestAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "counts": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Mood or meal label counts; never a numerical mood score."
+          },
+          "latestMood": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HAPPY",
+              "NORMAL",
+              "SAD",
+              "STRESSED",
+              "ANXIOUS"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "from",
+          "to",
+          "observedTo",
+          "state",
+          "observationCount",
+          "excludedCount",
+          "value",
+          "exactValue",
+          "min",
+          "max",
+          "latest",
+          "latestAt",
+          "counts",
+          "latestMood"
+        ]
+      },
+      "ActivityCoverageDto": {
+        "type": "object",
+        "properties": {
+          "connectionStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string"
+          },
+          "verifiedFrom": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
+            "nullable": true
+          },
+          "verifiedTo": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
+            "nullable": true
+          },
+          "lastCompletedSnapshotAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC Z, positive four-digit year; manual writes accept 0–3 fractional digits.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "connectionStatus",
+          "state",
+          "verifiedFrom",
+          "verifiedTo",
+          "lastCompletedSnapshotAt"
+        ]
+      },
+      "AnalyticsSeriesDto": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ]
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "MEAN",
+              "SUM",
+              "UNION",
+              "COUNT",
+              "COUNTS"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AnalyticsBucketDto"
+          },
+          "buckets": {
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBucketDto"
+            }
+          },
+          "coverage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityCoverageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "metric",
+          "unit",
+          "source",
+          "aggregation",
+          "state",
+          "summary",
+          "buckets",
+          "coverage"
+        ]
+      },
+      "GoalProgressDto": {
+        "type": "object",
+        "properties": {
+          "goalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "goalVersion": {
+            "type": "integer"
+          },
+          "effectiveRevisionVersion": {
+            "type": "integer",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "period": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
+            "nullable": true
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
+            "nullable": true
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ManualActivitySourceDto"
+              },
+              {
+                "$ref": "#/components/schemas/ImportedActivitySourceDto"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "sourceType"
+            },
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "targetValue": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "CONFLICTED",
+              "SOURCE_UNAVAILABLE",
+              "OUTSIDE_RANGE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "actualValue": {
+            "type": "number",
+            "nullable": true
+          },
+          "exactValue": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExactQuantityDto"
+              }
+            ]
+          },
+          "remainingValue": {
+            "type": "number",
+            "nullable": true
+          },
+          "completionPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "observationCount": {
+            "type": "integer"
+          },
+          "excludedCount": {
+            "type": "integer"
+          },
+          "conflictingCount": {
+            "type": "integer"
+          },
+          "crossingBoundaryCount": {
+            "type": "integer"
+          },
+          "missingValueCount": {
+            "type": "integer"
+          },
+          "coverage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityCoverageDto"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC Z, positive four-digit year; manual writes accept 0–3 fractional digits."
+          }
+        },
+        "required": [
+          "goalId",
+          "goalVersion",
+          "effectiveRevisionVersion",
+          "date",
+          "period",
+          "timezone",
+          "from",
+          "to",
+          "observedTo",
+          "source",
+          "unit",
+          "targetValue",
+          "state",
+          "actualValue",
+          "exactValue",
+          "remainingValue",
+          "completionPercent",
+          "observationCount",
+          "excludedCount",
+          "conflictingCount",
+          "crossingBoundaryCount",
+          "missingValueCount",
+          "coverage",
+          "asOf"
+        ]
+      },
+      "AnalyticsSectionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "BODY_METRICS",
+              "VITAL_SIGNS",
+              "ACTIVITY",
+              "NUTRITION",
+              "MOOD",
+              "GOALS",
+              "SLEEP"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "PARTIAL",
+              "SOURCE_UNAVAILABLE",
+              "LEGACY_UNSUPPORTED"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSeriesDto"
+            }
+          },
+          "goalPeriods": {
+            "maxItems": 3660,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalProgressDto"
+            }
+          },
+          "observationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "section",
+          "state",
+          "errorCode",
+          "series",
+          "goalPeriods",
+          "observationCount",
+          "excludedCount"
+        ]
+      },
+      "AnalyticsResultDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSectionDto"
+            }
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "from",
+          "to",
+          "observedTo",
+          "asOf",
+          "sections"
+        ]
+      },
+      "AnalyticsEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsResultDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "DashboardGoalSelectionDto": {
+        "type": "object",
+        "properties": {
+          "goalIds": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "number",
+            "enum": [
+              10
+            ]
+          }
+        },
+        "required": [
+          "goalIds",
+          "total",
+          "limit"
+        ]
+      },
+      "DashboardResultDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsSectionDto"
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "goalSelection": {
+            "$ref": "#/components/schemas/DashboardGoalSelectionDto"
+          }
+        },
+        "required": [
+          "startDate",
+          "endDate",
+          "timezone",
+          "from",
+          "to",
+          "observedTo",
+          "asOf",
+          "sections",
+          "date",
+          "goalSelection"
+        ]
+      },
+      "DashboardEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DashboardResultDto"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkoutQueryDto": {
         "type": "object",
         "properties": {
@@ -18125,215 +22129,6 @@
           "expectedVersion"
         ]
       },
-      "ExactQuantityDto": {
-        "type": "object",
-        "properties": {
-          "numerator": {
-            "type": "string",
-            "pattern": "^[0-9]+$"
-          },
-          "denominator": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]*$"
-          }
-        },
-        "required": [
-          "numerator",
-          "denominator"
-        ]
-      },
-      "ActivityCoverageDto": {
-        "type": "object",
-        "properties": {
-          "connectionStatus": {
-            "type": "string",
-            "nullable": true
-          },
-          "state": {
-            "type": "string"
-          },
-          "verifiedFrom": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
-            "nullable": true
-          },
-          "verifiedTo": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
-            "nullable": true
-          },
-          "lastCompletedSnapshotAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "UTC Z, positive four-digit year; manual writes accept 0–3 fractional digits.",
-            "nullable": true
-          }
-        },
-        "required": [
-          "connectionStatus",
-          "state",
-          "verifiedFrom",
-          "verifiedTo",
-          "lastCompletedSnapshotAt"
-        ]
-      },
-      "GoalProgressDto": {
-        "type": "object",
-        "properties": {
-          "goalId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "goalVersion": {
-            "type": "integer"
-          },
-          "effectiveRevisionVersion": {
-            "type": "integer",
-            "nullable": true
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "period": {
-            "type": "string"
-          },
-          "timezone": {
-            "type": "string",
-            "nullable": true
-          },
-          "from": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
-            "nullable": true
-          },
-          "to": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
-            "nullable": true
-          },
-          "observedTo": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z$",
-            "nullable": true
-          },
-          "source": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ],
-            "discriminator": {
-              "propertyName": "sourceType"
-            },
-            "nullable": true
-          },
-          "unit": {
-            "type": "string"
-          },
-          "targetValue": {
-            "type": "number"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "NO_DATA",
-              "PARTIAL",
-              "CONFLICTED",
-              "SOURCE_UNAVAILABLE",
-              "OUTSIDE_RANGE",
-              "LEGACY_UNSUPPORTED"
-            ]
-          },
-          "actualValue": {
-            "type": "number",
-            "nullable": true
-          },
-          "exactValue": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ExactQuantityDto"
-              }
-            ]
-          },
-          "remainingValue": {
-            "type": "number",
-            "nullable": true
-          },
-          "completionPercent": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 100
-          },
-          "observationCount": {
-            "type": "integer"
-          },
-          "excludedCount": {
-            "type": "integer"
-          },
-          "conflictingCount": {
-            "type": "integer"
-          },
-          "crossingBoundaryCount": {
-            "type": "integer"
-          },
-          "missingValueCount": {
-            "type": "integer"
-          },
-          "coverage": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ActivityCoverageDto"
-              }
-            ]
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date-time",
-            "description": "UTC Z, positive four-digit year; manual writes accept 0–3 fractional digits."
-          }
-        },
-        "required": [
-          "goalId",
-          "goalVersion",
-          "effectiveRevisionVersion",
-          "date",
-          "period",
-          "timezone",
-          "from",
-          "to",
-          "observedTo",
-          "source",
-          "unit",
-          "targetValue",
-          "state",
-          "actualValue",
-          "exactValue",
-          "remainingValue",
-          "completionPercent",
-          "observationCount",
-          "excludedCount",
-          "conflictingCount",
-          "crossingBoundaryCount",
-          "missingValueCount",
-          "coverage",
-          "asOf"
-        ]
-      },
       "GoalProgressEnvelopeDto": {
         "type": "object",
         "properties": {
@@ -19012,770 +22807,6 @@
         "required": [
           "expectedVersion",
           "status"
-        ]
-      },
-      "DashboardQueryDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "timezone": {
-            "type": "string",
-            "example": "Asia/Ho_Chi_Minh"
-          }
-        },
-        "required": [
-          "date",
-          "timezone"
-        ]
-      },
-      "AnalyticsMetricOptionDto": {
-        "type": "object",
-        "properties": {
-          "section": {
-            "type": "string",
-            "enum": [
-              "BODY_METRICS",
-              "VITAL_SIGNS",
-              "ACTIVITY",
-              "NUTRITION",
-              "MOOD",
-              "GOALS",
-              "SLEEP"
-            ]
-          },
-          "metric": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "aggregation": {
-            "type": "string"
-          },
-          "sourceTypes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "USER_INPUT",
-                "HEALTH_CONNECT"
-              ]
-            }
-          }
-        },
-        "required": [
-          "section",
-          "metric",
-          "unit",
-          "aggregation",
-          "sourceTypes"
-        ]
-      },
-      "AnalyticsCoverageOptionDto": {
-        "type": "object",
-        "properties": {
-          "recordType": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "recordType",
-          "state"
-        ]
-      },
-      "AnalyticsSourceOptionDto": {
-        "type": "object",
-        "properties": {
-          "sourceType": {
-            "type": "string",
-            "enum": [
-              "USER_INPUT",
-              "HEALTH_CONNECT"
-            ]
-          },
-          "connectionId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "sourceApp": {
-            "type": "string",
-            "nullable": true
-          },
-          "connectionStatus": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "ACTIVE",
-              "DISCONNECTED"
-            ]
-          },
-          "supportedSections": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "BODY_METRICS",
-                "VITAL_SIGNS",
-                "ACTIVITY",
-                "NUTRITION",
-                "MOOD",
-                "GOALS",
-                "SLEEP"
-              ]
-            }
-          },
-          "supportedMetrics": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "coverage": {
-            "nullable": true,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsCoverageOptionDto"
-            }
-          }
-        },
-        "required": [
-          "sourceType",
-          "connectionId",
-          "sourceApp",
-          "connectionStatus",
-          "supportedSections",
-          "supportedMetrics",
-          "coverage"
-        ]
-      },
-      "AnalyticsLimitsDto": {
-        "type": "object",
-        "properties": {
-          "maxDays": {
-            "type": "number",
-            "enum": [
-              366
-            ]
-          },
-          "maxGoals": {
-            "type": "number",
-            "enum": [
-              10
-            ]
-          },
-          "maxCandidateRecords": {
-            "type": "number",
-            "enum": [
-              100000
-            ]
-          },
-          "maxObservations": {
-            "type": "number",
-            "enum": [
-              100000
-            ]
-          },
-          "maxGoalPeriods": {
-            "type": "number",
-            "enum": [
-              3660
-            ]
-          }
-        },
-        "required": [
-          "maxDays",
-          "maxGoals",
-          "maxCandidateRecords",
-          "maxObservations",
-          "maxGoalPeriods"
-        ]
-      },
-      "AnalyticsCapabilitiesDto": {
-        "type": "object",
-        "properties": {
-          "aiSummary": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "comparison": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "medicalAttachments": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "realPdfEnabled": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "aiSummary",
-          "comparison",
-          "medicalAttachments",
-          "realPdfEnabled"
-        ]
-      },
-      "AnalyticsOptionsDto": {
-        "type": "object",
-        "properties": {
-          "sections": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "BODY_METRICS",
-                "VITAL_SIGNS",
-                "ACTIVITY",
-                "NUTRITION",
-                "MOOD",
-                "GOALS",
-                "SLEEP"
-              ]
-            }
-          },
-          "metrics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsMetricOptionDto"
-            }
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsSourceOptionDto"
-            }
-          },
-          "limits": {
-            "$ref": "#/components/schemas/AnalyticsLimitsDto"
-          },
-          "capabilities": {
-            "$ref": "#/components/schemas/AnalyticsCapabilitiesDto"
-          }
-        },
-        "required": [
-          "sections",
-          "metrics",
-          "sources",
-          "limits",
-          "capabilities"
-        ]
-      },
-      "AnalyticsOptionsEnvelopeDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AnalyticsOptionsDto"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "AnalyticsQueryDto": {
-        "type": "object",
-        "properties": {
-          "startDate": {
-            "type": "string",
-            "format": "date",
-            "description": "Inclusive local date, years 0001..9999; max 366 selected days."
-          },
-          "endDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "timezone": {
-            "type": "string",
-            "description": "Explicit IANA timezone or UTC; DST-aware calendar boundaries.",
-            "example": "Asia/Ho_Chi_Minh"
-          },
-          "sections": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 7,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "enum": [
-                "BODY_METRICS",
-                "VITAL_SIGNS",
-                "ACTIVITY",
-                "NUTRITION",
-                "MOOD",
-                "GOALS",
-                "SLEEP"
-              ]
-            }
-          },
-          "bodySource": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ]
-          },
-          "vitalsSource": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ]
-          },
-          "activitySource": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ]
-          },
-          "sleepSource": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ],
-            "description": "Requires one HEALTH_CONNECT connection/app; no manual sleep source."
-          },
-          "goalIds": {
-            "minItems": 1,
-            "maxItems": 10,
-            "uniqueItems": true,
-            "description": "Required only with GOALS; period/source/timezone remain owned goal configuration.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        },
-        "required": [
-          "startDate",
-          "endDate",
-          "timezone",
-          "sections"
-        ]
-      },
-      "AnalyticsBucketDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "to": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "observedTo": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "NO_DATA",
-              "PARTIAL",
-              "CONFLICTED",
-              "SOURCE_UNAVAILABLE",
-              "OUTSIDE_RANGE",
-              "LEGACY_UNSUPPORTED"
-            ]
-          },
-          "observationCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "excludedCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "value": {
-            "type": "number",
-            "nullable": true
-          },
-          "exactValue": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ExactQuantityDto"
-              }
-            ]
-          },
-          "min": {
-            "type": "number",
-            "nullable": true
-          },
-          "max": {
-            "type": "number",
-            "nullable": true
-          },
-          "latest": {
-            "type": "number",
-            "nullable": true
-          },
-          "latestAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "counts": {
-            "type": "object",
-            "nullable": true,
-            "additionalProperties": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "description": "Mood or meal label counts; never a numerical mood score."
-          },
-          "latestMood": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "HAPPY",
-              "NORMAL",
-              "SAD",
-              "STRESSED",
-              "ANXIOUS"
-            ]
-          }
-        },
-        "required": [
-          "date",
-          "from",
-          "to",
-          "observedTo",
-          "state",
-          "observationCount",
-          "excludedCount",
-          "value",
-          "exactValue",
-          "min",
-          "max",
-          "latest",
-          "latestAt",
-          "counts",
-          "latestMood"
-        ]
-      },
-      "AnalyticsSeriesDto": {
-        "type": "object",
-        "properties": {
-          "metric": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "source": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ManualActivitySourceDto"
-              },
-              {
-                "$ref": "#/components/schemas/ImportedActivitySourceDto"
-              }
-            ]
-          },
-          "aggregation": {
-            "type": "string",
-            "enum": [
-              "MEAN",
-              "SUM",
-              "UNION",
-              "COUNT",
-              "COUNTS"
-            ]
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "NO_DATA",
-              "PARTIAL",
-              "CONFLICTED",
-              "SOURCE_UNAVAILABLE",
-              "OUTSIDE_RANGE",
-              "LEGACY_UNSUPPORTED"
-            ]
-          },
-          "summary": {
-            "$ref": "#/components/schemas/AnalyticsBucketDto"
-          },
-          "buckets": {
-            "maxItems": 366,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsBucketDto"
-            }
-          },
-          "coverage": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ActivityCoverageDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "metric",
-          "unit",
-          "source",
-          "aggregation",
-          "state",
-          "summary",
-          "buckets",
-          "coverage"
-        ]
-      },
-      "AnalyticsSectionDto": {
-        "type": "object",
-        "properties": {
-          "section": {
-            "type": "string",
-            "enum": [
-              "BODY_METRICS",
-              "VITAL_SIGNS",
-              "ACTIVITY",
-              "NUTRITION",
-              "MOOD",
-              "GOALS",
-              "SLEEP"
-            ]
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "NO_DATA",
-              "PARTIAL",
-              "SOURCE_UNAVAILABLE",
-              "LEGACY_UNSUPPORTED"
-            ]
-          },
-          "errorCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "series": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsSeriesDto"
-            }
-          },
-          "goalPeriods": {
-            "maxItems": 3660,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GoalProgressDto"
-            }
-          },
-          "observationCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "excludedCount": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "section",
-          "state",
-          "errorCode",
-          "series",
-          "goalPeriods",
-          "observationCount",
-          "excludedCount"
-        ]
-      },
-      "AnalyticsResultDto": {
-        "type": "object",
-        "properties": {
-          "startDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "endDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "to": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "observedTo": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsSectionDto"
-            }
-          }
-        },
-        "required": [
-          "startDate",
-          "endDate",
-          "timezone",
-          "from",
-          "to",
-          "observedTo",
-          "asOf",
-          "sections"
-        ]
-      },
-      "AnalyticsEnvelopeDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AnalyticsResultDto"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "DashboardGoalSelectionDto": {
-        "type": "object",
-        "properties": {
-          "goalIds": {
-            "maxItems": 10,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "total": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "limit": {
-            "type": "number",
-            "enum": [
-              10
-            ]
-          }
-        },
-        "required": [
-          "goalIds",
-          "total",
-          "limit"
-        ]
-      },
-      "DashboardResultDto": {
-        "type": "object",
-        "properties": {
-          "startDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "endDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "to": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "observedTo": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsSectionDto"
-            }
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "goalSelection": {
-            "$ref": "#/components/schemas/DashboardGoalSelectionDto"
-          }
-        },
-        "required": [
-          "startDate",
-          "endDate",
-          "timezone",
-          "from",
-          "to",
-          "observedTo",
-          "asOf",
-          "sections",
-          "date",
-          "goalSelection"
-        ]
-      },
-      "DashboardEnvelopeDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DashboardResultDto"
-          }
-        },
-        "required": [
-          "data"
         ]
       },
       "ReportQueryDto": {

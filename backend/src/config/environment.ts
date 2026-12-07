@@ -8,7 +8,17 @@ export interface Environment {
   DATABASE_URL: string;
   JWT_ACCESS_SECRET: string;
   JWT_REFRESH_SECRET: string;
-  AI_PROVIDER: 'mock';
+  AI_PROVIDER: 'mock' | 'openai';
+  AI_REAL_ENABLED: boolean;
+  OPENAI_API_KEY: string;
+  AI_IDEMPOTENCY_SECRET: string;
+  AI_HISTORY_KEY_ID: string;
+  AI_HISTORY_KEY_BASE64: string;
+  AI_PROVIDER_POLICY_VERSION: string;
+  AI_CONTEXT_POLICY_VERSION: string;
+  AI_HISTORY_POLICY_VERSION: string;
+  AI_PROJECT_MONTH_BUDGET_USD: number;
+  AI_PROJECT_DAY_BUDGET_USD: number;
   OTP_PROVIDER: 'mock';
   REGISTRATION_VERIFICATION_MODE: 'required' | 'optional';
   NOTIFICATION_PROVIDER: 'mock';
@@ -45,6 +55,12 @@ function mockProvider(
 }
 
 export function validateEnvironment(config: Record<string, unknown>): Environment {
+  const aiProvider=config.AI_PROVIDER??'mock';
+  if(aiProvider!=='mock'&&aiProvider!=='openai')throw new Error('AI_PROVIDER must be mock or openai.');
+  const enabled=String(config.AI_REAL_ENABLED??'false');
+  if(!['true','false'].includes(enabled))throw new Error('AI_REAL_ENABLED must be true or false.');
+  const month=Number(config.AI_PROJECT_MONTH_BUDGET_USD??10),day=Number(config.AI_PROJECT_DAY_BUDGET_USD??1);
+  if(!Number.isFinite(month)||month<0||month>10||!Number.isFinite(day)||day<0||day>1)throw new Error('AI budgets exceed approved limits.');
   const pdfProvider=config.PDF_PROVIDER??'mock';
   if(pdfProvider!=='mock'&&pdfProvider!=='pdfkit')throw new Error('PDF_PROVIDER must be mock or pdfkit.');
   const registrationMode = config.REGISTRATION_VERIFICATION_MODE ?? 'required';
@@ -80,7 +96,17 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     // Keep secret values intact; AuthCrypto owns their readiness checks.
     JWT_ACCESS_SECRET: String(config.JWT_ACCESS_SECRET ?? ''),
     JWT_REFRESH_SECRET: String(config.JWT_REFRESH_SECRET ?? ''),
-    AI_PROVIDER: mockProvider(config, 'AI_PROVIDER'),
+    AI_PROVIDER: aiProvider,
+    AI_REAL_ENABLED: enabled==='true',
+    OPENAI_API_KEY: String(config.OPENAI_API_KEY??''),
+    AI_IDEMPOTENCY_SECRET: String(config.AI_IDEMPOTENCY_SECRET??''),
+    AI_HISTORY_KEY_ID: String(config.AI_HISTORY_KEY_ID??'local-v1'),
+    AI_HISTORY_KEY_BASE64: String(config.AI_HISTORY_KEY_BASE64??''),
+    AI_PROVIDER_POLICY_VERSION: requiredString(config,'AI_PROVIDER_POLICY_VERSION','openai-terra-privacy-v1'),
+    AI_CONTEXT_POLICY_VERSION: requiredString(config,'AI_CONTEXT_POLICY_VERSION','ai-health-context-v1'),
+    AI_HISTORY_POLICY_VERSION: requiredString(config,'AI_HISTORY_POLICY_VERSION','ai-history-v1'),
+    AI_PROJECT_MONTH_BUDGET_USD: month,
+    AI_PROJECT_DAY_BUDGET_USD: day,
     OTP_PROVIDER: mockProvider(config, 'OTP_PROVIDER'),
     REGISTRATION_VERIFICATION_MODE: registrationMode,
     NOTIFICATION_PROVIDER: mockProvider(config, 'NOTIFICATION_PROVIDER'),

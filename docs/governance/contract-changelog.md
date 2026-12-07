@@ -1,5 +1,20 @@
 # Contract changelog
 
+## CCR-011 AI Assistant — approved 2026-12-05
+
+- Both owners approved the full CCR-011 / DB-P9-001 / ADR-012 / DR-003 package,
+  real OpenAI model/privacy/budget, and additive local migration after tests.
+- Eleven private operations with scoped consent/CAS, preview-bound selected
+  aggregate context, three modes, default temporary text and separately opted-in
+  encrypted saved history. UUID receipts, explicit bounded retries, live session
+  and consent fences, persistent request/concurrency/cost limits.
+- Responses API with store=false and strict structured text; no tools, implicit
+  health access, provider history, automatic retry or mock fallback.
+- Legacy data/enums/routes remain; medical-document AI and Reports AI summary
+  remain disabled. No SDK/dependency/lockfile change or Android implementation.
+- See [Backend handoff](../development/backend-phase-9-handoff.md) for verification,
+  local activation, conservative spend reservations and Android acceptance gates.
+
 ## CCR-010 Dashboard, Analytics & Reports — approved 2026-12-05
 
 - Both owners' CCR-010 / DB-P8-001 / ADR-011 / DR-002 approval confirmed by user,

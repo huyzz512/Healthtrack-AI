@@ -191,6 +191,9 @@ model User {
   workoutSessions     WorkoutSession[]
   exerciseSuggestions ExerciseRecommendation[]
   aiConversations     AIConversation[]
+  aiTurns             AiTurn[]
+  aiConsentEvents     AiConsentEvent[]
+  aiUsageWindows      AiUsageWindow[]
   reports             Report[]
   consents            UserConsent[]
   auditLogs           AuditLog[]               @relation("AuditActor")
@@ -838,29 +841,50 @@ model ActivityGoalRevision {
 }
 
 model AIConversation {
-  id        String      @id @default(uuid()) @db.Uuid
-  userId    String      @db.Uuid
-  title     String?     @db.VarChar(150)
-  createdAt DateTime    @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime    @updatedAt @db.Timestamptz(6)
-  deletedAt DateTime?   @db.Timestamptz(6)
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages  AIMessage[]
+  deletionKey           String?     @db.Uuid
+  deletionDigest        String?     @db.Char(64)
+  contractVersion       Int?
+  version               Int         @default(1)
+  mode                  String?     @db.VarChar(30)
+  historyPolicyVersion  String?     @db.VarChar(50)
+  historyGrantedAt      DateTime?   @db.Timestamptz(6)
+  providerPolicyVersion String?     @db.VarChar(50)
+  creationKey           String?     @db.Uuid
+  creationDigest        String?     @db.Char(64)
+  id                    String      @id @default(uuid()) @db.Uuid
+  userId                String      @db.Uuid
+  title                 String?     @db.VarChar(150)
+  createdAt             DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(6)
+  deletedAt             DateTime?   @db.Timestamptz(6)
+  user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages              AIMessage[]
+  ownedMessages         AIMessage[] @relation("OwnedAiMessage")
+  turns                 AiTurn[]
 
+  @@unique([id, userId])
+  @@unique([userId, creationKey])
   @@index([userId, updatedAt])
   @@map("ai_conversations")
 }
 
 model AIMessage {
-  id                String         @id @default(uuid()) @db.Uuid
-  conversationId    String         @db.Uuid
+  userId            String?         @db.Uuid
+  turnId            String?         @db.Uuid
+  contentFormat     String?         @db.VarChar(30)
+  contentKeyId      String?         @db.VarChar(50)
+  id                String          @id @default(uuid()) @db.Uuid
+  conversationId    String          @db.Uuid
   role              AIMessageRole
-  content           String         @db.Text
-  contextCategories String[]       @default([])
-  providerMessageId String?        @db.VarChar(255)
-  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
-  conversation      AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  content           String          @db.Text
+  contextCategories String[]        @default([])
+  providerMessageId String?         @db.VarChar(255)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(6)
+  conversation      AIConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  ownedConversation AIConversation? @relation("OwnedAiMessage", fields: [conversationId, userId], references: [id, userId], onDelete: Restrict)
+  turn              AiTurn?         @relation(fields: [turnId, userId, conversationId], references: [id, userId, conversationId], onDelete: Restrict)
 
+  @@unique([turnId, role])
   @@index([conversationId, createdAt])
   @@map("ai_messages")
 }
@@ -929,19 +953,124 @@ model ReportGenerationAttempt {
 }
 
 model UserConsent {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @db.Uuid
-  type      ConsentType
-  status    ConsentStatus
-  version   String        @db.VarChar(50)
-  grantedAt DateTime?     @db.Timestamptz(6)
-  revokedAt DateTime?     @db.Timestamptz(6)
-  createdAt DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime      @updatedAt @db.Timestamptz(6)
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contractVersion       Int?
+  revision              Int              @default(0)
+  providerPolicyVersion String?          @db.VarChar(50)
+  allowedSections       Json?
+  id                    String           @id @default(uuid()) @db.Uuid
+  userId                String           @db.Uuid
+  type                  ConsentType
+  status                ConsentStatus
+  version               String           @db.VarChar(50)
+  grantedAt             DateTime?        @db.Timestamptz(6)
+  revokedAt             DateTime?        @db.Timestamptz(6)
+  createdAt             DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime         @updatedAt @db.Timestamptz(6)
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events                AiConsentEvent[]
 
   @@unique([userId, type])
+  @@unique([id, userId])
   @@map("user_consents")
+}
+
+model AiTurn {
+  promptDigest          String          @db.Char(64)
+  id                    String          @id @default(uuid()) @db.Uuid
+  userId                String          @db.Uuid
+  conversationId        String?         @db.Uuid
+  retryOfTurnId         String?         @db.Uuid
+  retryNumber           Int             @default(1)
+  contractVersion       Int             @default(1)
+  version               Int             @default(1)
+  requestKey            String          @db.Uuid
+  requestDigest         String          @db.Char(64)
+  digestKeyId           String          @db.VarChar(50)
+  mode                  String          @db.VarChar(30)
+  saveHistory           Boolean
+  includeHistory        Boolean
+  contextSelection      Json?
+  factDigest            String?         @db.Char(64)
+  contextAsOf           DateTime?       @db.Timestamptz(6)
+  consentId             String?         @db.Uuid
+  consentRevision       Int?
+  providerPolicyVersion String          @db.VarChar(50)
+  historyPolicyVersion  String?         @db.VarChar(50)
+  status                String          @default("REQUESTED") @db.VarChar(20)
+  generationNonce       String          @db.Uuid
+  conversationVersion   Int?
+  requestedFamilyId     String          @db.Uuid
+  authorizedUntil       DateTime        @db.Timestamptz(6)
+  expiresAt             DateTime        @db.Timestamptz(6)
+  createdAt             DateTime        @default(now()) @db.Timestamptz(6)
+  startedAt             DateTime?       @db.Timestamptz(6)
+  completedAt           DateTime?       @db.Timestamptz(6)
+  dispatchedAt          DateTime?       @db.Timestamptz(6)
+  errorCode             String?         @db.VarChar(100)
+  provider              String          @db.VarChar(30)
+  model                 String          @db.VarChar(100)
+  rateVersion           String          @db.VarChar(50)
+  inputTokens           Int?
+  outputTokens          Int?
+  reservedMicroUsd      BigInt          @default(0)
+  settledMicroUsd       BigInt          @default(0)
+  usageCertain          Boolean         @default(false)
+  dayWindow             String          @db.VarChar(10)
+  monthWindow           String          @db.VarChar(7)
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  conversation          AIConversation? @relation(fields: [conversationId, userId], references: [id, userId], onDelete: Restrict)
+  retryOf               AiTurn?         @relation("AiRetry", fields: [retryOfTurnId, userId], references: [id, userId], onDelete: Restrict)
+  retries               AiTurn[]        @relation("AiRetry")
+  messages              AIMessage[]
+
+  @@unique([id, userId])
+  @@unique([id, userId, conversationId])
+  @@unique([userId, requestKey])
+  @@unique([retryOfTurnId])
+  @@index([status, expiresAt])
+  @@index([conversationId, status])
+  @@index([userId, createdAt])
+  @@map("ai_turns")
+}
+
+model AiConsentEvent {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  consentId             String        @db.Uuid
+  revision              Int
+  type                  ConsentType
+  status                ConsentStatus
+  policyVersion         String        @db.VarChar(50)
+  providerPolicyVersion String?       @db.VarChar(50)
+  allowedSections       Json?
+  requestKey            String        @db.Uuid
+  requestDigest         String        @db.Char(64)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  consent               UserConsent   @relation(fields: [consentId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([userId, type, requestKey])
+  @@unique([consentId, revision])
+  @@index([userId, type, createdAt])
+  @@map("ai_consent_events")
+}
+
+model AiUsageWindow {
+  id               String   @id @db.VarChar(150)
+  scope            String   @db.VarChar(10)
+  subject          String   @db.VarChar(50)
+  userId           String?  @db.Uuid
+  kind             String   @db.VarChar(30)
+  window           String   @db.VarChar(25)
+  count            Int      @default(0)
+  reservedMicroUsd BigInt   @default(0)
+  settledMicroUsd  BigInt   @default(0)
+  version          Int      @default(1)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([scope, subject, kind, window])
+  @@map("ai_usage_windows")
 }
 
 model AuditLog {

@@ -218,6 +218,21 @@ REPORT_AI_SUMMARY_UNAVAILABLE
 RESOURCE_VERSION_CONFLICT
 AI_CONSENT_REQUIRED
 AI_PROVIDER_UNAVAILABLE
+AI_FEATURE_UNAVAILABLE
+AI_CONSENT_CHANGED
+AI_CONTEXT_CHANGED
+AI_REQUEST_IN_PROGRESS
+AI_EPHEMERAL_RESULT_UNAVAILABLE
+AI_TURN_FAILED
+AI_NO_CONTEXT_DATA
+AI_CONTEXT_UNAVAILABLE
+AI_CONTEXT_TOO_LARGE
+AI_OUTPUT_REJECTED
+AI_RATE_LIMITED
+AI_BUDGET_EXCEEDED
+AI_CAPACITY_UNAVAILABLE
+AI_HISTORY_UNAVAILABLE
+AI_PROVIDER_TIMEOUT
 REMINDER_INVALID_SCHEDULE
 REPORT_NOT_READY
 REPORT_GENERATION_FAILED
@@ -340,3 +355,62 @@ Backend aggregates; Android renders. Missing data remains missing rather than be
 Android must safely handle unknown enum values. Removing/renaming fields, changing types/semantics, changing auth, errors, time, or units is breaking. Adding an optional field is non-breaking only after Android compatibility is confirmed.
 
 Foundation v0.1 is the initial released contract baseline. Later changes follow the contract-change process and changelog in `docs/governance/`.
+
+## Phase 9 AI Assistant — CCR-011 approved 2026-12-05
+
+Both owners approved CCR-011 / DB-P9-001 / ADR-012 / DR-003 (D-038). The
+[complete wire contract](../governance/contract-changes/CCR-011-ai-assistant.md)
+and generated OpenAPI define eleven private operations:
+
+| Method | Path | Success |
+|---|---|---|
+| GET | /ai/options | 200 |
+| GET | /ai/consents | 200 |
+| PUT | /ai/consents/{type} | 200 |
+| POST | /ai/context/preview | 200 |
+| POST | /ai/conversations | 201 |
+| GET | /ai/conversations | 200 |
+| GET | /ai/conversations/{id} | 200 |
+| GET | /ai/conversations/{id}/messages | 200 |
+| DELETE | /ai/conversations/{id} | 204 |
+| POST | /ai/turns | 200 |
+| GET | /ai/turns/{id} | 200 |
+
+GENERAL performs zero health reads. HEALTH_CONTEXT/PERSONAL_SUMMARY require
+current explicit AI_HEALTH_CONTEXT consent, selected Analytics-compatible sources,
+31-day/5-goal bounds, and a fresh signed preview. New requests acknowledge current
+provider policy. User text itself may contain personal information in any mode.
+No medical-document processing or report AI summary is enabled by this change.
+
+Temporary is the default UI choice; Backend persists metadata/HMAC only. Saved
+history requires a separate explicit opt-in, immutable mode/policy, application
+AES-256-GCM encryption, and owner-scoped read/soft deletion. Existing legacy rows
+remain labeled incomplete, readable/soft-deletable, never silently re-consented.
+Live session/consent fences run before reads, egress and publication. Provider I/O
+is outside DB transactions; late unauthorized output is discarded.
+
+Mutations require UUID Idempotency-Key except preview. Conversation versions and
+consent revisions use CAS. Same-key retries never repeat an external call; saved
+success replays the stored answer, temporary success gives 409
+AI_EPHEMERAL_RESULT_UNAVAILABLE. Pending replay gives 409 AI_REQUEST_IN_PROGRESS
+and Retry-After: 1. Explicit failed-turn retries use a new key and retryOfTurnId,
+at most three attempts. Android must never automatically retry a paid turn.
+
+429 rate/budget/capacity errors contain Retry-After. Requests are bounded to
+6/account/minute, 30/day UTC, one active/account and two/project. Real dispatch
+reserves USD 0.25 against USD 1/day and USD 10/month. Dispatched reservations
+remain held even when usage is available, until billing reconciliation is
+verified: currently at most four real attempts/day and forty/month. This is a
+conservative app limit, not an account invoice guarantee. Known pre-dispatch
+failures release spend; replays consume only request quota. No automatic paid
+retry or fallback to mock. See DR-003 for provider privacy/retention disclosures.
+
+All AI paths/errors are no-store and route suffix/query are redacted in logs.
+New errors: 409 AI_CONSENT_CHANGED/AI_CONTEXT_CHANGED/AI_REQUEST_IN_PROGRESS/
+AI_EPHEMERAL_RESULT_UNAVAILABLE/AI_TURN_FAILED; 422 AI_FEATURE_UNAVAILABLE/
+AI_NO_CONTEXT_DATA/AI_CONTEXT_UNAVAILABLE/AI_CONTEXT_TOO_LARGE/AI_OUTPUT_REJECTED;
+429 AI_RATE_LIMITED/AI_BUDGET_EXCEEDED/AI_CAPACITY_UNAVAILABLE; 503
+AI_HISTORY_UNAVAILABLE/AI_PROVIDER_UNAVAILABLE; 504 AI_PROVIDER_TIMEOUT. Existing
+AI_CONSENT_REQUIRED is 403; existing auth, database, owner-404, CAS and idempotency
+errors retain their meaning. Persisted safe failure metadata can additionally
+report AI_AUTHORIZATION_EXPIRED or AI_TURN_CANCELLED.
