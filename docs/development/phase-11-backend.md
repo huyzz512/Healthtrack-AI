@@ -1,7 +1,7 @@
 # Phase 11 — Backend integration and release hardening
 
 Date: 2026-12-07. Baseline: `333baf9`.
-Status: BACKEND LOCALLY VERIFIED; HOSTED CI / TARGET STAGING PENDING. Project Owner explicitly requested implementation of items
+Status: BACKEND LOCALLY AND HOSTED-CI VERIFIED; STAGING PREPARATION COMPLETE. Project Owner explicitly requested implementation of items
 1–6 after the concrete scope discussion. Android implementation remains with
 the collaborator. This does not assert Android review or production acceptance.
 
@@ -37,5 +37,7 @@ audit: 18 moderate, 2 high, 1 critical. See DR-004 for remediation and residual 
 ## Verification
 
 Implementation and final evidence: [Phase 11 handoff](backend-phase-11-handoff.md).
-Hosted CI for Phase 11, external staging, live AI/OTP and device/joint acceptance
-are NOT VERIFIED until their own evidence is recorded.
+Hosted CI on `04320b8` passed both jobs:
+[run 47815413923](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47815413923).
+External staging, live AI/OTP and device/joint acceptance are NOT VERIFIED;
+the user selected configuration/instructions only for staging.

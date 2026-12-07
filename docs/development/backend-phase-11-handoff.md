@@ -1,8 +1,8 @@
 # Backend Phase 11 handoff
 
 Date: 2026-12-07. Baseline before this work: `333baf9`.
-Status: ITEMS 1–6 IMPLEMENTED AND VERIFIED LOCALLY; HOSTED CI / EXTERNAL STAGING
-ACCEPTANCE PENDING. Scope and authorization:
+Status: ITEMS 1–6 IMPLEMENTED; LOCAL AND HOSTED CI VERIFIED. Staging preparation
+only, as requested; no external server deployed. Scope and authorization:
 [Phase 11](phase-11-backend.md), decision D-041.
 
 ## Delivered
@@ -41,6 +41,17 @@ ACCEPTANCE PENDING. Scope and authorization:
 | Full-tree audit at high threshold | PASS; 18 moderate, 0 high/critical |
 | Source preservation | 47 public tables including migration ledger unchanged by Phase 11; 46 data tables |
 | Live paid provider calls | None made |
+| Hosted CI on `04320b8` | Backend and Android jobs PASS; [run 47815413923](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47815413923) |
+
+Published implementation: `b353f41`; clean-checkout test correction: `04320b8`.
+First Phase 11 run `47813932101` passed both audit gates but failed Phase 8.
+Reproduction from a fresh working directory produced 31/32 PASS and ENOENT when
+writing `../tmp/phase8-synthetic-report.pdf`. The test now creates its artifact
+parent explicitly. A fresh-directory rerun passed 32/32 with all assertions
+retained. The subsequent hosted run passed every Backend step including
+Phase 8–11, plus Android build/test/lint. This correction is test-only; no API,
+runtime or schema change. Direct authenticated CI log retrieval was unavailable;
+the diagnosis is backed by the local reproduction and subsequent hosted success.
 
 Commands from `backend/`: `npm ci`, `npm run prisma:generate`, `npm run lint`,
 `npm run typecheck`, `npm run build`, `npm test`, targeted Jest lifecycle suite,
@@ -80,10 +91,9 @@ synthetic recovery PDF; no real secret or health payload is committed.
 
 ## Remaining acceptance and Android handoff
 
-- Hosted CI at the baseline
-  [47770873411](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47770873411)
-  failed at production audit; Android build/test/lint passed. A new run after this
-  patch is required to close hosted acceptance. Local checks do not imply it.
+- Hosted CI is closed for code commit `04320b8` by the successful run linked above;
+  this supersedes the audit failure on baseline `333baf9` and the first Phase 11
+  test-artifact failure. CI success does not establish device/joint acceptance.
 - User confirmed “Chưa có — chuẩn bị cấu hình và hướng dẫn trước”. Staging
   preparation is the requested deliverable and is complete; actual deployment,
   TLS, offsite recovery and target-host load are NOT VERIFIED.

@@ -46,3 +46,8 @@ audit and full audit at high severity; Prisma generation/validation/status/drift
 lint/typecheck/build/unit, all PostgreSQL/storage suites and OpenAPI check.
 No audit severity threshold may be weakened. Hosted CI requires publishing the
 verified change and checking the resulting run; local success alone is insufficient.
+
+Verified: final locked install, required local checks and
+[hosted CI on 04320b8](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47815413923)
+PASS. Production audit: 0 advisories; full tree: 18 moderate (Jest/Glob), no
+high/critical. Both existing production and added full-tree high-severity gates pass.

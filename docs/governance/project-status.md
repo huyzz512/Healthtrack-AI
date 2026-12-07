@@ -2,14 +2,18 @@
 
 ## Current stage
 
-Phase 11 / Backend hardening — **LOCALLY VERIFIED; HOSTED CI / TARGET STAGING
-PENDING — 2026-12-07**. User explicitly authorized items 1–6 (D-041).
+Phase 11 / Backend hardening — **LOCAL AND HOSTED CI VERIFIED; STAGING PREPARATION
+COMPLETE — 2026-12-07**. User explicitly authorized items 1–6 (D-041).
 DR-004 fixes cross-spawn/minimatch with same-major exact overrides: production
 audit 0, full tree 18 moderate and 0 high/critical. 360 Jest + 258 PostgreSQL/storage
 = **618 PASS**; lint/typecheck/build, OpenAPI, health/Swagger, Prisma status/drift
 PASS. Added unknown-route privacy fix, 103-operation auth sweep, worker recovery,
 20k-row benchmark, staging preflight/runbook and synthetic DB/private PDF restore.
 No API/schema/Android changes. See [handoff](../development/backend-phase-11-handoff.md).
+Implementation `b353f41` and clean-checkout PDF artifact test fix `04320b8` are
+published. [CI 47815413923](https://github.com/huyzz512/Healthtrack-AI/actions/runs/47815413923)
+on `04320b8`: all Backend steps and Android build/test/lint PASS. User confirmed
+no staging host/domain yet; configuration/instructions only were requested.
 Prior audit-blocked entries below are historical for their named commits; live
 AI/OTP, Android/device, external staging and production remain separate gates.
 
