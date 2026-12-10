@@ -98,6 +98,7 @@ fun VitalsScreen(
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    federatedHistory: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
@@ -124,6 +125,9 @@ fun VitalsScreen(
             )
         },
     ) { padding ->
+        if (federatedHistory != null) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) { federatedHistory() }
+        } else
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),

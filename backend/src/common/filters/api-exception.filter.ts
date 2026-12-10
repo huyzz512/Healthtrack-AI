@@ -32,7 +32,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     // Express can trim req.path while traversing mounted middleware, including
     // unmatched routes. Use the original path so private suffixes stay redacted.
     const requestPath = (request.originalUrl ?? request.path).split('?')[0]!;
-    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports|ai|smart-alerts|smart-alert-rules)(?:\/|$)/i.test(requestPath);
+    const privateResource = /^\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|health-data|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports|ai|smart-alerts|smart-alert-rules)(?:\/|$)/i.test(requestPath);
     if (privateResource) response.setHeader('Cache-Control', 'no-store');
     const parserType = exception && typeof exception === 'object' && 'type' in exception ? exception.type : null;
     const status =
@@ -58,7 +58,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       method: request.method,
       // Query strings may contain secrets even when an endpoint rejects them.
       path: privateResource
-        ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports|ai|smart-alerts|smart-alert-rules))\/.*$/i, '$1/:id')
+        ? requestPath.replace(/^(\/api\/v1\/(?:health-profile|medical-records|body-metrics|vital-signs|reminders|reminder-occurrences|water-intakes|food-entries|mood-entries|health-sync|health-data|workouts|activity-goals|activity|exercise-recommendations|analytics|dashboard|reports|ai|smart-alerts|smart-alert-rules))\/.*$/i, '$1/:id')
         : typeof request.route?.path === 'string' ? request.route.path : '/:unmatched',
       status,
       traceId,

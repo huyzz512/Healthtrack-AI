@@ -29,7 +29,7 @@ fun SmartAlertsRoute(onBack: () -> Unit, initialAlertId: String? = null) {
     val factory = remember(repository) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = SmartAlertsViewModel(repository) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = SmartAlertsViewModel(repository,entryPoint.healthDataContext()) as T
         }
     }
     val model: SmartAlertsViewModel = viewModel(key = "smart-alerts", factory = factory)

@@ -10,6 +10,9 @@ import {ReportsWorker} from '../dist/modules/reports/reports.worker.js';
 import {AiClock,AiRepository} from '../dist/modules/ai-assistant/ai.port.js';import {AiMaintenance} from '../dist/modules/ai-assistant/ai.maintenance.js';import {AiApplicationService} from '../dist/modules/ai-assistant/ai.service.js';
 import {PROVIDER_POLICY,CONTEXT_POLICY,HISTORY_POLICY,MODEL} from '../dist/modules/ai-assistant/ai.policy.js';
 import {AI_PROVIDER,OTP_PROVIDER} from '../dist/infrastructure/providers/provider.tokens.js';
+import {FOOD_REFERENCE_HTTP} from '../dist/modules/ai-assistant/ai.food-reference.js';
+import {AiCrypto} from '../dist/modules/ai-assistant/ai.crypto.js';
+import {turnInput} from '../dist/modules/ai-assistant/ai.input.js';
 import {BodyMetricsApplicationService} from '../dist/modules/body-metrics/body-metrics.service.js';
 dotenv.config({path:['.env','../.env'],quiet:true});const connectionString=process.env.PHASE9_TEST_DATABASE_URL??process.env.DATABASE_URL;if(!connectionString)throw new Error('PostgreSQL required; connection URL is never logged.');
 const schema=`phase9_test_${randomUUID().replaceAll('-','')}`;assert.match(schema,/^phase9_test_[a-f0-9]{32}$/);
@@ -51,7 +54,8 @@ before(async()=>{
  db=new PrismaClient({adapter:new PrismaPg({connectionString,max:8},{schema})});
  module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PrismaService).useValue(db).overrideProvider(AuthCrypto).useValue(authCrypto).overrideProvider(AuthClock).useValue(clock).overrideProvider(AnalyticsClock).useValue(clock).overrideProvider(AiClock).useValue(clock)
  .overrideProvider(OTP_PROVIDER).useValue({async deliver(r){deliveries.set(r.challengeId,r);return {accepted:true,provider:'synthetic-only'};}})
- .overrideProvider(AI_PROVIDER).useValue({validate(r){validateHook?.(r);},async complete(r){calls.push(r);if(hook)await hook(r);return {content:'Thông tin sức khỏe chung, hãy duy trì thói quen phù hợp.',provider:config.get('AI_PROVIDER'),model:config.get('AI_PROVIDER')==='openai'?MODEL:'foundation-mock',usage:{inputTokens:100,outputTokens:30}};}}).compile();
+ .overrideProvider(FOOD_REFERENCE_HTTP).useValue(async()=>Response.json({foods:[{fdcId:123,description:'Synthetic cooked rice',foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:130}]}]}))
+ .overrideProvider(AI_PROVIDER).useValue({validate(r){validateHook?.(r);},async complete(r){calls.push(r);if(hook)await hook(r);return {content:r.mealPhoto?JSON.stringify({items:[{name:'Món thử',searchTerm:'cooked rice',grams:150}],note:'Ước tính từ ảnh thử, cần xác nhận.'}):'Thông tin sức khỏe chung, hãy duy trì thói quen phù hợp.',provider:config.get('AI_PROVIDER'),model:config.get('AI_PROVIDER')==='openai'?MODEL:'foundation-mock',usage:{inputTokens:100,outputTokens:30}};}}).compile();
  config=module.get(ConfigService);const url=new URL(connectionString);url.searchParams.set('schema',schema);config.set('DATABASE_URL',url.toString());config.set('REGISTRATION_VERIFICATION_MODE','required');config.set('AI_PROVIDER','mock');config.set('AI_REAL_ENABLED',false);config.set('OPENAI_API_KEY','synthetic-not-real');config.set('AI_IDEMPOTENCY_SECRET',randomBytes(48).toString('hex'));config.set('AI_HISTORY_KEY_BASE64',randomBytes(32).toString('base64'));config.set('AI_HISTORY_KEY_ID','test-v1');
  auth=module.get(AuthApplicationService);ai=module.get(AiApplicationService);repo=module.get(AiRepository);analytics=module.get(AnalyticsApplicationService);
  module.get(AiMaintenance).onApplicationBootstrap=()=>{};module.get(ReportsWorker).onApplicationBootstrap=()=>{};
@@ -191,4 +195,55 @@ test('approved real-call reservation persists across restart-like service calls 
 });
 test('known pre-dispatch validation failure releases its reservation, unknown paid failures retain it',async()=>{
  const a=await active();config.set('AI_PROVIDER','openai');config.set('AI_REAL_ENABLED',true);validateHook=()=>{throw new Error('private-local-validation');};err(await turn(a),503,'AI_PROVIDER_UNAVAILABLE');const row=await db.aiTurn.findFirst({where:{userId:a.principal.userId}});assert.equal(row.reservedMicroUsd,0n);assert.equal(row.dispatchedAt,null);assert.equal(calls.length,0);
+});
+
+
+test('CCR-016 insight token binds kind/metric and latest manual snapshot independently of period mean',async()=>{
+ const a=await active();await grant(a,['BODY_METRICS']);
+ await module.get(BodyMetricsApplicationService).create(a.principal,{heightCm:170,weightKg:60,measuredAt:'2026-12-01T01:00:00Z'},randomUUID());
+ await module.get(BodyMetricsApplicationService).create(a.principal,{heightCm:170,weightKg:80,measuredAt:'2026-12-04T01:00:00Z'},randomUUID());
+ const context={...q,sections:['BODY_METRICS'],bodySource:{sourceType:'USER_INPUT'}};
+ const defaultPreview=await preview(a,{context,insight:{kind:'BRIEFING'}});assert.equal(defaultPreview.facts.currentBody,null);
+ const p=await preview(a,{context,insight:{kind:'BRIEFING',includeCurrentBody:true}});
+ assert.equal(p.facts.currentBody.weightKg,80);assert.equal(p.facts.currentBody.sourceType,'USER_INPUT');
+ assert.equal(p.facts.sections[0].series.find(s=>s.metric==='weightKg').summary.value,60);
+ err(await turn(a,{...contextual(p),insight:{kind:'EXPLAIN',section:'BODY_METRICS'}}),409,'AI_CONTEXT_CHANGED');assert.equal(calls.length,0);
+ ok(await turn(a,{...contextual(p),insight:p.insight}));assert.equal(calls[0].minimizedContext.currentBody.weightKg,80);
+ const empty={...context,startDate:'2026-12-05',endDate:'2026-12-05'};
+ err(await post('ai/context/preview',{mode:'HEALTH_CONTEXT',context:empty,providerPolicyVersion:PROVIDER_POLICY,insight:{kind:'BRIEFING'}},a),422,'AI_NO_CONTEXT_DATA');
+ const explicit=await preview(a,{context:empty,insight:{kind:'BRIEFING',includeCurrentBody:true}});assert.equal(explicit.facts.currentBody.weightKg,80);
+ const newer=await preview(a,{context,insight:{kind:'BRIEFING',includeCurrentBody:true}});
+ await module.get(BodyMetricsApplicationService).create(a.principal,{heightCm:170,weightKg:81,measuredAt:'2026-12-04T02:00:00Z'},randomUUID());
+ err(await turn(a,{...contextual(newer),insight:newer.insight}),409,'AI_CONTEXT_CHANGED');
+});
+test('CCR-016 photo processing is explicit temporary budgeted and never persists the image or draft',async()=>{
+ const a=await active(),key=randomUUID();
+ const imageBase64=Buffer.from([255,216,255,192,0,17,8,0,64,0,64,3,1,17,0,2,17,0,3,17,0,255,218,0,12,3,1,0,2,17,3,17,0,63,0,1,2,3,255,217]).toString('base64');
+ const mealPhoto={imageBase64,policyVersion:'meal-photo-v1',accepted:true};
+ err(await turn(a,{mealPhoto:{...mealPhoto,accepted:false}}),403,'AI_CONSENT_REQUIRED');assert.equal(calls.length,0);
+ const result=ok(await turn(a,{mealPhoto},key));assert.equal(result.status,'SUCCEEDED');assert.equal(JSON.parse(result.answer).items[0].grams,150);
+ assert.equal(calls.length,1);assert.equal(calls[0].mealPhoto.imageBase64,imageBase64);assert.equal(calls[0].minimizedContext,undefined);
+ const row=await db.aiTurn.findUnique({where:{id:result.turnId}});
+ const stored=JSON.stringify(row,(_,v)=>typeof v==='bigint'?String(v):v);assert.ok(!stored.includes(imageBase64));assert.ok(!stored.includes('Món thử'));assert.equal(row.contextSelection,null);
+ assert.equal(await db.aIMessage.count({where:{turnId:row.id}}),0);assert.equal(await db.foodEntry.count({where:{userId:a.principal.userId}}),0);
+ err(await turn(a,{mealPhoto},key),409,'AI_EPHEMERAL_RESULT_UNAVAILABLE');assert.equal(calls.length,1);
+});
+test('CCR-016 food reference is private explicit and source-based without creating journal entries',async()=>{
+ const a=await active(),input={query:'rice cooked',policyVersion:'meal-photo-v1',accepted:true};
+ err(await post('ai/food-reference/search',input,null),401,'AUTH_TOKEN_INVALID');
+ err(await post('ai/food-reference/search',{...input,accepted:false},a),403,'AI_CONSENT_REQUIRED');
+ const result=ok(await post('ai/food-reference/search',input,a));assert.equal(result.foods[0].kcalPer100g,130);assert.equal(result.basis,'100 g');
+ assert.equal(await db.foodEntry.count({where:{userId:a.principal.userId}}),0);
+});
+
+test('CCR-016 preserves released and early additive request digests without redispatch',async()=>{
+ const a=await active(),conversationRow=await conversation(a),key=randomUUID(),body={...temporary,...save(conversationRow)};
+ const result=ok(await turn(a,save(conversationRow),key));assert.equal(calls.length,1);
+ const normalized=turnInput(body),{insight:_insight,mealPhoto:_photo,...released}=normalized;
+ const crypto=module.get(AiCrypto);const row=await db.aiTurn.findUnique({where:{id:result.turnId}});
+ assert.equal(row.requestDigest,crypto.hmac(released));
+ assert.equal(ok(await turn(a,save(conversationRow),key)).answer,result.answer);assert.equal(calls.length,1);
+ await db.aiTurn.update({where:{id:row.id},data:{requestDigest:crypto.hmac(normalized)}});
+ assert.equal(ok(await turn(a,save(conversationRow),key)).answer,result.answer);assert.equal(calls.length,1);
+ err(await turn(a,{...save(conversationRow),prompt:'Different request'},key),409,'IDEMPOTENCY_CONFLICT');assert.equal(calls.length,1);
 });

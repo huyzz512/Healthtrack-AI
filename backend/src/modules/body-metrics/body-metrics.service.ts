@@ -3,6 +3,7 @@ import { MeasurementApplicationService, MeasurementClock, metricInvalid, reading
 import { AuthApplicationService } from '../auth/auth.service.js';
 import { BodyMetricsRepository } from './body-metrics.port.js';
 import type { BodyValues } from './body-metrics.port.js';
+import type { Principal } from '../auth/auth.crypto.js';
 
 // Positive integer arithmetic implements decimal half-up, including midpoints.
 export function calculateBmi(heightCm: number, weightKg: number): number {
@@ -12,6 +13,13 @@ export function calculateBmi(heightCm: number, weightKg: number): number {
 }
 @Injectable()
 export class BodyMetricsApplicationService extends MeasurementApplicationService<BodyValues> {
+  currentManual(principal: Principal, scope: object) {
+    return this.auth.useAuthorizedScope(principal, scope, async () => {
+      const result = await this.repository.list(scope, principal.userId, { page: 1, pageSize: 1, from: null, to: null, sourceType: 'USER_INPUT', metric: null });
+      const row = result.rows.find(item => item.sourceType === 'USER_INPUT' && !item.deletedAt);
+      return row ? { ...row.values, measuredAt: row.measuredAt.toISOString(), sourceType: 'USER_INPUT' as const, version: row.version } : null;
+    });
+  }
   protected readonly fields = ['heightCm', 'weightKg'];
   constructor(@Inject(AuthApplicationService) auth: AuthApplicationService, @Inject(BodyMetricsRepository) repository: BodyMetricsRepository, @Inject(MeasurementClock) clock: MeasurementClock) { super(auth, repository, clock); }
   protected values(raw: Record<string, unknown>, current?: BodyValues): BodyValues {

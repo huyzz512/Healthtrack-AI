@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -29,6 +31,7 @@ fun BodyMetricsRoute(
     }
     val viewModel: BodyMetricsViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var historyRefresh by remember {mutableIntStateOf(0)}
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -39,9 +42,10 @@ fun BodyMetricsRoute(
     }
 
     BodyMetricsScreen(
+        federatedHistory = { com.healthtrackai.app.feature.healthdata.HealthSelectionPanel(listOf("BODY_METRICS"), "body-metrics", "BODY_METRICS", viewModel::openResource, state.statusMessage to historyRefresh) },
         state = state,
         onBack = onBack,
-        onRefresh = viewModel::refresh,
+        onRefresh = {viewModel.refresh();historyRefresh++},
         onLoadMore = viewModel::loadMore,
         onOpenDetail = viewModel::openDetail,
         onCloseDetail = viewModel::closeDetail,

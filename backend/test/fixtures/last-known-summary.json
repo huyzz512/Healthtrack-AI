@@ -1,0 +1,19 @@
+{
+  "metric": "steps",
+  "unit": "STEPS",
+  "source": { "sourceType": "HEALTH_CONNECT", "connectionId": "60000000-0000-4000-8000-000000000010", "sourceApp": "example.synthetic.healthsource" },
+  "aggregation": "SUM",
+  "state": "PARTIAL",
+  "summary": {
+    "date": "2026-12-02", "from": "2026-12-01T17:00:00.000000000Z", "to": "2026-12-08T17:00:00.000000000Z",
+    "observedTo": "2026-12-08T07:00:00.000000000Z", "state": "PARTIAL", "observationCount": 1, "excludedCount": 0,
+    "value": null, "exactValue": null, "min": null, "max": null, "latest": null, "latestAt": null, "counts": null, "latestMood": null
+  },
+  "lastKnownSummary": {
+    "date": "2026-12-02", "from": "2026-12-01T17:00:00.000000000Z", "to": "2026-12-08T17:00:00.000000000Z",
+    "observedTo": "2026-12-08T03:44:00.000000000Z", "state": "AVAILABLE", "observationCount": 1, "excludedCount": 0,
+    "value": 3200, "exactValue": { "numerator": "3200", "denominator": "1" }, "min": null, "max": null, "latest": null, "latestAt": null, "counts": null, "latestMood": null
+  },
+  "buckets": [],
+  "coverage": { "connectionStatus": "ACTIVE", "state": "COMPLETE_WITHIN_WINDOW", "verifiedFrom": "2026-11-08T00:00:00.000000000Z", "verifiedTo": "2026-12-08T03:44:00.000000000Z", "lastCompletedSnapshotAt": "2026-12-08T03:44:01.000Z" }
+}

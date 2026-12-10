@@ -36,6 +36,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -131,6 +132,11 @@ import com.healthtrackai.app.feature.healthconnect.HealthConnectRoute
 import com.healthtrackai.app.feature.analytics.AnalyticsRoute
 import com.healthtrackai.app.feature.reports.ReportsRoute
 import com.healthtrackai.app.feature.aiassistant.AiAssistantRoute
+import com.healthtrackai.app.feature.aiassistant.AiAssistantBubble
+import com.healthtrackai.app.feature.aiassistant.AiAssistantPresentation
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.healthtrackai.app.ui.screens.overview.OverviewScreen
 import com.healthtrackai.app.ui.screens.profile.ProfileScreen
 import com.healthtrackai.app.ui.screens.today.TodayScreen
@@ -146,6 +152,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.healthtrackai.app.feature.healthdata.HealthDataContext
+import com.healthtrackai.app.feature.bodymetrics.manualBodyRecord
 
 enum class DashboardTab(val title: String) {
     HOME("Tổng quan"),
@@ -214,6 +223,7 @@ class DashboardViewModel(
     private val authRepository: AuthRepository,
     private val authSessionEventBus: AuthSessionEventBus,
     private val serverTimeProvider: ServerTimeProvider,
+    private val healthContext: HealthDataContext? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -222,17 +232,29 @@ class DashboardViewModel(
     private var healthProfileRequestSequence = 0
     private var nutritionRequestSequence = 0
     private var moodRequestSequence = 0
+    private var bodyRequestSequence = 0
+    private var bodyMutationSequence = 0
+    private var bodyAccountId: String? = null
+
+    init { if(healthContext != null) viewModelScope.launch { healthContext.state.collect { selection ->
+        if(selection.accountId == null) {
+            bodyRequestSequence++; bodyMutationSequence++; bodyAccountId = null
+            _uiState.value = _uiState.value.copy(latestBodyMetric = null, isLoadingBodyMetric = false, isSavingBodyMetric = false, bodyMetricError = null)
+        } else refreshBodyMetric()
+    } } }
 
     init {
         viewModelScope.launch {
             authSessionEventBus.latestEvent.collect { event ->
                 when (event) {
                     AuthSessionEvent.NeedsSignIn, AuthSessionEvent.SignedOut -> {
+                        bodyRequestSequence++; bodyMutationSequence++; bodyAccountId = null
                         _uiState.value = _uiState.value.copy(
                             accountName = null,
                             isAuthenticated = false,
                             latestBodyMetric = null,
                             isLoadingBodyMetric = false,
+                            isSavingBodyMetric = false,
                             bodyMetricError = null,
                             healthProfile = null,
                             isLoadingHealthProfile = false,
@@ -285,7 +307,10 @@ class DashboardViewModel(
                 refreshMood()
             }
             is DashboardUiEvent.RecordBodyMetric -> recordBodyMetric(event.heightCm, event.weightKg)
-            DashboardUiEvent.RefreshBodyMetric -> refreshBodyMetric()
+            DashboardUiEvent.RefreshBodyMetric -> {
+                refreshBodyMetric()
+                viewModelScope.launch { healthContext?.restoreOrNull()?.accountId?.let { healthContext.invalidate(it) } }
+            }
             DashboardUiEvent.RefreshHealthProfile -> refreshHealthProfile()
             DashboardUiEvent.RefreshNutrition -> refreshNutrition()
             DashboardUiEvent.RefreshMood -> refreshMood()
@@ -314,25 +339,36 @@ class DashboardViewModel(
     }
 
     private fun refreshBodyMetric() {
+        val sequence = ++bodyRequestSequence
         _uiState.value = _uiState.value.copy(isLoadingBodyMetric = true)
         viewModelScope.launch {
             try {
+                val owner = authRepository.currentAccountId()
+                if(sequence != bodyRequestSequence) return@launch
+                if(owner != bodyAccountId) {
+                    bodyAccountId = owner
+                    _uiState.value = _uiState.value.copy(latestBodyMetric = null, bodyMetricError = null)
+                }
+                if(owner == null) { _uiState.value = _uiState.value.copy(latestBodyMetric = null, isLoadingBodyMetric = false); return@launch }
+                val fence = healthContext?.fence()
                 val latest = bodyMetricsRepository.latest()
+                if(sequence != bodyRequestSequence) return@launch
+                if(authRepository.currentAccountId() != owner || (fence != null && !healthContext.isCurrent(fence))) {
+                    _uiState.value = _uiState.value.copy(latestBodyMetric = null, isLoadingBodyMetric = false)
+                    return@launch
+                }
                 _uiState.value = _uiState.value.copy(
-                    latestBodyMetric = latest,
+                    latestBodyMetric = latest.manualBodyRecord(),
                     isLoadingBodyMetric = false,
                     bodyMetricError = null,
                 )
-            } catch (failure: BodyMetricsFailure) {
+            } catch (failure: CancellationException) { throw failure
+            } catch (failure: com.healthtrackai.app.core.network.contract.ApiFailure) {
+                if(sequence != bodyRequestSequence) return@launch
                 val authenticationFailure = failure.code in AUTH_FAILURE_CODES
+                val ownerChanged = try { authRepository.currentAccountId() != bodyAccountId } catch(e: CancellationException) { throw e } catch(_: AuthFailure) { true }
                 _uiState.value = _uiState.value.copy(
-                    isLoadingBodyMetric = false,
-                    bodyMetricError = if (authenticationFailure) null else failure.message,
-                    isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
-                )
-            } catch (failure: AuthFailure) {
-                val authenticationFailure = failure.code in AUTH_FAILURE_CODES
-                _uiState.value = _uiState.value.copy(
+                    latestBodyMetric = if(authenticationFailure || ownerChanged) null else _uiState.value.latestBodyMetric,
                     isLoadingBodyMetric = false,
                     bodyMetricError = if (authenticationFailure) null else failure.message,
                     isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
@@ -429,24 +465,37 @@ class DashboardViewModel(
 
     private fun recordBodyMetric(heightCm: Double, weightKg: Double) {
         if (_uiState.value.isSavingBodyMetric) return
+        val sequence = ++bodyMutationSequence
         _uiState.value = _uiState.value.copy(isSavingBodyMetric = true, bodyMetricError = null)
         viewModelScope.launch {
             try {
+                val owner = authRepository.currentAccountId() ?: throw AuthFailure("AUTH_REQUIRED")
+                val fence = healthContext?.fence()
                 val metric = bodyMetricsRepository.create(
                     idempotencyKey = UUID.randomUUID().toString(),
                     heightCm = heightCm,
                     weightKg = weightKg,
                 )
+                if(sequence != bodyMutationSequence) return@launch
+                if(authRepository.currentAccountId() != owner || (fence != null && !healthContext.isCurrent(fence))) {
+                    _uiState.value = _uiState.value.copy(isSavingBodyMetric = false)
+                    return@launch
+                }
+                bodyRequestSequence++; bodyAccountId = owner
                 _uiState.value = _uiState.value.copy(
-                    latestBodyMetric = metric,
+                    latestBodyMetric = metric.manualBodyRecord(),
                     isSavingBodyMetric = false,
                     bodyMetricError = null,
                 )
+                healthContext?.invalidate(owner)
                 effectChannel.send(DashboardUiEffect.ShowMessage("Số đo đã được lưu và đồng bộ với máy chủ."))
+            } catch (failure: CancellationException) { throw failure
             } catch (failure: BodyMetricsFailure) {
+                if(sequence != bodyMutationSequence) return@launch
                 val authenticationFailure = failure.code in AUTH_FAILURE_CODES
                 _uiState.value = _uiState.value.copy(
                     isSavingBodyMetric = false,
+                    latestBodyMetric = if(authenticationFailure) null else _uiState.value.latestBodyMetric,
                     bodyMetricError = if (authenticationFailure) null else failure.message,
                     isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
                 )
@@ -454,9 +503,11 @@ class DashboardViewModel(
                     effectChannel.send(DashboardUiEffect.ShowMessage(failure.message ?: "Không thể đồng bộ số đo cơ thể."))
                 }
             } catch (failure: AuthFailure) {
+                if(sequence != bodyMutationSequence) return@launch
                 val authenticationFailure = failure.code in AUTH_FAILURE_CODES
                 _uiState.value = _uiState.value.copy(
                     isSavingBodyMetric = false,
+                    latestBodyMetric = if(authenticationFailure) null else _uiState.value.latestBodyMetric,
                     bodyMetricError = if (authenticationFailure) null else failure.message,
                     isAuthenticated = if (authenticationFailure) false else _uiState.value.isAuthenticated,
                 )
@@ -502,6 +553,7 @@ private fun dashboardViewModel(): DashboardViewModel {
     val authRepository = entryPoint.authRepository()
     val authSessionEventBus = entryPoint.authSessionEventBus()
     val serverTimeProvider = entryPoint.serverTimeProvider()
+    val healthContext = entryPoint.healthDataContext()
     val factory = remember(
         api,
         bodyMetricsRepository,
@@ -511,6 +563,7 @@ private fun dashboardViewModel(): DashboardViewModel {
         authRepository,
         authSessionEventBus,
         serverTimeProvider,
+        healthContext,
     ) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -524,6 +577,7 @@ private fun dashboardViewModel(): DashboardViewModel {
                     authRepository,
                     authSessionEventBus,
                     serverTimeProvider,
+                    healthContext,
                 ) as T
         }
     }
@@ -571,15 +625,19 @@ fun DashboardRoute(
 fun DashboardScreen(
     state: DashboardUiState,
     onEvent: (DashboardUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
     onNavigateRoot: (RootNavigationDestination) -> Unit = {},
     reminderState: RemindersUiState? = null,
     onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
     smartAlertId: String? = null,
-    modifier: Modifier = Modifier,
 ) {
     val tabsNavController = rememberNavController()
+    val assistantVm = com.healthtrackai.app.feature.aiassistant.aiAssistantViewModel()
+    val assistantState by assistantVm.state.collectAsStateWithLifecycle()
+    var assistantPresentation by rememberSaveable { mutableStateOf(AiAssistantPresentation.BUBBLE) }
+    var nutritionEntryDate by rememberSaveable { mutableStateOf<String?>(null) }
     val backStackEntry by tabsNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "overview"
     val navigationDividerColor = MaterialTheme.colorScheme.outlineVariant
@@ -593,7 +651,9 @@ fun DashboardScreen(
         })
     }
     val navigateToFeature: (FoundationFeature) -> Unit = { feature ->
-        when (val target = feature.navigationTarget()) {
+        if (feature == FoundationFeature.Nutrition) nutritionEntryDate = null
+        if (feature == FoundationFeature.AiAssistant) assistantPresentation = AiAssistantPresentation.CHAT
+        else when (val target = feature.navigationTarget()) {
             is FeatureNavigationTarget.Root -> onNavigateRoot(target.destination)
             is FeatureNavigationTarget.Tab -> navigateToTab(
                 when (target.destination) {
@@ -616,6 +676,8 @@ fun DashboardScreen(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = { AiAssistantBubble(assistantPresentation, vm = assistantVm) { assistantPresentation = it } },
+        floatingActionButtonPosition = if (currentRoute.startsWith("detail/")) FabPosition.Start else FabPosition.End,
         bottomBar = {
             if (!currentRoute.startsWith("detail/")) NavigationBar(
                 modifier = Modifier.drawBehind {
@@ -707,17 +769,23 @@ fun DashboardScreen(
             ) {
             composable(DashboardTab.HOME.route) {
                 OverviewScreen(
+                    healthState=com.healthtrackai.app.feature.healthdata.healthOverviewState("home-health-overview"),
                     state = state,
                     onEvent = onEvent,
                     onNavigate = navigateToFeature,
                     reminderState = reminderState,
                     onReminderEvent = onReminderEvent,
+                    briefingState = assistantState,
+                    onBriefing = { days -> assistantVm.startInsight("BRIEFING", days = days); assistantPresentation = AiAssistantPresentation.CHAT },
+                    onOpenBriefing = { assistantPresentation = AiAssistantPresentation.CHAT },
                 )
             }
             composable(DashboardTab.TODAY.route) {
-                TodayRoute(onOpenNutrition = { navigateToFeature(FoundationFeature.Nutrition) })
+                TodayRoute(onOpenNutrition = { date -> navigateToFeature(FoundationFeature.Nutrition); nutritionEntryDate = date.toString() }, onOpenAnalytics = { navigateToTab(DashboardTab.SOURCES) })
             }
-            composable(DashboardTab.SOURCES.route) { AnalyticsRoute() }
+            composable(DashboardTab.SOURCES.route) {
+                AnalyticsRoute(currentBody = state.latestBodyMetric, bodyLoading = state.isLoadingBodyMetric, bodyError = state.bodyMetricError, onOpenBody = { navigateToFeature(FoundationFeature.BodyMetrics) }, onExplain = { section, metric -> assistantVm.startInsight("EXPLAIN", section, metric); assistantPresentation = AiAssistantPresentation.CHAT })
+            }
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
                     onNavigate = navigateToFeature,
@@ -756,6 +824,8 @@ fun DashboardScreen(
                     HealthProfileRoute(
                         onBack = { tabsNavController.popBackStack() },
                         onDataChanged = { onEvent(DashboardUiEvent.RefreshHealthProfile) },
+                        currentBody = state.latestBodyMetric, bodyLoading = state.isLoadingBodyMetric, bodyError = state.bodyMetricError,
+                        onOpenBody = { navigateToFeature(FoundationFeature.BodyMetrics) },
                     )
                 } else if (feature == FoundationFeature.Reminders) {
                     RemindersRoute(onBack = { tabsNavController.popBackStack() })
@@ -767,6 +837,7 @@ fun DashboardScreen(
                     NutritionRoute(
                         onBack = { tabsNavController.popBackStack() },
                         onDataChanged = { onEvent(DashboardUiEvent.RefreshNutrition) },
+                        initialDate = nutritionEntryDate?.let(java.time.LocalDate::parse),
                     )
                 } else if (feature == FoundationFeature.Mood) {
                     MoodRoute(
@@ -777,6 +848,8 @@ fun DashboardScreen(
                     ActivityRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.HealthConnect) {
                     HealthConnectRoute(onBack = { tabsNavController.popBackStack() })
+                } else if(feature==FoundationFeature.Sleep){
+                    com.healthtrackai.app.feature.healthdata.SleepHistoryRoute(onBack={tabsNavController.popBackStack()})
                 } else if (feature == FoundationFeature.SmartAlerts) {
                     SmartAlertsRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.Reports) {

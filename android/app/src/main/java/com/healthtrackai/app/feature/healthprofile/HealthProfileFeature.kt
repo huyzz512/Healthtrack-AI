@@ -15,6 +15,10 @@ import com.healthtrackai.app.core.di.healthTrackEntryPoint
 fun HealthProfileRoute(
     onBack: () -> Unit,
     onDataChanged: () -> Unit,
+    currentBody: com.healthtrackai.app.feature.bodymetrics.BodyMetricDto? = null,
+    bodyLoading: Boolean = false,
+    bodyError: String? = null,
+    onOpenBody: () -> Unit = {},
 ) {
     val context = LocalContext.current.applicationContext
     val entryPoint = remember(context) { healthTrackEntryPoint(context) }
@@ -45,5 +49,6 @@ fun HealthProfileRoute(
         onRetry = viewModel::refresh,
         onDraftChange = viewModel::updateDraft,
         onSave = viewModel::save,
+        currentBody = currentBody, bodyLoading = bodyLoading, bodyError = bodyError, onOpenBody = onOpenBody,
     )
 }

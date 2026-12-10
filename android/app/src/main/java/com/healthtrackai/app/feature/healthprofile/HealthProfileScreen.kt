@@ -65,6 +65,10 @@ fun HealthProfileScreen(
     onDraftChange: (HealthProfileDraft) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    currentBody: com.healthtrackai.app.feature.bodymetrics.BodyMetricDto? = null,
+    bodyLoading: Boolean = false,
+    bodyError: String? = null,
+    onOpenBody: () -> Unit = {},
 ) {
     var showDiscardConfirmation by remember { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
@@ -104,6 +108,7 @@ fun HealthProfileScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { com.healthtrackai.app.feature.bodymetrics.ManualBodyMeasurementsCard(currentBody, bodyLoading, bodyError, onOpenBody) }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

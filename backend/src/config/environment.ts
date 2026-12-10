@@ -17,6 +17,7 @@ export interface Environment {
   AI_PROVIDER_POLICY_VERSION: string;
   AI_CONTEXT_POLICY_VERSION: string;
   AI_HISTORY_POLICY_VERSION: string;
+  NUTRITION_FDC_API_KEY: string;
   AI_PROJECT_MONTH_BUDGET_USD: number;
   AI_PROJECT_DAY_BUDGET_USD: number;
   OTP_PROVIDER: 'mock';
@@ -105,6 +106,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     AI_PROVIDER_POLICY_VERSION: requiredString(config,'AI_PROVIDER_POLICY_VERSION','openai-terra-privacy-v1'),
     AI_CONTEXT_POLICY_VERSION: requiredString(config,'AI_CONTEXT_POLICY_VERSION','ai-health-context-v1'),
     AI_HISTORY_POLICY_VERSION: requiredString(config,'AI_HISTORY_POLICY_VERSION','ai-history-v1'),
+    NUTRITION_FDC_API_KEY: String(config.NUTRITION_FDC_API_KEY??'').trim(),
     AI_PROJECT_MONTH_BUDGET_USD: month,
     AI_PROJECT_DAY_BUDGET_USD: day,
     OTP_PROVIDER: mockProvider(config, 'OTP_PROVIDER'),

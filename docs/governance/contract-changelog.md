@@ -1,5 +1,55 @@
 # Contract changelog
 
+## CCR-016 — explanations briefings and meal photos, 2026-12-08
+
+- Project owner authorizes all three features across Backend and Android (D-047).
+- Optional signed insight selection, consent-scoped current manual body snapshot
+  and server-computed comparison facts; daily/weekly compact briefing and metric
+  explanation in the existing chat bubble.
+- Explicit per-request food-image policy, bounded metadata-free inline JPEG,
+  strict editable suggestions, private USDA lookup and confirmed queued journal
+  saves. Model never writes source data or supplies authoritative kcal.
+- Existing endpoints/modes/consent purposes/units and food DTOs remain supported.
+  No migration, new dependency or increased AI budget. New endpoint/error/options,
+  OpenAPI, mock provider and fixtures accompany the change.
+
+## CCR-015 — approved manual current body source, 2026-12-08
+
+- Both Backend and Android explicitly approved by the user.
+- Current body cards share one latest USER_INPUT record independently of the
+  analysis window; period means/history remain separate and clearly labeled.
+- Android visibly replaces only the BODY_METRICS default with manual selection;
+  imported history remains available and other sources are unchanged.
+- Existing API/schema/calculators/consent rules remain compatible. No data
+  migration, deletion, copying imported values into manual history or dependency.
+- Shared contract, source fixture and manual-versus-mean integration coverage
+  accompany the Android change. Verification is tracked in CCR-015.
+
+## CCR-014 Last confirmed display summaries — approved 2026-12-08
+
+- Both Backend and Android explicitly approved by the user after reviewing CCR-014.
+- Optional nullable `lastKnownSummary` on analytics series uses the existing bucket
+  shape, confirmed source coverage and exact server calculators.
+- Android retains values for an unchanged authenticated selection and displays
+  “Lần cập nhật gần nhất: …” at the confirmed observedTo cutoff.
+- Existing current-window summaries, null/PARTIAL rules, goal progress, report/AI
+  facts, source ownership, schemas in storage and dependencies remain unchanged.
+- No migration, external AI request or production rollout is authorized here.
+
+## CCR-013 System-wide health data — approved 2026-12-08
+
+- Both owners' package authorization recorded in D-045, CCR-013, ADR-014 and DB-INT-001.
+- Five authenticated federated history/options reads under `/health-data`; nine
+  typed row kinds keep source/time/unit precision and link to their owning resource.
+- Eight additive source-aware alert operations under `/health-data`; old v1 routes,
+  DTOs and manual behavior remain. HC heart-rate rules start disabled and use INFO
+  personal thresholds, exact immutable sample evidence and durable bounded scans.
+- New 422 `HEALTH_DATA_SOURCE_UNAVAILABLE` is confined to these new operations.
+- Android shares account-scoped source/date preferences across history, Today,
+  profile observations, goals, Analytics, Reports and consent-bound AI preview.
+- No extra dependency, OS permission, clinical default, provider budget change or
+  two-way write. Verification and device acceptance are recorded separately.
+
 ## CCR-011 AI Assistant — approved 2026-12-05
 
 - Both owners approved the full CCR-011 / DB-P9-001 / ADR-012 / DR-003 package,

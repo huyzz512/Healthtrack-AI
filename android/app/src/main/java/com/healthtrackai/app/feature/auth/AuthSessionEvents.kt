@@ -5,6 +5,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 sealed interface AuthSessionEvent {
     data object NeedsSignIn : AuthSessionEvent
@@ -16,8 +17,11 @@ sealed interface AuthSessionEvent {
 class AuthSessionEventBus @Inject constructor() {
     private val _latestEvent = MutableStateFlow<AuthSessionEvent?>(null)
     val latestEvent: StateFlow<AuthSessionEvent?> = _latestEvent.asStateFlow()
+    private val _sessionRevision=MutableStateFlow(0L)
+    val sessionRevision:StateFlow<Long> = _sessionRevision.asStateFlow()
 
     fun publish(event: AuthSessionEvent) {
+        _sessionRevision.update { it + 1 }
         _latestEvent.value = event
     }
 }

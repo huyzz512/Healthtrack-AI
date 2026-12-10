@@ -519,6 +519,11 @@ model SmartAlert {
   ruleRevision           Int?
   sourceId               String?                 @db.Uuid
   sourceVersion          Int?
+  sourceKind             String?                 @db.VarChar(20)
+  connectionId           String?                 @db.Uuid
+  sourceApp              String?                 @db.VarChar(255)
+  sampleKey              String?                 @db.VarChar(64)
+  measuredAtNs           Decimal?                @db.Decimal(30, 0)
   metric                 String?                 @db.VarChar(40)
   evaluatedAt            DateTime?               @db.Timestamptz(6)
   lastObservedAt         DateTime?               @db.Timestamptz(6)
@@ -550,12 +555,17 @@ model SmartAlert {
 }
 
 model SmartAlertRule {
+  sourceConnection     HealthSyncConnection?    @relation("AlertRuleConnection", fields: [connectionId, userId], references: [id, userId], onDelete: Restrict)
   user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   revisions            SmartAlertRuleRevision[]
   cooldowns            SmartAlertCooldown[]
   id                   String                   @id @db.Uuid
   userId               String                   @db.Uuid
   metric               String                   @db.VarChar(40)
+  sourceType           String                   @default("USER_INPUT") @db.VarChar(20)
+  connectionId         String?                  @db.Uuid
+  sourceApp            String?                  @db.VarChar(255)
+  sourceScopeKey       String                   @default("manual") @db.VarChar(64)
   lower                Decimal?                 @db.Decimal(8, 2)
   upper                Decimal?                 @db.Decimal(8, 2)
   enabled              Boolean                  @default(false)
@@ -609,32 +619,59 @@ model SmartAlertEvaluation {
   ruleVersion   Int
   sourceId      String                 @db.Uuid
   sourceVersion Int
+  sourceKind    String                 @default("MANUAL_VITAL") @db.VarChar(20)
+  sampleKey     String                 @default("") @db.VarChar(64)
   outcome       String                 @db.VarChar(30)
   alertId       String?                @db.Uuid
   evaluatedAt   DateTime               @db.Timestamptz(6)
 
-  @@unique([userId, ruleId, ruleVersion, sourceId, sourceVersion], map: "smart_alert_evaluation_identity")
+  @@unique([userId, ruleId, ruleVersion, sourceKind, sourceId, sourceVersion, sampleKey], map: "smart_alert_evaluation_identity")
   @@map("smart_alert_evaluations")
 }
 
 model SmartAlertSourceChange {
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  id            String    @id @db.Uuid
-  userId        String    @db.Uuid
-  sourceId      String    @db.Uuid
-  sourceVersion Int
-  changeType    String    @db.VarChar(10)
-  occurredAt    DateTime  @db.Timestamptz(6)
-  status        String    @default("PENDING") @db.VarChar(10)
-  attempts      Int       @default(0)
-  leaseToken    String?   @db.Uuid
-  leaseUntil    DateTime? @db.Timestamptz(6)
-  completedAt   DateTime? @db.Timestamptz(6)
-  errorCode     String?   @db.VarChar(40)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String    @id @db.Uuid
+  userId          String    @db.Uuid
+  sourceId        String    @db.Uuid
+  sourceVersion   Int
+  sourceKind      String    @default("MANUAL_VITAL") @db.VarChar(20)
+  nextSampleIndex Int       @default(0)
+  changeType      String    @db.VarChar(10)
+  occurredAt      DateTime  @db.Timestamptz(6)
+  status          String    @default("PENDING") @db.VarChar(10)
+  attempts        Int       @default(0)
+  leaseToken      String?   @db.Uuid
+  leaseUntil      DateTime? @db.Timestamptz(6)
+  completedAt     DateTime? @db.Timestamptz(6)
+  errorCode       String?   @db.VarChar(40)
 
-  @@unique([userId, sourceId, sourceVersion])
+  @@unique([userId, sourceKind, sourceId, sourceVersion], map: "smart_alert_source_identity")
   @@index([status, leaseUntil, occurredAt])
   @@map("smart_alert_source_changes")
+}
+
+model SmartAlertHCScan {
+  id            String                   @id @db.Uuid
+  userId        String                   @db.Uuid
+  connectionId  String                   @db.Uuid
+  streamId      String                   @db.Uuid
+  snapshotId    String                   @db.Uuid
+  recordType    String                   @default("HEART_RATE") @db.VarChar(20)
+  afterRecordId String?                  @db.Uuid
+  status        String                   @default("PENDING") @db.VarChar(20)
+  attempts      Int                      @default(0)
+  leaseToken    String?                  @db.Uuid
+  leaseUntil    DateTime?                @db.Timestamptz(6)
+  completedAt   DateTime?                @db.Timestamptz(6)
+  errorCode     String?                  @db.VarChar(40)
+  createdAt     DateTime                 @db.Timestamptz(6)
+  stream        HealthSyncStream         @relation(fields: [streamId, userId, connectionId, recordType], references: [id, userId, connectionId, recordType], onDelete: Restrict)
+  snapshot      HealthSyncReconciliation @relation(fields: [snapshotId, streamId, userId, connectionId, recordType], references: [id, streamId, userId, connectionId, recordType], onDelete: Restrict)
+
+  @@unique([userId, snapshotId])
+  @@index([status, leaseUntil, createdAt])
+  @@map("smart_alert_hc_scans")
 }
 
 model SmartAlertMutation {
@@ -733,6 +770,7 @@ model HealthSyncRecord {
 }
 
 model HealthSyncConnection {
+  alertRules           SmartAlertRule[]         @relation("AlertRuleConnection")
   id                   String                   @id @default(uuid()) @db.Uuid
   userId               String                   @db.Uuid
   installationId       String                   @db.Uuid
@@ -771,6 +809,8 @@ model HealthSyncConsentEvent {
 }
 
 model HealthSyncStream {
+  alertScans              SmartAlertHCScan[]
+  lastCompletedSnapshotId String?                    @db.Uuid
   id                      String                     @id @default(uuid()) @db.Uuid
   userId                  String                     @db.Uuid
   connectionId            String                     @db.Uuid
@@ -847,6 +887,7 @@ model HealthSyncImportedRecord {
 }
 
 model HealthSyncReconciliation {
+  alertScans             SmartAlertHCScan[]
   id                     String                     @id @default(uuid()) @db.Uuid
   userId                 String                     @db.Uuid
   connectionId           String                     @db.Uuid

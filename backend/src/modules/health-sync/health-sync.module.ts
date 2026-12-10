@@ -6,8 +6,9 @@ import { HealthSyncApplicationService } from './health-sync.service.js';
 import { HealthSyncClock, HealthSyncRepository } from './health-sync.port.js';
 import { PrismaHealthSyncRepository } from './prisma-health-sync.repository.js';
 import { HealthSyncThrottleGuard } from './health-sync.guard.js';
+import { AlertsCoreModule } from '../smart-alerts/alerts-core.module.js';
 
-@Module({ imports: [AuthModule], controllers: [HealthSyncController],
+@Module({ imports: [AuthModule,AlertsCoreModule], controllers: [HealthSyncController],
   providers: [HealthSyncApplicationService, HealthSyncClock, PrivateResourceGuard, HealthSyncThrottleGuard,
     { provide: HealthSyncRepository, useClass: PrismaHealthSyncRepository }],
   exports: [HealthSyncApplicationService],

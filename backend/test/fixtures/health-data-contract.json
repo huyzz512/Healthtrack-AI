@@ -1,0 +1,16 @@
+{
+  "approval": "CCR-013 / ADR-014 / DB-INT-001, 2026-12-08",
+  "operations": [
+    ["health-data/options","get"], ["health-data/body-metrics","get"],
+    ["health-data/vital-signs","get"], ["health-data/activity","get"], ["health-data/sleep","get"],
+    ["health-data/smart-alerts/options","get"], ["health-data/smart-alert-rules","post"],
+    ["health-data/smart-alert-rules","get"], ["health-data/smart-alert-rules/{id}","patch"],
+    ["health-data/smart-alert-rules/{id}","delete"], ["health-data/smart-alerts","get"],
+    ["health-data/smart-alerts/{id}","get"], ["health-data/smart-alerts/{id}","patch"]
+  ],
+  "kinds": ["BODY_METRIC","VITAL_SIGN","WORKOUT","HC_WEIGHT","HC_HEIGHT","HC_HEART_RATE","HC_STEPS","HC_SLEEP","HC_EXERCISE"],
+  "rowFields": ["id","kind","source","event","observedAt","summary","editable","version","dataState","detailPath"],
+  "newErrors": ["HEALTH_DATA_SOURCE_UNAVAILABLE"],
+  "hcPolicy": "personal-threshold-info-hc-v2",
+  "weight": {"id":"13000000-0000-4000-8000-000000000001","kind":"HC_WEIGHT","source":{"sourceType":"HEALTH_CONNECT","connectionId":"13000000-0000-4000-8000-000000000002","sourceApp":"example.synthetic.healthsource","sourceDeviceType":null},"event":{"time":"2026-12-01T00:00:00.123456789Z","startTime":null,"endTime":null},"observedAt":"2026-12-01T00:00:00.123456789Z","summary":{"weightKg":65.125},"editable":false,"version":1,"dataState":"VALID","detailPath":"/api/v1/health-sync/records/13000000-0000-4000-8000-000000000001"}
+}

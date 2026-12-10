@@ -3,6 +3,8 @@ package com.healthtrackai.app.feature.vitals
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -25,11 +27,13 @@ fun VitalsRoute(onBack: () -> Unit) {
     }
     val viewModel: VitalSignsViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var historyRefresh by remember {mutableIntStateOf(0)}
 
     VitalsScreen(
+        federatedHistory = { com.healthtrackai.app.feature.healthdata.HealthSelectionPanel(listOf("VITAL_SIGNS"), "vital-signs", "VITAL_SIGNS", viewModel::openResource, state.statusMessage to historyRefresh) },
         state = state,
         onBack = onBack,
-        onRefresh = viewModel::refresh,
+        onRefresh = {viewModel.refresh();historyRefresh++},
         onLoadMore = viewModel::loadMore,
         onSelectMetric = viewModel::selectMetric,
         onSelectSource = viewModel::selectSource,

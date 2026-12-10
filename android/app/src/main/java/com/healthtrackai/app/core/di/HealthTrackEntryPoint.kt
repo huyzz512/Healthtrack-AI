@@ -53,6 +53,8 @@ interface HealthTrackEntryPoint {
     fun journalPendingStore(): JournalPendingStore
     fun healthConnectSnapshotReader(): AndroidHealthConnectSnapshotReader
     fun healthSyncRepository(): HealthSyncRepository
+    fun healthDataRepository(): com.healthtrackai.app.feature.healthdata.HealthDataRepository
+    fun healthDataContext(): com.healthtrackai.app.feature.healthdata.HealthDataContext
     fun json(): Json
 }
 

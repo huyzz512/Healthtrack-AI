@@ -20,7 +20,7 @@ enum class FoundationFeature(
     Analytics("analytics", "Phân tích", "Xem thống kê sức khỏe theo thời gian."),
     Reports("reports", "Báo cáo", "Yêu cầu và xem báo cáo sức khỏe."),
     SmartAlerts("smart-alerts", "Cảnh báo theo dõi", "Theo dõi ngưỡng cá nhân do bạn cấu hình."),
-    Sleep("sleep", "Giấc ngủ", "Theo dõi thời lượng và chất lượng giấc ngủ."),
+    Sleep("sleep", "Giấc ngủ", "Xem phiên ngủ được đồng bộ từ Health Connect."),
     Account("account", "Tài khoản", "Đăng nhập và quản lý thông tin tài khoản."),
     ;
 

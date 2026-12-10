@@ -6,7 +6,7 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 
 test('alert ticks coalesce and shutdown waits for an in-flight evaluation', async () => {
   const gate = deferred(); let claimed = false, evaluations = 0;
-  const repository = { async expiringOwners() { return []; }, async claim() { if (claimed) return null; claimed = true; return {}; } };
+  const repository = { async expiringOwners() { return []; }, async claimScan() {return null;}, async claim() { if (claimed) return null; claimed = true; return {}; } };
   const worker = new AlertsWorker(repository, { async evaluate() { evaluations++; await gate.promise; } }, clock);
   const first = worker.runOnce(); expect(worker.runOnce()).toBe(first);
   let stopped = false; const stop = worker.onModuleDestroy().then(() => { stopped = true; });
@@ -15,7 +15,7 @@ test('alert ticks coalesce and shutdown waits for an in-flight evaluation', asyn
 });
 test('database failure does not permanently wedge the alert worker', async () => {
   let calls = 0;
-  const worker = new AlertsWorker({ async expiringOwners() { if (++calls === 1) throw new Error('synthetic db outage'); return []; }, async claim() { return null; } }, {}, clock);
+  const worker = new AlertsWorker({ async expiringOwners() { if (++calls === 1) throw new Error('synthetic db outage'); return []; }, async claimScan() {return null;}, async claim() { return null; } }, {}, clock);
   await expect(worker.runOnce()).rejects.toThrow('synthetic db outage'); expect(await worker.runOnce()).toBe(0);
   await worker.onModuleDestroy();
 });

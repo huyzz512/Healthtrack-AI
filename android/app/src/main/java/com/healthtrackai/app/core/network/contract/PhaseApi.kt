@@ -13,10 +13,17 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 import retrofit2.http.Streaming
 
 /** Endpoints added by the approved Phase 6–10 contracts. */
 interface PhaseApi {
+    @GET("health-data/options") @RequiresAuthentication
+    suspend fun healthDataOptions(): Response<ApiDataEnvelope<JsonObject>>
+    @GET("health-data/{category}") @RequiresAuthentication
+    suspend fun healthHistory(@Path("category") category: String, @QueryMap query: Map<String, String>): Response<ApiPageEnvelope<com.healthtrackai.app.feature.healthdata.HealthObservation>>
+    @GET("health-sync/records/{id}") @RequiresAuthentication
+    suspend fun importedRecord(@Path("id") id: String): Response<ApiDataEnvelope<JsonObject>>
     @GET("workouts") @RequiresAuthentication
     suspend fun workouts(@Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 50): Response<ApiPageEnvelope<JsonObject>>
     @POST("workouts") @RequiresAuthentication
@@ -77,6 +84,8 @@ interface PhaseApi {
     suspend fun createConversation(@Header("Idempotency-Key") key: String, @Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
     @POST("ai/turns") @RequiresAuthentication
     suspend fun sendAiTurn(@Header("Idempotency-Key") key: String, @Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
+    @POST("ai/food-reference/search") @RequiresAuthentication
+    suspend fun foodReferenceSearch(@Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
     @GET("ai/conversations") @RequiresAuthentication
     suspend fun conversations(@Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 50): Response<ApiPageEnvelope<JsonObject>>
     @GET("ai/conversations/{id}") @RequiresAuthentication

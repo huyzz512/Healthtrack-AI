@@ -20,21 +20,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,17 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.healthtrackai.app.core.presentation.FoundationFeature
-import com.healthtrackai.app.core.presentation.availability
 import com.healthtrackai.app.core.presentation.formatVietnameseInteger
-import com.healthtrackai.app.core.presentation.bouncyClick
 import com.healthtrackai.app.feature.nutrition.FoodEntryDto
 import com.healthtrackai.app.feature.nutrition.NutritionUiEvent
 import com.healthtrackai.app.feature.nutrition.NutritionUiState
@@ -65,19 +55,17 @@ import com.healthtrackai.app.feature.reminders.RemindersUiEvent
 import com.healthtrackai.app.feature.reminders.RemindersUiState
 import com.healthtrackai.app.feature.reminders.WaterIntakeDto
 import com.healthtrackai.app.ui.components.ConfettiCelebration
-import com.healthtrackai.app.ui.components.FeatureAvailabilityCard
 import com.healthtrackai.app.ui.components.HealthScreenHeader
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 
 private val Teal: Color
-    @Composable get() = MaterialTheme.colorScheme.primary
+@Composable get() = MaterialTheme.colorScheme.primary
 
 private sealed interface TodayTimelineItem {
     val key: String
@@ -98,10 +86,11 @@ private sealed interface TodayTimelineItem {
 fun TodayScreen(
     reminderState: RemindersUiState,
     onReminderEvent: (RemindersUiEvent) -> Unit,
-    nutritionState: NutritionUiState = NutritionUiState(),
-    onNutritionEvent: (NutritionUiEvent) -> Unit = {},
-    onOpenNutrition: () -> Unit = {},
     modifier: Modifier = Modifier,
+    nutritionState: NutritionUiState = NutritionUiState(),
+    onNutritionEvent: (NutritionUiEvent) -> Unit = { },
+    onOpenNutrition: (LocalDate) -> Unit = { },
+    onOpenAnalytics: () -> Unit = { },
 ) {
     val todayState = produceState(initialValue = LocalDate.now()) {
         while (true) {
@@ -115,19 +104,26 @@ fun TodayScreen(
     val selectedDate = if (followsToday) today else {
         runCatching { LocalDate.parse(selectedDateText) }.getOrDefault(today)
     }
-    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var celebrationActive by remember { mutableStateOf(false) }
     var previousWaterTotal by remember { mutableStateOf<Long?>(null) }
     var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
-    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val context = LocalContext.current
+    val refresh = {
+        onReminderEvent(RemindersUiEvent.Refresh(selectedDate))
+        onNutritionEvent(NutritionUiEvent.Refresh(selectedDate))
+    }
+    val selectDate: (LocalDate) -> Unit = {
+        selectedDateText = it.toString()
+        followsToday = it == today
+    }
     val waterTotal = reminderState.waterSummary?.totalAmountMl
     val waterGoal = reminderState.waterSummary?.targetAmountMl
     val timelineItems = remember(reminderState.waterIntakes, nutritionState.entries) {
         (reminderState.waterIntakes.map(TodayTimelineItem::Water) +
             nutritionState.entries.map(TodayTimelineItem::Food))
-            .sortedByDescending { parseInstantOrEpoch(it.consumedAt) }
+        .sortedByDescending { parseInstantOrEpoch(it.consumedAt) }
     }
 
     LaunchedEffect(selectedDate) {
@@ -167,45 +163,75 @@ fun TodayScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                HealthScreenHeader("Hôm nay", "Nhật ký được đồng bộ từ máy chủ")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HealthScreenHeader(if (selectedDate == today) "Hôm nay" else "Nhật ký", "Nước uống và bữa ăn của bạn", Modifier.weight(1f))
+                    IconButton(onClick = refresh, enabled = !reminderState.isLoading && !nutritionState.isLoading) { Icon(Icons.Rounded.Refresh, "Làm mới nhật ký") }
+                }
             }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            weekOffset -= 1
-                        },
-                        modifier = Modifier.height(48.dp).semantics { contentDescription = "Tuần trước" },
-                    ) { Text(if (largeText) "‹" else "Tuần trước") }
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            weekOffset += 1
-                        },
-                        modifier = Modifier.height(48.dp).semantics { contentDescription = "Tuần sau" },
-                    ) { Text(if (largeText) "›" else "Tuần sau") }
+                OutlinedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectDate(selectedDate.minusDays(1)) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Ngày trước") }
+                        TextButton(
+                            onClick = {
+                                android.app.DatePickerDialog(
+                                    context,
+                                    { _, year, month, day -> selectDate(LocalDate.of(year, month + 1, day)) },
+                                    selectedDate.year,
+                                    selectedDate.monthValue - 1,
+                                    selectedDate.dayOfMonth
+                                ).show()
+                            },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Chọn ngày nhật ký" }
+                        ) {
+                            Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))
+                            Text(
+                                selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                                modifier = Modifier.padding(start = 8.dp),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        IconButton(onClick = { selectDate(selectedDate.plusDays(1)) }) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Ngày sau") }
+                    }
                 }
-                WeekCalendarStrip(
-                    today = today,
-                    weekOffset = weekOffset,
-                    selectedDate = selectedDate,
-                    onSelect = {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        selectedDateText = it.toString()
-                        followsToday = it == today
-                    },
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        selectedDate.format(
+                            DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("vi")),
+                        ).replaceFirstChar { it.uppercase() },
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selectedDate != today) TextButton(onClick = { selectDate(today) }) { Text("Về hôm nay") }
+                }
+            }
+            if (reminderState.isLoading || nutritionState.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (reminderState.isOffline || nutritionState.isOffline || reminderState.errorMessage != null || nutritionState.errorMessage != null) item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(
+                            if (reminderState.isOffline || nutritionState.isOffline) "Đang ngoại tuyến" else "Một số dữ liệu chưa cập nhật",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text("Các bản ghi đang có vẫn được hiển thị. Kết nối lại để cập nhật nhật ký.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = refresh) { Text("Thử lại") }
+                    }
+                }
+            }
+            if (reminderState.pendingOperations + nutritionState.pendingCreates > 0) item {
+                Text(
+                    "Có bản ghi đang chờ đồng bộ. Tổng sẽ cập nhật khi máy chủ xác nhận.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item {
+            if (selectedDate.isAfter(today)) item {
                 Text(
-                    selectedDate.format(
-                        DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("vi")),
-                    ).replaceFirstChar { it.uppercase() },
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    "Bạn đang xem ngày tương lai. Hãy chọn hôm nay hoặc một ngày trước đó để ghi nhật ký.",
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
             item {
@@ -219,11 +245,9 @@ fun TodayScreen(
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         onReminderEvent(RemindersUiEvent.AddWater(250, selectedDate))
                     },
-                    onOpenNutrition = onOpenNutrition,
+                    onOpenNutrition = { onOpenNutrition(selectedDate) },
+                    canAddFood = !selectedDate.isAfter(today),
                 )
-            }
-            FoundationFeature.Activity.availability()?.let { activityAvailability ->
-                item { FeatureAvailabilityCard(activityAvailability) }
             }
             item {
                 Row(
@@ -232,7 +256,7 @@ fun TodayScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Dòng thời gian",
+                        "Nhật ký trong ngày",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -249,9 +273,9 @@ fun TodayScreen(
                     Text(
                         when {
                             reminderState.isLoading || nutritionState.isLoading ->
-                                "Đang tải nhật ký từ máy chủ…"
+                            "Đang tải nhật ký từ máy chủ…"
                             reminderState.isOffline || nutritionState.isOffline ->
-                                "Ngoại tuyến; chưa thể xác nhận nhật ký của ngày này."
+                            "Ngoại tuyến; chưa thể xác nhận nhật ký của ngày này."
                             else -> "Chưa có bản ghi nước hoặc bữa ăn trong ngày này."
                         },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -282,13 +306,24 @@ fun TodayScreen(
                 }
             }
             item {
-                Text(
-                    "Chỉ số không có dữ liệu máy chủ sẽ không được ước tính hoặc hiển thị dưới dạng số liệu thật.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    lineHeight = 18.sp,
-                )
+                OutlinedCard(onClick = onOpenAnalytics, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Insights, null, tint = Teal)
+                        Column(Modifier.weight(1f)) {
+                            Text("Phân tích sức khỏe", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Xem vận động, giấc ngủ và số đo theo khoảng ngày đã chọn.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Mở phân tích sức khỏe")
+                    }
+                }
             }
         }
         if (celebrationActive) {
@@ -307,6 +342,7 @@ private fun NutritionAndWaterSummaryCard(
     canAddWater: Boolean,
     onAddWater: () -> Unit,
     onOpenNutrition: () -> Unit,
+    canAddFood: Boolean,
 ) {
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -317,35 +353,39 @@ private fun NutritionAndWaterSummaryCard(
             Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Dinh dưỡng & Nước uống", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Tổng quan trong ngày", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, modifier = Modifier.size(22.dp))
+                Icon(
+                    Icons.Rounded.WaterDrop,
+                    contentDescription = null,
+                    tint = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
+                    modifier = Modifier.size(22.dp)
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Nước uống", fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
                             waterTotal != null && waterGoal != null ->
-                                "${formatWaterVolume(waterTotal)} / ${formatVietnameseInteger(waterGoal)} ml"
-                            waterTotal != null -> "${formatWaterVolume(waterTotal)} ml · máy chủ"
-                            reminderState.isLoading -> "Đang tải từ máy chủ…"
-                            reminderState.isOffline -> "Ngoại tuyến · chưa xác nhận tổng"
-                            else -> "Chưa tải tổng từ máy chủ"
+                            "${formatWaterVolume(waterTotal)} / ${formatVietnameseInteger(waterGoal)} ml"
+                            waterTotal != null -> "${formatWaterVolume(waterTotal)} ml"
+                            reminderState.isLoading -> "Đang cập nhật…"
+                            reminderState.isOffline -> "Chưa có tổng đã xác nhận"
+                            else -> "Chưa có tổng nước uống"
                         },
-                        fontSize = 12.sp,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 androidx.compose.material3.TextButton(
                     onClick = onAddWater,
                     enabled = !reminderState.isSaving && canAddWater,
                 ) {
-                    Text(if (canAddWater) "+250 ml" else "Không ghi ngày tương lai")
+                    Text("Ghi 250 ml")
                 }
             }
             if (waterTotal != null && waterGoal != null && waterGoal > 0) {
@@ -363,6 +403,11 @@ private fun NutritionAndWaterSummaryCard(
                     color = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
                     trackColor = com.healthtrackai.app.ui.theme.HealthPalette.NutritionTrack,
                 )
+                Text(
+                    if (waterTotal >= waterGoal) "Đã đạt mục tiêu nước bạn thiết lập." else "Còn ${formatWaterVolume(waterGoal.toLong() - waterTotal)} ml để đạt mục tiêu đã đặt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Row(
@@ -377,17 +422,18 @@ private fun NutritionAndWaterSummaryCard(
                     modifier = Modifier.size(22.dp),
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Năng lượng đã ghi", fontWeight = FontWeight.SemiBold)
+                    Text("Bữa ăn", fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
                             nutritionState.summary != null ->
-                                "${formatFoodDecimal(nutritionState.summary.totalCaloriesKcal)} kcal · ${nutritionState.summary.entryCount} bữa"
-                            nutritionState.isLoading -> "Đang tải từ máy chủ…"
-                            nutritionState.isOffline -> "Ngoại tuyến · chưa xác nhận tổng"
+                            "${formatFoodDecimal(nutritionState.summary.totalCaloriesKcal)} kcal"
+                            nutritionState.isLoading -> "Đang cập nhật…"
+                            nutritionState.isOffline -> "Chưa có tổng đã xác nhận"
                             nutritionState.errorMessage != null -> nutritionState.errorMessage
-                            else -> "Chưa tải tổng từ máy chủ"
+                            else -> "Chưa ghi bữa ăn"
                         },
-                        fontSize = 12.sp,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (nutritionState.errorMessage != null && nutritionState.summary == null) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -396,54 +442,24 @@ private fun NutritionAndWaterSummaryCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    nutritionState.summary?.let {
+                        Text(
+                            "${it.entryCount} món đã ghi",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                androidx.compose.material3.TextButton(onClick = onOpenNutrition) {
+                androidx.compose.material3.TextButton(onClick = onOpenNutrition, enabled = canAddFood) {
                     Text("Ghi bữa ăn")
                 }
             }
             Text(
-                "Bước chân chưa được đồng bộ. Năng lượng hiển thị theo tổng kcal bạn đã nhập.",
+                "Năng lượng được tính từ những món bạn đã ghi, chưa bao gồm các bữa chưa nhập.",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 18.sp,
             )
-        }
-    }
-}
-
-@Composable
-private fun WeekCalendarStrip(
-    today: LocalDate,
-    weekOffset: Int,
-    selectedDate: LocalDate,
-    onSelect: (LocalDate) -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        (0L..6L).map { today.minusDays(6L).plusDays(weekOffset * 7L + it) }.forEach { date ->
-            val selected = date == selectedDate
-            androidx.compose.material3.Surface(
-                modifier = Modifier.weight(1f).bouncyClick { onSelect(date) },
-                shape = RoundedCornerShape(18.dp),
-                color = if (selected) Teal else MaterialTheme.colorScheme.surface,
-                border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
-                    Modifier.padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("vi")).take(2),
-                        fontSize = 10.sp,
-                        color = if (selected) Color.White.copy(.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        date.dayOfMonth.toString(),
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
         }
     }
 }
@@ -484,15 +500,15 @@ private fun TimelineRow(
 }
 
 private fun parseInstantOrEpoch(value: String): Instant =
-    runCatching { Instant.parse(value) }.getOrDefault(Instant.EPOCH)
+runCatching { Instant.parse(value) }.getOrDefault(Instant.EPOCH)
 
 private fun formatIntakeTime(consumedAt: String): String = try {
     Instant.parse(consumedAt)
-        .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("HH:mm"))
+    .atZone(ZoneId.systemDefault())
+    .format(DateTimeFormatter.ofPattern("HH:mm"))
 } catch (_: DateTimeParseException) {
     "—"
 }
 
 private fun formatWaterVolume(value: Long): String =
-    java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(value)
+java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(value)

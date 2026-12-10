@@ -1,0 +1,1043 @@
+{
+  "datasetId": "hc-demo-2026-12-08",
+  "synthetic": true,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "sourceApp": "androidx.health.connect.client.devtool",
+  "description": "Technical demo fixtures only; no clinical labels or medical thresholds. Sleep stages are intentionally absent, not inferred.",
+  "records": [
+    {
+      "key": "weight-2026-12-01",
+      "recordType": "WEIGHT",
+      "date": "2026-12-01",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65400"
+      },
+      "expectedPayload": {
+        "time": "2026-12-01T00:00:00.000000000Z",
+        "weightKg": 65.4
+      },
+      "observedPayload": {
+        "time": "2026-11-30T00:00:54.621000000Z",
+        "weightKg": 65.4
+      }
+    },
+    {
+      "key": "height-2026-12-01",
+      "recordType": "HEIGHT",
+      "date": "2026-12-01",
+      "fields": {
+        "time": "07:05",
+        "heightMeters": "1.715"
+      },
+      "expectedPayload": {
+        "time": "2026-12-01T00:05:00.000000000Z",
+        "heightCm": 171.5
+      },
+      "observedPayload": {
+        "time": "2026-11-30T00:05:31.539000000Z",
+        "heightCm": 171.5
+      }
+    },
+    {
+      "key": "steps-2026-12-01",
+      "recordType": "STEPS",
+      "date": "2026-12-01",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 4500
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-01T01:00:00.000000000Z",
+        "endTime": "2026-12-01T13:00:00.000000000Z",
+        "count": 4500
+      },
+      "observedPayload": {
+        "count": 4500,
+        "endTime": "2026-12-01T13:00:46.358000000Z",
+        "startTime": "2026-12-01T01:00:46.358000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-01",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-01",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 72,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-01T01:00:00.000000000Z",
+        "endTime": "2026-12-01T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 57,
+        "bpmMaximum": 86,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-08T00:42:33.580000000Z",
+        "samples": [
+          {
+            "bpm": 79,
+            "time": "2026-12-08T00:27:33.580000000Z"
+          },
+          {
+            "bpm": 65,
+            "time": "2026-12-08T00:29:12.580000000Z"
+          },
+          {
+            "bpm": 57,
+            "time": "2026-12-08T00:30:51.580000000Z"
+          },
+          {
+            "bpm": 80,
+            "time": "2026-12-08T00:32:30.580000000Z"
+          },
+          {
+            "bpm": 84,
+            "time": "2026-12-08T00:34:09.580000000Z"
+          },
+          {
+            "bpm": 81,
+            "time": "2026-12-08T00:35:48.580000000Z"
+          },
+          {
+            "bpm": 76,
+            "time": "2026-12-08T00:37:27.580000000Z"
+          },
+          {
+            "bpm": 82,
+            "time": "2026-12-08T00:39:06.580000000Z"
+          },
+          {
+            "bpm": 84,
+            "time": "2026-12-08T00:40:45.580000000Z"
+          },
+          {
+            "bpm": 64,
+            "time": "2026-12-08T00:42:24.580000000Z"
+          }
+        ],
+        "startTime": "2026-12-08T00:27:33.580000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-01",
+      "recordType": "SLEEP",
+      "date": "2026-12-01",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-11-30T17:15:00.000000000Z",
+        "endTime": "2026-12-01T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-01T00:15:34.895000000Z",
+        "startTime": "2026-11-30T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-01",
+      "recordType": "EXERCISE",
+      "date": "2026-12-01",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-01T11:00:00.000000000Z",
+        "endTime": "2026-12-01T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-01T11:30:14.671000000Z",
+        "startTime": "2026-12-01T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-02",
+      "recordType": "WEIGHT",
+      "date": "2026-12-02",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65350"
+      },
+      "expectedPayload": {
+        "time": "2026-12-02T00:00:00.000000000Z",
+        "weightKg": 65.35
+      },
+      "observedPayload": {
+        "time": "2026-12-01T00:00:33.849000000Z",
+        "weightKg": 65.35
+      }
+    },
+    {
+      "key": "steps-2026-12-02",
+      "recordType": "STEPS",
+      "date": "2026-12-02",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 6200
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-02T01:00:00.000000000Z",
+        "endTime": "2026-12-02T13:00:00.000000000Z",
+        "count": 6200
+      },
+      "observedPayload": {
+        "count": 6200,
+        "endTime": "2026-12-02T13:00:53.916000000Z",
+        "startTime": "2026-12-02T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-02",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-02",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 71,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-02T01:00:00.000000000Z",
+        "endTime": "2026-12-02T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 56,
+        "bpmMaximum": 85,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-02T01:15:33.187000000Z",
+        "samples": [
+          {
+            "bpm": 67,
+            "time": "2026-12-02T01:00:33.187000000Z"
+          },
+          {
+            "bpm": 66,
+            "time": "2026-12-02T01:02:12.187000000Z"
+          },
+          {
+            "bpm": 81,
+            "time": "2026-12-02T01:03:51.187000000Z"
+          },
+          {
+            "bpm": 67,
+            "time": "2026-12-02T01:05:30.187000000Z"
+          },
+          {
+            "bpm": 72,
+            "time": "2026-12-02T01:07:09.187000000Z"
+          },
+          {
+            "bpm": 66,
+            "time": "2026-12-02T01:08:48.187000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-02T01:10:27.187000000Z"
+          },
+          {
+            "bpm": 66,
+            "time": "2026-12-02T01:12:06.187000000Z"
+          },
+          {
+            "bpm": 58,
+            "time": "2026-12-02T01:13:45.187000000Z"
+          },
+          {
+            "bpm": 72,
+            "time": "2026-12-02T01:15:24.187000000Z"
+          }
+        ],
+        "startTime": "2026-12-02T01:00:33.187000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-02",
+      "recordType": "SLEEP",
+      "date": "2026-12-02",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-01T17:15:00.000000000Z",
+        "endTime": "2026-12-02T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-02T00:15:34.895000000Z",
+        "startTime": "2026-12-01T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-02",
+      "recordType": "EXERCISE",
+      "date": "2026-12-02",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-02T11:00:00.000000000Z",
+        "endTime": "2026-12-02T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-02T11:30:14.671000000Z",
+        "startTime": "2026-12-02T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-03",
+      "recordType": "WEIGHT",
+      "date": "2026-12-03",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65300"
+      },
+      "expectedPayload": {
+        "time": "2026-12-03T00:00:00.000000000Z",
+        "weightKg": 65.3
+      },
+      "observedPayload": {
+        "time": "2026-12-02T00:00:05.039000000Z",
+        "weightKg": 65.3
+      }
+    },
+    {
+      "key": "steps-2026-12-03",
+      "recordType": "STEPS",
+      "date": "2026-12-03",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 5100
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-03T01:00:00.000000000Z",
+        "endTime": "2026-12-03T13:00:00.000000000Z",
+        "count": 5100
+      },
+      "observedPayload": {
+        "count": 5100,
+        "endTime": "2026-12-03T13:00:53.916000000Z",
+        "startTime": "2026-12-03T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-03",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-03",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 74,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-03T01:00:00.000000000Z",
+        "endTime": "2026-12-03T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 59,
+        "bpmMaximum": 88,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-03T01:15:06.570000000Z",
+        "samples": [
+          {
+            "bpm": 83,
+            "time": "2026-12-03T01:00:06.570000000Z"
+          },
+          {
+            "bpm": 84,
+            "time": "2026-12-03T01:01:45.570000000Z"
+          },
+          {
+            "bpm": 68,
+            "time": "2026-12-03T01:03:24.570000000Z"
+          },
+          {
+            "bpm": 65,
+            "time": "2026-12-03T01:05:03.570000000Z"
+          },
+          {
+            "bpm": 86,
+            "time": "2026-12-03T01:06:42.570000000Z"
+          },
+          {
+            "bpm": 80,
+            "time": "2026-12-03T01:08:21.570000000Z"
+          },
+          {
+            "bpm": 85,
+            "time": "2026-12-03T01:10:00.570000000Z"
+          },
+          {
+            "bpm": 82,
+            "time": "2026-12-03T01:11:39.570000000Z"
+          },
+          {
+            "bpm": 87,
+            "time": "2026-12-03T01:13:18.570000000Z"
+          },
+          {
+            "bpm": 80,
+            "time": "2026-12-03T01:14:57.570000000Z"
+          }
+        ],
+        "startTime": "2026-12-03T01:00:06.570000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-03",
+      "recordType": "SLEEP",
+      "date": "2026-12-03",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-02T17:15:00.000000000Z",
+        "endTime": "2026-12-03T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-03T00:15:34.895000000Z",
+        "startTime": "2026-12-02T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-03",
+      "recordType": "EXERCISE",
+      "date": "2026-12-03",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-03T11:00:00.000000000Z",
+        "endTime": "2026-12-03T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-03T11:30:14.671000000Z",
+        "startTime": "2026-12-03T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-04",
+      "recordType": "WEIGHT",
+      "date": "2026-12-04",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65250"
+      },
+      "expectedPayload": {
+        "time": "2026-12-04T00:00:00.000000000Z",
+        "weightKg": 65.25
+      },
+      "observedPayload": {
+        "time": "2026-12-03T00:00:44.611000000Z",
+        "weightKg": 65.25
+      }
+    },
+    {
+      "key": "steps-2026-12-04",
+      "recordType": "STEPS",
+      "date": "2026-12-04",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 7800
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-04T01:00:00.000000000Z",
+        "endTime": "2026-12-04T13:00:00.000000000Z",
+        "count": 7800
+      },
+      "observedPayload": {
+        "count": 7800,
+        "endTime": "2026-12-04T13:00:53.916000000Z",
+        "startTime": "2026-12-04T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-04",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-04",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 70,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-04T01:00:00.000000000Z",
+        "endTime": "2026-12-04T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 56,
+        "bpmMaximum": 84,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-04T01:15:06.570000000Z",
+        "samples": [
+          {
+            "bpm": 57,
+            "time": "2026-12-04T01:00:06.570000000Z"
+          },
+          {
+            "bpm": 81,
+            "time": "2026-12-04T01:01:45.570000000Z"
+          },
+          {
+            "bpm": 71,
+            "time": "2026-12-04T01:03:24.570000000Z"
+          },
+          {
+            "bpm": 72,
+            "time": "2026-12-04T01:05:03.570000000Z"
+          },
+          {
+            "bpm": 72,
+            "time": "2026-12-04T01:06:42.570000000Z"
+          },
+          {
+            "bpm": 68,
+            "time": "2026-12-04T01:08:21.570000000Z"
+          },
+          {
+            "bpm": 78,
+            "time": "2026-12-04T01:10:00.570000000Z"
+          },
+          {
+            "bpm": 74,
+            "time": "2026-12-04T01:11:39.570000000Z"
+          },
+          {
+            "bpm": 60,
+            "time": "2026-12-04T01:13:18.570000000Z"
+          },
+          {
+            "bpm": 82,
+            "time": "2026-12-04T01:14:57.570000000Z"
+          }
+        ],
+        "startTime": "2026-12-04T01:00:06.570000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-04",
+      "recordType": "SLEEP",
+      "date": "2026-12-04",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-03T17:15:00.000000000Z",
+        "endTime": "2026-12-04T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-04T00:15:34.895000000Z",
+        "startTime": "2026-12-03T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-04",
+      "recordType": "EXERCISE",
+      "date": "2026-12-04",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-04T11:00:00.000000000Z",
+        "endTime": "2026-12-04T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-04T11:30:14.671000000Z",
+        "startTime": "2026-12-04T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-05",
+      "recordType": "WEIGHT",
+      "date": "2026-12-05",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65200"
+      },
+      "expectedPayload": {
+        "time": "2026-12-05T00:00:00.000000000Z",
+        "weightKg": 65.2
+      },
+      "observedPayload": {
+        "time": "2026-12-04T00:00:24.429000000Z",
+        "weightKg": 65.2
+      }
+    },
+    {
+      "key": "steps-2026-12-05",
+      "recordType": "STEPS",
+      "date": "2026-12-05",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 6900
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-05T01:00:00.000000000Z",
+        "endTime": "2026-12-05T13:00:00.000000000Z",
+        "count": 6900
+      },
+      "observedPayload": {
+        "count": 6900,
+        "endTime": "2026-12-05T13:00:53.916000000Z",
+        "startTime": "2026-12-05T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-05",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-05",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 73,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-05T01:00:00.000000000Z",
+        "endTime": "2026-12-05T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 58,
+        "bpmMaximum": 87,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-05T01:15:06.570000000Z",
+        "samples": [
+          {
+            "bpm": 72,
+            "time": "2026-12-05T01:00:06.570000000Z"
+          },
+          {
+            "bpm": 61,
+            "time": "2026-12-05T01:01:45.570000000Z"
+          },
+          {
+            "bpm": 60,
+            "time": "2026-12-05T01:03:24.570000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-05T01:05:03.570000000Z"
+          },
+          {
+            "bpm": 80,
+            "time": "2026-12-05T01:06:42.570000000Z"
+          },
+          {
+            "bpm": 63,
+            "time": "2026-12-05T01:08:21.570000000Z"
+          },
+          {
+            "bpm": 69,
+            "time": "2026-12-05T01:10:00.570000000Z"
+          },
+          {
+            "bpm": 69,
+            "time": "2026-12-05T01:11:39.570000000Z"
+          },
+          {
+            "bpm": 73,
+            "time": "2026-12-05T01:13:18.570000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-05T01:14:57.570000000Z"
+          }
+        ],
+        "startTime": "2026-12-05T01:00:06.570000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-05",
+      "recordType": "SLEEP",
+      "date": "2026-12-05",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-04T17:15:00.000000000Z",
+        "endTime": "2026-12-05T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-05T00:15:34.895000000Z",
+        "startTime": "2026-12-04T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-05",
+      "recordType": "EXERCISE",
+      "date": "2026-12-05",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-05T11:00:00.000000000Z",
+        "endTime": "2026-12-05T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-05T11:30:14.671000000Z",
+        "startTime": "2026-12-05T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-06",
+      "recordType": "WEIGHT",
+      "date": "2026-12-06",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65150"
+      },
+      "expectedPayload": {
+        "time": "2026-12-06T00:00:00.000000000Z",
+        "weightKg": 65.15
+      },
+      "observedPayload": {
+        "time": "2026-12-05T00:00:03.889000000Z",
+        "weightKg": 65.15
+      }
+    },
+    {
+      "key": "steps-2026-12-06",
+      "recordType": "STEPS",
+      "date": "2026-12-06",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 8400
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-06T01:00:00.000000000Z",
+        "endTime": "2026-12-06T13:00:00.000000000Z",
+        "count": 8400
+      },
+      "observedPayload": {
+        "count": 8400,
+        "endTime": "2026-12-06T13:00:53.916000000Z",
+        "startTime": "2026-12-06T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-06",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-06",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 69,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-06T01:00:00.000000000Z",
+        "endTime": "2026-12-06T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 55,
+        "bpmMaximum": 82,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-06T01:15:06.570000000Z",
+        "samples": [
+          {
+            "bpm": 80,
+            "time": "2026-12-06T01:00:06.570000000Z"
+          },
+          {
+            "bpm": 72,
+            "time": "2026-12-06T01:01:45.570000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-06T01:03:24.570000000Z"
+          },
+          {
+            "bpm": 60,
+            "time": "2026-12-06T01:05:03.570000000Z"
+          },
+          {
+            "bpm": 77,
+            "time": "2026-12-06T01:06:42.570000000Z"
+          },
+          {
+            "bpm": 73,
+            "time": "2026-12-06T01:08:21.570000000Z"
+          },
+          {
+            "bpm": 78,
+            "time": "2026-12-06T01:10:00.570000000Z"
+          },
+          {
+            "bpm": 73,
+            "time": "2026-12-06T01:11:39.570000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-06T01:13:18.570000000Z"
+          },
+          {
+            "bpm": 68,
+            "time": "2026-12-06T01:14:57.570000000Z"
+          }
+        ],
+        "startTime": "2026-12-06T01:00:06.570000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-06",
+      "recordType": "SLEEP",
+      "date": "2026-12-06",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-05T17:15:00.000000000Z",
+        "endTime": "2026-12-06T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-06T00:15:34.895000000Z",
+        "startTime": "2026-12-05T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-06",
+      "recordType": "EXERCISE",
+      "date": "2026-12-06",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-06T11:00:00.000000000Z",
+        "endTime": "2026-12-06T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-06T11:30:14.671000000Z",
+        "startTime": "2026-12-06T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    },
+    {
+      "key": "weight-2026-12-07",
+      "recordType": "WEIGHT",
+      "date": "2026-12-07",
+      "fields": {
+        "time": "07:00",
+        "weightGrams": "65125"
+      },
+      "expectedPayload": {
+        "time": "2026-12-07T00:00:00.000000000Z",
+        "weightKg": 65.125
+      },
+      "observedPayload": {
+        "time": "2026-12-06T00:00:43.500000000Z",
+        "weightKg": 65.125
+      }
+    },
+    {
+      "key": "steps-2026-12-07",
+      "recordType": "STEPS",
+      "date": "2026-12-07",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "20:00",
+        "count": 7300
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-07T01:00:00.000000000Z",
+        "endTime": "2026-12-07T13:00:00.000000000Z",
+        "count": 7300
+      },
+      "observedPayload": {
+        "count": 7300,
+        "endTime": "2026-12-07T13:00:53.916000000Z",
+        "startTime": "2026-12-07T01:00:53.916000000Z"
+      }
+    },
+    {
+      "key": "heart_rate-2026-12-07",
+      "recordType": "HEART_RATE",
+      "date": "2026-12-07",
+      "fields": {
+        "startTime": "08:00",
+        "endTime": "08:15",
+        "baseBpm": 71,
+        "durationMinutes": 15
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-07T01:00:00.000000000Z",
+        "endTime": "2026-12-07T01:15:00.000000000Z"
+      },
+      "sampleExpectation": {
+        "count": 10,
+        "spacingSeconds": 99,
+        "bpmMinimum": 56,
+        "bpmMaximum": 85,
+        "generator": "Official Toolbox random multiplier in [0.8,1.2), then integer conversion; 15-minute intervals produce 10 samples at 99-second spacing."
+      },
+      "observedPayload": {
+        "endTime": "2026-12-07T01:15:06.570000000Z",
+        "samples": [
+          {
+            "bpm": 73,
+            "time": "2026-12-07T01:00:06.570000000Z"
+          },
+          {
+            "bpm": 81,
+            "time": "2026-12-07T01:01:45.570000000Z"
+          },
+          {
+            "bpm": 62,
+            "time": "2026-12-07T01:03:24.570000000Z"
+          },
+          {
+            "bpm": 63,
+            "time": "2026-12-07T01:05:03.570000000Z"
+          },
+          {
+            "bpm": 63,
+            "time": "2026-12-07T01:06:42.570000000Z"
+          },
+          {
+            "bpm": 70,
+            "time": "2026-12-07T01:08:21.570000000Z"
+          },
+          {
+            "bpm": 58,
+            "time": "2026-12-07T01:10:00.570000000Z"
+          },
+          {
+            "bpm": 80,
+            "time": "2026-12-07T01:11:39.570000000Z"
+          },
+          {
+            "bpm": 84,
+            "time": "2026-12-07T01:13:18.570000000Z"
+          },
+          {
+            "bpm": 58,
+            "time": "2026-12-07T01:14:57.570000000Z"
+          }
+        ],
+        "startTime": "2026-12-07T01:00:06.570000000Z"
+      }
+    },
+    {
+      "key": "sleep-2026-12-07",
+      "recordType": "SLEEP",
+      "date": "2026-12-07",
+      "fields": {
+        "startTime": "00:15",
+        "endTime": "07:15",
+        "stages": []
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-06T17:15:00.000000000Z",
+        "endTime": "2026-12-07T00:15:00.000000000Z",
+        "stages": []
+      },
+      "observedPayload": {
+        "stages": [],
+        "endTime": "2026-12-07T00:15:34.895000000Z",
+        "startTime": "2026-12-06T17:15:34.895000000Z"
+      }
+    },
+    {
+      "key": "exercise-2026-12-07",
+      "recordType": "EXERCISE",
+      "date": "2026-12-07",
+      "fields": {
+        "startTime": "18:00",
+        "endTime": "18:30",
+        "exerciseTypeCode": 79
+      },
+      "expectedPayload": {
+        "startTime": "2026-12-07T11:00:00.000000000Z",
+        "endTime": "2026-12-07T11:30:00.000000000Z",
+        "exerciseTypeCode": 79
+      },
+      "observedPayload": {
+        "endTime": "2026-12-07T11:30:14.671000000Z",
+        "startTime": "2026-12-07T11:00:14.671000000Z",
+        "exerciseTypeCode": 79
+      }
+    }
+  ],
+  "sourceObservationNote": "Input recipes are separate from observedPayload. Toolbox 2.3.5 combines its date epoch in UTC with the local timezone and retains seconds/milliseconds; actual provider timestamps are preserved, never corrected in HealthTrack. Heart sample spacing is floor(floor((durationMs-1)/1000)/9), producing 10 samples at 99 seconds for 15 minutes.",
+  "observationDate": "2026-12-08"
+}

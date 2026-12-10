@@ -2,6 +2,30 @@
 
 Project documentation is organized by governance, architecture, API, database, domain, security, and development concerns.
 
+Current selected AI roadmap (implementation approved by D-047 / CCR-016):
+[health briefings, metric explanations and meal photos](development/roadmap-ai-insights-meal-photos.md).
+It prioritizes shared evidence and explanations, compact personal briefings,
+then reviewed photo-to-food journaling. All three are implemented locally; see
+the [AI feature handoff](development/ai-insights-meal-photos-handoff.md) for test,
+live/device evidence and remaining acceptance. The wider wearable roadmap remains
+an extension backlog.
+
+Proposed next roadmap (not implementation approval):
+[V2 — AI and wearable vitals](development/roadmap-ai-wearables-v2.md),
+including device feasibility, imported-vital alerts, personal summaries, habit
+coaching, meal photos and structured lab documents.
+
+Health Connect: [phone test guide without a watch](android/health-connect-local-test.md),
+[stabilization work record](development/health-connect-stabilization-2026-12-08.md)
+and [six-type synthetic dataset](development/health-connect-demo-dataset-2026-12-08.md).
+
+Approved and implemented locally:
+[system-wide health-data integration](development/system-wide-health-data-integration.md)
+with CCR-013 / ADR-014 / DB-INT-001. Shared source/date selection now feeds the
+relevant histories, dashboards, goals, analytics, reports, AI context and alerts.
+See the [handoff](development/system-wide-health-data-handoff.md) for verified
+coverage and remaining device acceptance; staging and production are not verified.
+
 Latest backend hardening: [Phase 11 handoff](development/backend-phase-11-handoff.md),
 [security review](security/phase-11-review.md), [staging runbook](development/staging-runbook.md).
 618 local tests PASS; production audit clean, full tree has 18 moderate advisories.

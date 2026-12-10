@@ -1,20 +1,7 @@
 package com.healthtrackai.app.feature.analytics
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +12,11 @@ import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
 import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.network.contract.PhaseApi
 import com.healthtrackai.app.feature.auth.AuthRepository
+import com.healthtrackai.app.feature.healthdata.*
+import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -46,10 +38,36 @@ data class AnalyticsUiState(
     val message: String? = null,
 )
 
-class AnalyticsViewModel(private val api: PhaseApi, private val auth: AuthRepository) : ViewModel() {
+class AnalyticsViewModel(private val api: PhaseApi, private val auth: AuthRepository, private val health: HealthDataRepository? = null) : ViewModel() {
     private val mutable = MutableStateFlow(AnalyticsUiState())
     val state = mutable.asStateFlow()
+    private var queryJob: Job? = null
+    private var activeOwner: String? = null
     init { loadOptions() }
+    private suspend fun<T> ownedRequest(block: suspend() -> Response<T>): Response<T> {
+        val fence = health?.context?.fence()
+        val response = auth.authorizedRequest(block)
+        if (fence != null && !health.context.isCurrent(fence))throw CancellationException("Account changed")
+        return response
+    }
+    init {
+        if (health != null) viewModelScope.launch {
+            health.context.restoreOrNull()
+            health.context.state.collectLatest { selection ->
+                val ownerChanged = activeOwner != selection.accountId
+                if (ownerChanged) {
+                    activeOwner = selection.accountId
+                    mutable.value = AnalyticsUiState(
+                        loading = selection.accountId != null,
+                        sections = setOf("NUTRITION", "MOOD")+selection.sources.keys.filter { it in HEALTH_SECTIONS }
+                    )
+                }
+                queryJob?.cancel()
+                mutable.value = mutable.value.copy(result = null, selectedSources = selection.sources)
+                if (selection.accountId == null) mutable.value = AnalyticsUiState(loading = false) else if (ownerChanged)loadOptions() else query()
+            }
+        }
+    }
     fun toggle(section: String) {
         val sections = mutable.value.sections.toMutableSet()
         if (!sections.add(section)) sections.remove(section)
@@ -57,6 +75,7 @@ class AnalyticsViewModel(private val api: PhaseApi, private val auth: AuthReposi
     }
     fun selectSource(section: String, source: JsonObject) {
         mutable.value = mutable.value.copy(selectedSources = mutable.value.selectedSources + (section to source), result = null)
+        if (health != null)viewModelScope.launch { health.context.select(section, source) }
     }
     fun toggleGoal(id: String) {
         val selected = mutable.value.selectedGoalIds.toMutableSet()
@@ -66,128 +85,116 @@ class AnalyticsViewModel(private val api: PhaseApi, private val auth: AuthReposi
     fun loadOptions() = viewModelScope.launch {
         mutable.value = mutable.value.copy(loading = true, error = null)
         try {
-            val response = auth.authorizedRequest { api.analyticsOptions() }
+            val fence = health?.context?.fence()
+            val response = ownedRequest { api.analyticsOptions() }
             val options = response.unwrap().data
-            val goals = runCatching { auth.authorizedRequest { api.goals() }.let { r -> if (r.isSuccessful) r.body()?.data.orEmpty() else emptyList() } }.getOrDefault(emptyList())
+            val goals = try {
+                ownedRequest { api.goals() }.let { r -> if (r.isSuccessful) r.body()?.data.orEmpty() else emptyList() }
+            }catch(e: CancellationException) { throw e }catch(_: Exception) { emptyList() }
+            if (fence != null && !health.context.isCurrent(fence))throw CancellationException("Account changed")
             mutable.value = mutable.value.copy(options = options, availableGoals = goals, loading = false, error = null)
             query()
-        } catch (failure: Throwable) { mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không tải được lựa chọn phân tích.") }
+        } catch(failure: CancellationException) { throw failure } catch (failure: Throwable) {
+            mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không tải được lựa chọn phân tích.")
+        }
     }
-    fun query() = viewModelScope.launch {
-        val current = mutable.value
-        val selected = current.sections.ifEmpty { setOf("NUTRITION") }
-        val now = LocalDate.now(ZoneId.systemDefault())
-        val resolvedSources = linkedMapOf<String, JsonObject>()
-        selected.forEach { section ->
-            val key = when (section) { "BODY_METRICS" -> "bodySource"; "VITAL_SIGNS" -> "vitalsSource"; "ACTIVITY" -> "activitySource"; "SLEEP" -> "sleepSource"; else -> null }
-            if (key != null) {
-                val source = current.selectedSources[section]
-                if (source != null) resolvedSources[key] = buildJsonObject {
-                    put("sourceType", source["sourceType"] ?: JsonPrimitive("USER_INPUT"))
-                    source["connectionId"]?.let { put("connectionId", it) }
-                    source["sourceApp"]?.let { put("sourceApp", it) }
+    fun query(): Job {
+        queryJob?.cancel()
+        return viewModelScope.launch {
+            val current = mutable.value
+            val selected = current.sections.ifEmpty { setOf("NUTRITION") }
+            val now = LocalDate.now(ZoneId.systemDefault())
+            val selection = health?.context?.load()
+            val resolvedSources = linkedMapOf<String, JsonObject>()
+            selected.forEach { section ->
+                val key = when (section) {
+                    "BODY_METRICS" -> "bodySource"
+                    "VITAL_SIGNS" -> "vitalsSource"
+                    "ACTIVITY" -> "activitySource"
+                    "SLEEP" -> "sleepSource"
+                    else -> null
+                }
+                if (key != null) {
+                    val source = current.selectedSources[section]
+                    if (source != null) resolvedSources[key] = buildJsonObject {
+                        put("sourceType", source["sourceType"] ?: JsonPrimitive("USER_INPUT"))
+                        source["connectionId"]?.let { put("connectionId", it) }
+                        source["sourceApp"]?.let { put("sourceApp", it) }
+                    }
                 }
             }
-        }
-        val missingSources = selected.filter { it in setOf("BODY_METRICS", "VITAL_SIGNS", "ACTIVITY", "SLEEP") && it !in current.selectedSources }
-        if (missingSources.isNotEmpty()) {
-            mutable.value = mutable.value.copy(loading = false, error = "Select an explicit source for: ${missingSources.joinToString()}.")
-            return@launch
-        }
-        val sections = selected
-        val goalIds = current.selectedGoalIds.toList()
-        if ("GOALS" in sections && goalIds.isEmpty()) {
-            mutable.value = mutable.value.copy(loading = false, error = "Select at least one active goal for this analysis.")
-            return@launch
-        }
-        val requestSections = sections
-        if (requestSections.isEmpty()) {
-            mutable.value = mutable.value.copy(loading = false, error = "Chưa có nguồn hoặc mục tiêu phù hợp trong lựa chọn hiện tại.")
-            return@launch
-        }
-        val body = buildJsonObject {
-            put("startDate", now.minusDays(6).toString()); put("endDate", now.toString()); put("timezone", ZoneId.systemDefault().id)
-            put("sections", JsonArray(requestSections.map(::JsonPrimitive)))
-            resolvedSources.forEach { (key, value) -> put(key, value) }
-            if ("GOALS" in requestSections) put("goalIds", JsonArray(goalIds.map(::JsonPrimitive)))
-        }
-        mutable.value = mutable.value.copy(loading = true, error = null)
-        try {
-            val response = auth.authorizedRequest { api.analyticsQuery(body) }
-            mutable.value = mutable.value.copy(loading = false, result = response.unwrap().data, error = null)
-        } catch (failure: Throwable) { mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không truy vấn được phân tích.") }
+            val missingSources = selected.filter {
+                it in setOf("BODY_METRICS", "VITAL_SIGNS", "ACTIVITY", "SLEEP") && it !in current.selectedSources
+            }
+            if (missingSources.isNotEmpty()) {
+                mutable.value = mutable.value.copy(
+                    loading = false,
+                    error = "Chọn nguồn trong ‘Nguồn và thời gian’ cho: ${missingSources.joinToString { SECTION_LABELS[it] ?: "nhóm dữ liệu" }}."
+                )
+                return@launch
+            }
+            val sections = selected
+            val goalIds = current.selectedGoalIds.toList()
+            if ("GOALS" in sections && goalIds.isEmpty()) {
+                mutable.value = mutable.value.copy(loading = false, error = "Chọn ít nhất một mục tiêu đang theo dõi để xem tiến độ.")
+                return@launch
+            }
+            val requestSections = sections
+            if (requestSections.isEmpty()) {
+                mutable.value = mutable.value.copy(loading = false, error = "Chưa có nguồn hoặc mục tiêu phù hợp trong lựa chọn hiện tại.")
+                return@launch
+            }
+            val body = buildJsonObject {
+                put("startDate", selection?.startDate ?: now.minusDays(6).toString())
+                put("endDate", selection?.endDate ?: now.toString())
+                put("timezone", selection?.timezone ?: ZoneId.systemDefault().id)
+                put("sections", JsonArray(requestSections.map(::JsonPrimitive)))
+                resolvedSources.forEach { (key, value) -> put(key, value) }
+                if ("GOALS" in requestSections) put("goalIds", JsonArray(goalIds.map(::JsonPrimitive)))
+            }
+            mutable.value = mutable.value.copy(loading = true, error = null)
+            try {
+                if (health != null && selection != null)health.validate(selection, requestSections)
+                val response = ownedRequest { api.analyticsQuery(body) }
+                mutable.value = mutable.value.copy(loading = false, result = response.unwrap().data, error = null)
+            } catch (failure: CancellationException) { throw failure } catch (failure: Throwable) {
+                mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không truy vấn được phân tích.")
+            }
+        }.also { queryJob = it }
     }
 }
 
 @Composable
-fun AnalyticsRoute(onBack: (() -> Unit)? = null) {
+fun AnalyticsRoute(
+    onBack: (() -> Unit)? = null,
+    currentBody: BodyMetricDto? = null,
+    bodyLoading: Boolean = false,
+    bodyError: String? = null,
+    onOpenBody: () -> Unit = { },
+    onExplain: (String, String?) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current.applicationContext
     val entry = remember(context) { healthTrackEntryPoint(context) }
-    val factory = remember(entry) { object : ViewModelProvider.Factory { @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T = AnalyticsViewModel(entry.phaseApi(), entry.authRepository()) as T } }
-    val vm: AnalyticsViewModel = viewModel(key = "analytics", factory = factory)
-    val state by vm.state.collectAsStateWithLifecycle()
-    AnalyticsScreen(state, vm::toggle, vm::selectSource, vm::toggleGoal, vm::query, onBack)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AnalyticsScreen(state: AnalyticsUiState, toggle: (String) -> Unit, selectSource: (String, JsonObject) -> Unit, toggleGoal: (String) -> Unit, query: () -> Unit, onBack: (() -> Unit)?) {
-    val sectionNames = listOf("BODY_METRICS", "VITAL_SIGNS", "ACTIVITY", "NUTRITION", "MOOD", "GOALS", "SLEEP")
-    Scaffold(topBar = { TopAppBar(title = { Text("Phân tích sức khỏe") }, navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quay lại") } }, actions = { IconButton(onClick = query) { Icon(Icons.Rounded.Refresh, "Truy vấn lại") } }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Chọn dữ liệu và khoảng bảy ngày. Nguồn và vùng ngày gửi rõ ràng lên máy chủ; dữ liệu thiếu không bị đổi thành 0.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Text("Nhóm dữ liệu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            items(sectionNames) { section ->
-                FilterChip(selected = section in state.sections, onClick = { toggle(section) }, label = { Text(section.replace('_', ' ')) })
-                if (section in state.sections && section in setOf("BODY_METRICS", "VITAL_SIGNS", "ACTIVITY", "SLEEP")) {
-                    val choices = state.options?.get("sources")?.jsonArrayOrNull.orEmpty().mapNotNull { it.jsonObjectOrNull }.filter { option ->
-                        option["supportedSections"]?.jsonArrayOrNull?.any { it.jsonPrimitive.contentOrNull == section } == true && (section != "SLEEP" || option.str("sourceType") == "HEALTH_CONNECT")
-                    }
-                    if (choices.isEmpty()) Text("No supported source", color = MaterialTheme.colorScheme.error)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        choices.forEach { source ->
-                            val label = listOfNotNull(source.str("sourceType"), source.str("sourceApp"), source.str("connectionStatus")).joinToString(" · ")
-                            FilterChip(selected = state.selectedSources[section] == source, onClick = { selectSource(section, source) }, label = { Text(label) })
-                        }
-                    }
-                }
-                if (section == "GOALS" && section in state.sections) {
-                    val goals = state.availableGoals.filter { it.str("status") == "ACTIVE" }
-                    if (goals.isEmpty()) Text("No active goals available", color = MaterialTheme.colorScheme.error)
-                    goals.forEach { goal ->
-                        val id = goal.str("id") ?: return@forEach
-                        FilterChip(selected = id in state.selectedGoalIds, onClick = { toggleGoal(id) }, label = { Text("${goal.str("type").orEmpty()} · ${goal.str("targetValue").orEmpty()} ${goal.str("unit").orEmpty()}") })
-                    }
-                }
-            }
-            item { Button(onClick = query, enabled = !state.loading && state.sections.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Tải phân tích") } }
-            if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            state.result?.let { result ->
-                val sections = result["sections"]?.jsonArrayOrNull.orEmpty()
-                item { Text("${result.str("startDate").orEmpty()} – ${result.str("endDate").orEmpty()} · ${result.str("timezone").orEmpty()}", style = MaterialTheme.typography.labelLarge) }
-                items(sections, key = { it.jsonObjectOrNull?.str("section") ?: it.hashCode().toString() }) { element ->
-                    val section = element.jsonObjectOrNull ?: JsonObject(emptyMap())
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${section.str("section").orEmpty()} · ${section.str("state").orEmpty()}", fontWeight = FontWeight.Bold)
-                            val series = section["series"]?.jsonArrayOrNull.orEmpty()
-                            if (series.isEmpty()) Text("Chưa có số liệu cho nhóm này.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            series.forEach { s ->
-                                val row = s.jsonObjectOrNull ?: return@forEach
-                                val summary = row["summary"]?.jsonObjectOrNull
-                                val stateLabel = row.str("state").orEmpty()
-                                val value = summary?.get("value")?.jsonPrimitive?.contentOrNull?.takeUnless { it == "null" }
-                                Text("${row.str("metric").orEmpty()}: ${value ?: "Chưa có dữ liệu"} ${row.str("unit").orEmpty()} · $stateLabel")
-                                val buckets = row["buckets"]?.jsonArrayOrNull.orEmpty()
-                                if (buckets.isNotEmpty()) Text(buckets.joinToString("   ") { it.jsonObjectOrNull?.let { b -> "${b.str("date")?.takeLast(5).orEmpty()}: ${b["value"]?.jsonPrimitive?.contentOrNull?.takeUnless { v -> v == "null" } ?: "—"}" } ?: "" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
+    val factory = remember(entry) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T = AnalyticsViewModel(entry.phaseApi(), entry.authRepository(), entry.healthDataRepository()) as T
         }
     }
+    val vm: AnalyticsViewModel = viewModel(key = "analytics", factory = factory)
+    val state by vm.state.collectAsStateWithLifecycle()
+    AnalyticsScreen(
+        state,
+        vm::toggle,
+        vm::toggleGoal,
+        vm::query,
+        vm::loadOptions,
+        onBack,
+        currentBody,
+        bodyLoading,
+        bodyError,
+        onOpenBody,
+        onExplain
+    )
 }
 
 private fun <T> Response<ApiDataEnvelope<T>>.unwrap(): ApiDataEnvelope<T> {

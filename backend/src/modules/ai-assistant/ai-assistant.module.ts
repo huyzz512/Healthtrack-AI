@@ -9,6 +9,8 @@ import {AiContext} from './ai.context.js';
 import {AiClock,AiRepository} from './ai.port.js';
 import {PrismaAiRepository} from './prisma-ai.repository.js';
 import {AiMaintenance} from './ai.maintenance.js';
+import { FoodReferenceService, FOOD_REFERENCE_HTTP } from './ai.food-reference.js';
+import {BodyMetricsModule} from '../body-metrics/body-metrics.module.js';
 
-@Module({imports:[AuthModule,AnalyticsModule],controllers:[AiController],providers:[PrivateResourceGuard,AiQueryGuard,AiApplicationService,AiCrypto,AiContext,AiClock,AiMaintenance,{provide:AiRepository,useClass:PrismaAiRepository}]})
+@Module({imports:[AuthModule,AnalyticsModule,BodyMetricsModule],controllers:[AiController],providers:[FoodReferenceService,{provide:FOOD_REFERENCE_HTTP,useValue:fetch},PrivateResourceGuard,AiQueryGuard,AiApplicationService,AiCrypto,AiContext,AiClock,AiMaintenance,{provide:AiRepository,useClass:PrismaAiRepository}]})
 export class AiAssistantModule {}

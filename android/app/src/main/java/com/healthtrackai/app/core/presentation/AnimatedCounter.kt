@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
 @Composable
 fun AnimatedCounter(
     value: Int,
-    suffix: String = "",
     modifier: Modifier = Modifier,
+    suffix: String = "",
     style: TextStyle,
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Clip,

@@ -54,6 +54,8 @@ import com.healthtrackai.app.core.presentation.FoundationFeature
 import com.healthtrackai.app.core.designsystem.ThemeMode
 import com.healthtrackai.app.core.presentation.availability
 import com.healthtrackai.app.feature.bodymetrics.BodyMetricDto
+import com.healthtrackai.app.feature.bodymetrics.bodyMeasurementNumber
+import com.healthtrackai.app.feature.bodymetrics.bodyMeasurementTime
 import com.healthtrackai.app.feature.healthprofile.HealthProfileDto
 import com.healthtrackai.app.feature.healthprofile.HealthSex
 import com.healthtrackai.app.ui.components.FeatureAvailabilityCard
@@ -70,9 +72,9 @@ private val Muted: Color
 @Composable
 fun ProfileScreen(
     onNavigate: (FoundationFeature) -> Unit,
+    modifier: Modifier = Modifier,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
-    modifier: Modifier = Modifier,
     accountName: String? = null,
     bodyMetric: BodyMetricDto? = null,
     isLoadingBodyMetric: Boolean = false,
@@ -117,7 +119,7 @@ fun ProfileScreen(
                                     Text(accountName ?: "Chưa đăng nhập", fontWeight = FontWeight.Bold, color = Ink)
                                     Text(
                                         when {
-                                            bodyMetric != null -> "Số đo từ máy chủ"
+                                            bodyMetric != null -> "Số đo bạn nhập"
                                             isLoadingBodyMetric -> "Đang tải số đo"
                                             bodyMetricError != null -> "Không tải được"
                                             else -> "Chưa có số đo"
@@ -173,7 +175,7 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     when {
-                                        bodyMetric != null -> "Số đo từ máy chủ"
+                                        bodyMetric != null -> "Số đo bạn nhập"
                                         isLoadingBodyMetric -> "Đang tải số đo"
                                         bodyMetricError != null -> "Không tải được"
                                         else -> "Chưa có số đo"
@@ -239,6 +241,8 @@ fun ProfileScreen(
                             Modifier.weight(1f),
                         )
                     }
+                    Text(bodyMetric?.let { "Bạn tự nhập · Lần đo gần nhất: ${bodyMeasurementTime(it.measuredAt)}" } ?: "Bạn chưa nhập số đo cơ thể.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    androidx.compose.material3.TextButton(onClick = { onNavigate(FoundationFeature.BodyMetrics) }) { Text("Nhập số đo") }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileMetricColumn(healthProfile?.birthDate ?: "Chưa ghi nhận", "Ngày sinh", Modifier.fillMaxWidth())
@@ -281,8 +285,8 @@ fun ProfileScreen(
                         when {
                             isLoadingBodyMetric -> "Đang tải từ máy chủ…"
                             bodyMetricError != null -> "Không tải được số đo máy chủ"
-                            bodyMetric != null -> "Số đo mới nhất từ máy chủ"
-                            else -> "Chưa có số đo trên máy chủ"
+                            bodyMetric != null -> "Số đo bạn nhập gần nhất"
+                            else -> "Bạn chưa nhập số đo"
                         },
                         Icons.Rounded.Straighten,
                     ) {
@@ -381,7 +385,7 @@ fun ProfileScreen(
 }
 
 private fun formatBodyMetric(value: Double): String =
-    String.format(Locale.forLanguageTag("vi-VN"), "%.1f", value)
+    bodyMeasurementNumber(value)
 
 private fun healthSexLabel(value: String): String = when (HealthSex.fromWire(value)) {
     HealthSex.FEMALE -> "Nữ"

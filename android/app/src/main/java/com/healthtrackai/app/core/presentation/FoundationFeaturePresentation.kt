@@ -117,11 +117,13 @@ open class FoundationFeatureViewModel(
                 val current = (_uiState.value as? LoadableState.Content)?.value?.entries?.firstOrNull { it.id == event.id }
                 if (current != null) {
                     runCatching {
-                        repository.update(current.copy(
-                            title = event.title,
-                            content = event.content,
-                            recordedAtEpochMillis = System.currentTimeMillis(),
-                        ))
+                        repository.update(
+                            current.copy(
+                                title = event.title,
+                                content = event.content,
+                                recordedAtEpochMillis = System.currentTimeMillis(),
+                            )
+                        )
                     }.onSuccess {
                         effectChannel.send(FoundationUiEffect.ShowMessage("Đã cập nhật bản ghi trên thiết bị này."))
                     }.onFailure {
@@ -131,8 +133,8 @@ open class FoundationFeatureViewModel(
             }
             is FoundationUiEvent.DeleteLocalEntry -> viewModelScope.launch {
                 runCatching { repository.delete(event.id) }
-                    .onSuccess { effectChannel.send(FoundationUiEffect.ShowMessage("Đã xóa bản ghi khỏi thiết bị này.")) }
-                    .onFailure { effectChannel.send(FoundationUiEffect.ShowMessage("Không xóa được bản ghi. Vui lòng thử lại.")) }
+                .onSuccess { effectChannel.send(FoundationUiEffect.ShowMessage("Đã xóa bản ghi khỏi thiết bị này.")) }
+                .onFailure { effectChannel.send(FoundationUiEffect.ShowMessage("Không xóa được bản ghi. Vui lòng thử lại.")) }
             }
             is FoundationUiEvent.RequestUnavailableAction -> effectChannel.trySend(
                 FoundationUiEffect.ShowMessage("${event.action}: API nghiệp vụ chưa được kết nối, dữ liệu chưa được gửi hoặc lưu."),
@@ -167,7 +169,7 @@ fun <T : ViewModel> viewModelWithLocalHealthRepository(
 }
 
 private fun FoundationFeature.contentState(): FoundationUiState =
-    LoadableState.Content(FoundationContent(title = title, summary = summary))
+LoadableState.Content(FoundationContent(title = title, summary = summary))
 
 @Composable
 fun FoundationFeatureRoute(
@@ -201,66 +203,139 @@ private data class ScreenSpec(
 
 private fun FoundationFeature.screenSpec(): ScreenSpec = when (this) {
     FoundationFeature.HealthProfile -> ScreenSpec(
-        "HỒ SƠ CỦA BẠN", "Thông tin nền giúp cá nhân hóa trải nghiệm theo dõi sức khỏe.",
-        listOf("Chiều cao (cm)" to "Nhập chiều cao", "Nhóm máu" to "Nhập nhóm máu", "Dị ứng" to "Thêm thông tin dị ứng", "Bệnh nền" to "Thêm tình trạng sức khỏe"),
+        "HỒ SƠ CỦA BẠN",
+        "Thông tin nền giúp cá nhân hóa trải nghiệm theo dõi sức khỏe.",
+        listOf(
+            "Chiều cao (cm)" to "Nhập chiều cao",
+            "Nhóm máu" to "Nhập nhóm máu",
+            "Dị ứng" to "Thêm thông tin dị ứng",
+            "Bệnh nền" to "Thêm tình trạng sức khỏe"
+        ),
         listOf("Thông tin cá nhân" to "Ngày sinh và giới tính sẽ được lấy theo hồ sơ tài khoản đã xác nhận."),
         "Lưu hồ sơ",
         localSaveEnabled = false,
     )
     FoundationFeature.BodyMetrics -> ScreenSpec(
-        "THEO DÕI CƠ THỂ", "Ghi nhận số đo theo thời gian. Đơn vị và thời điểm được xác nhận trước khi đồng bộ.",
-        listOf("Cân nặng (kg)" to "Nhập số kg", "Chiều cao (cm)" to "Nhập số cm", "Vòng eo (cm)" to "Nhập số cm", "Ngày ghi nhận" to "dd/mm/yyyy"),
-        listOf("Lịch sử chỉ số" to "Biểu đồ sẽ hiển thị sau khi có dữ liệu thật."), "Thêm chỉ số",
+        "THEO DÕI CƠ THỂ",
+        "Ghi nhận số đo theo thời gian. Đơn vị và thời điểm được xác nhận trước khi đồng bộ.",
+        listOf(
+            "Cân nặng (kg)" to "Nhập số kg",
+            "Chiều cao (cm)" to "Nhập số cm",
+            "Vòng eo (cm)" to "Nhập số cm",
+            "Ngày ghi nhận" to "dd/mm/yyyy"
+        ),
+        listOf("Lịch sử chỉ số" to "Biểu đồ sẽ hiển thị sau khi có dữ liệu thật."),
+        "Thêm chỉ số",
         localSaveEnabled = true,
     )
     FoundationFeature.Vitals -> ScreenSpec(
-        "CHỈ SỐ SỨC KHỎE", "Ghi nhận các dấu hiệu sinh tồn theo hướng dẫn chuyên môn của bạn.",
-        listOf("Huyết áp tâm thu (mmHg)" to "Nhập số mmHg", "Huyết áp tâm trương (mmHg)" to "Nhập số mmHg", "Nhịp tim (bpm)" to "Nhập nhịp/phút", "Nhiệt độ (°C)" to "Nhập nhiệt độ", "SpO₂ (%)" to "Nhập phần trăm", "Thời điểm đo" to "dd/mm/yyyy · hh:mm"),
-        listOf("Lịch sử đo" to "Chưa có bản ghi để tổng hợp."), "Lưu kết quả đo",
+        "CHỈ SỐ SỨC KHỎE",
+        "Ghi nhận các dấu hiệu sinh tồn theo hướng dẫn chuyên môn của bạn.",
+        listOf(
+            "Huyết áp tâm thu (mmHg)" to "Nhập số mmHg",
+            "Huyết áp tâm trương (mmHg)" to "Nhập số mmHg",
+            "Nhịp tim (bpm)" to "Nhập nhịp/phút",
+            "Nhiệt độ (°C)" to "Nhập nhiệt độ",
+            "SpO₂ (%)" to "Nhập phần trăm",
+            "Thời điểm đo" to "dd/mm/yyyy · hh:mm"
+        ),
+        listOf("Lịch sử đo" to "Chưa có bản ghi để tổng hợp."),
+        "Lưu kết quả đo",
         localSaveEnabled = false,
     )
     FoundationFeature.MedicalRecords -> ScreenSpec(
-        "HỒ SƠ Y TẾ", "Quản lý tài liệu sức khỏe riêng tư của bạn.",
-        listOf("Tên tài liệu" to "Ví dụ: Kết quả xét nghiệm", "Loại hồ sơ" to "Chọn loại tài liệu", "Ngày khám" to "dd/mm/yyyy", "Ghi chú" to "Thông tin thêm"),
-        listOf("Tệp đính kèm" to "Chọn PDF, JPG hoặc PNG. Tệp y tế cần được lưu ở chế độ riêng tư."), "Chọn tệp",
-        "Chưa có hồ sơ y tế", "Tài liệu đã tải lên sẽ được liệt kê tại đây.",
+        "HỒ SƠ Y TẾ",
+        "Quản lý tài liệu sức khỏe riêng tư của bạn.",
+        listOf(
+            "Tên tài liệu" to "Ví dụ: Kết quả xét nghiệm",
+            "Loại hồ sơ" to "Chọn loại tài liệu",
+            "Ngày khám" to "dd/mm/yyyy",
+            "Ghi chú" to "Thông tin thêm"
+        ),
+        listOf("Tệp đính kèm" to "Chọn PDF, JPG hoặc PNG. Tệp y tế cần được lưu ở chế độ riêng tư."),
+        "Chọn tệp",
+        "Chưa có hồ sơ y tế",
+        "Tài liệu đã tải lên sẽ được liệt kê tại đây.",
         localSaveEnabled = false,
     )
     FoundationFeature.Reminders -> ScreenSpec(
-        "NHẮC LỊCH CỦA BẠN", "Tạo nhắc nhở và quản lý thời gian thông báo trên thiết bị.",
-        listOf("Tên nhắc nhở" to "Ví dụ: Uống thuốc", "Loại nhắc" to "Thuốc · uống nước · giấc ngủ", "Giờ nhắc" to "hh:mm", "Lặp lại" to "Hằng ngày · tùy chỉnh"),
-        listOf("Thông báo trên thiết bị" to "Cần quyền thông báo để nhận nhắc lịch. Trạng thái lưu và trạng thái thông báo sẽ được hiển thị riêng."), "Tạo nhắc lịch",
+        "NHẮC LỊCH CỦA BẠN",
+        "Tạo nhắc nhở và quản lý thời gian thông báo trên thiết bị.",
+        listOf(
+            "Tên nhắc nhở" to "Ví dụ: Uống thuốc",
+            "Loại nhắc" to "Thuốc · uống nước · giấc ngủ",
+            "Giờ nhắc" to "hh:mm",
+            "Lặp lại" to "Hằng ngày · tùy chỉnh"
+        ),
+        listOf(
+            "Thông báo trên thiết bị" to "Cần quyền thông báo để nhận nhắc lịch. Trạng thái lưu và trạng thái thông báo sẽ được hiển thị riêng."
+        ),
+        "Tạo nhắc lịch",
         localSaveEnabled = false,
     )
     FoundationFeature.Nutrition -> ScreenSpec(
-        "DINH DƯỠNG HẰNG NGÀY", "Ghi nhận bữa ăn và lượng nước theo mục tiêu do bạn thiết lập.",
-        listOf("Tên món / thức uống" to "Nhập tên", "Bữa ăn" to "Sáng · trưa · tối · phụ", "Năng lượng (kcal)" to "Nhập kcal", "Lượng nước (ml)" to "Nhập ml", "Thời điểm" to "hh:mm"),
-        listOf("Nhật ký hôm nay" to "Tổng quan sẽ được tính từ các bản ghi thực tế."), "Thêm ghi nhận",
+        "DINH DƯỠNG HẰNG NGÀY",
+        "Ghi nhận bữa ăn và lượng nước theo mục tiêu do bạn thiết lập.",
+        listOf(
+            "Tên món / thức uống" to "Nhập tên",
+            "Bữa ăn" to "Sáng · trưa · tối · phụ",
+            "Năng lượng (kcal)" to "Nhập kcal",
+            "Lượng nước (ml)" to "Nhập ml",
+            "Thời điểm" to "hh:mm"
+        ),
+        listOf("Nhật ký hôm nay" to "Tổng quan sẽ được tính từ các bản ghi thực tế."),
+        "Thêm ghi nhận",
         localSaveEnabled = true,
     )
     FoundationFeature.Activity -> ScreenSpec(
-        "VẬN ĐỘNG", "Xem hoạt động đã đồng bộ hoặc ghi nhận theo nguồn dữ liệu được xác nhận.",
-        fields = listOf("Loại hoạt động" to "Đi bộ · chạy · đạp xe", "Thời lượng (phút)" to "Nhập số phút", "Số bước" to "Nhập số bước", "Ngày hoạt động" to "dd/mm/yyyy"),
-        sections = listOf("Hoạt động gần đây" to "Chưa có hoạt động được đồng bộ.", "Nguồn dữ liệu" to "Bản ghi sẽ được gắn nguồn: nhập tay hoặc Health Connect."),
-        action = "Lưu hoạt động trên thiết bị", emptyTitle = "Chưa có hoạt động", emptyBody = "Kết nối Health Connect hoặc thêm hoạt động khi luồng được hỗ trợ.",
+        "VẬN ĐỘNG",
+        "Xem hoạt động đã đồng bộ hoặc ghi nhận theo nguồn dữ liệu được xác nhận.",
+        fields = listOf(
+            "Loại hoạt động" to "Đi bộ · chạy · đạp xe",
+            "Thời lượng (phút)" to "Nhập số phút",
+            "Số bước" to "Nhập số bước",
+            "Ngày hoạt động" to "dd/mm/yyyy"
+        ),
+        sections = listOf(
+            "Hoạt động gần đây" to "Chưa có hoạt động được đồng bộ.",
+            "Nguồn dữ liệu" to "Bản ghi sẽ được gắn nguồn: nhập tay hoặc Health Connect."
+        ),
+        action = "Lưu hoạt động trên thiết bị",
+        emptyTitle = "Chưa có hoạt động",
+        emptyBody = "Kết nối Health Connect hoặc thêm hoạt động khi luồng được hỗ trợ.",
         localSaveEnabled = true,
     )
     FoundationFeature.Analytics -> ScreenSpec(
-        "XU HƯỚNG SỨC KHỎE", "Theo dõi sự thay đổi của các chỉ số theo khoảng thời gian.",
-        sections = listOf("Khoảng thời gian" to "7 ngày · 30 ngày · tùy chỉnh", "Biểu đồ xu hướng" to "Biểu đồ cần dữ liệu đã đồng bộ và đơn vị chuẩn."),
-        action = "Làm mới thống kê", emptyTitle = "Chưa đủ dữ liệu", emptyBody = "Thêm hoặc đồng bộ dữ liệu sức khỏe để xem xu hướng.",
+        "XU HƯỚNG SỨC KHỎE",
+        "Theo dõi sự thay đổi của các chỉ số theo khoảng thời gian.",
+        sections = listOf(
+            "Khoảng thời gian" to "7 ngày · 30 ngày · tùy chỉnh",
+            "Biểu đồ xu hướng" to "Biểu đồ cần dữ liệu đã đồng bộ và đơn vị chuẩn."
+        ),
+        action = "Làm mới thống kê",
+        emptyTitle = "Chưa đủ dữ liệu",
+        emptyBody = "Thêm hoặc đồng bộ dữ liệu sức khỏe để xem xu hướng.",
     )
     FoundationFeature.Reports -> ScreenSpec(
-        "BÁO CÁO SỨC KHỎE", "Tạo bản tổng hợp để xem lại hoặc chia sẻ theo quyền truy cập được kiểm soát.",
+        "BÁO CÁO SỨC KHỎE",
+        "Tạo bản tổng hợp để xem lại hoặc chia sẻ theo quyền truy cập được kiểm soát.",
         listOf("Khoảng thời gian" to "Chọn ngày bắt đầu và kết thúc", "Nhóm dữ liệu" to "Chọn chỉ số cần đưa vào"),
-        listOf("Báo cáo đã tạo" to "Báo cáo PDF sẽ xuất hiện sau khi dịch vụ báo cáo được kết nối."), "Tạo báo cáo",
-        "Chưa có báo cáo", "Bạn có thể xem các báo cáo đã tạo tại đây.",
+        listOf("Báo cáo đã tạo" to "Báo cáo PDF sẽ xuất hiện sau khi dịch vụ báo cáo được kết nối."),
+        "Tạo báo cáo",
+        "Chưa có báo cáo",
+        "Bạn có thể xem các báo cáo đã tạo tại đây.",
     )
     FoundationFeature.AiAssistant -> ScreenSpec(
-        "TRỢ LÝ SỨC KHỎE", "Đặt câu hỏi thông tin chung. Trợ lý không thay thế tư vấn y tế.",
+        "TRỢ LÝ SỨC KHỎE",
+        "Đặt câu hỏi thông tin chung. Trợ lý không thay thế tư vấn y tế.",
         listOf("Câu hỏi của bạn" to "Nhập câu hỏi tại đây"),
-        listOf("Quyền riêng tư" to "Dữ liệu sức khỏe chỉ được gửi khi có consent phù hợp và được tối thiểu hóa.", "Lịch sử trao đổi" to "Chưa có cuộc trò chuyện."),
-        "Gửi câu hỏi", "Chưa có trao đổi", "Nội dung sẽ xuất hiện sau khi dịch vụ được kết nối.",
+        listOf(
+            "Quyền riêng tư" to "Dữ liệu sức khỏe chỉ được gửi khi có consent phù hợp và được tối thiểu hóa.",
+            "Lịch sử trao đổi" to "Chưa có cuộc trò chuyện."
+        ),
+        "Gửi câu hỏi",
+        "Chưa có trao đổi",
+        "Nội dung sẽ xuất hiện sau khi dịch vụ được kết nối.",
     )
     else -> ScreenSpec("HEALTHTRACK AI", summary)
 }
@@ -301,13 +376,30 @@ private fun FeatureContent(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(spec.eyebrow, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text(
+            spec.eyebrow,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
         Text(feature.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(spec.intro, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        ) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Không bịa dữ liệu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("Các chỉ số, lịch sử và biểu đồ chỉ hiển thị sau khi có dữ liệu thật.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(
+                    "Không bịa dữ liệu",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    "Các chỉ số, lịch sử và biểu đồ chỉ hiển thị sau khi có dữ liệu thật.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             }
         }
         if (spec.fields.isNotEmpty()) {
@@ -315,7 +407,10 @@ private fun FeatureContent(
             spec.fields.forEach { (label, hint) ->
                 OutlinedTextField(
                     value = values[label] ?: "",
-                    onValueChange = { values[label] = it; validationMessage = null },
+                    onValueChange = {
+                        values[label] = it
+                        validationMessage = null
+                    },
                     label = { Text(label) },
                     placeholder = { Text(hint) },
                     modifier = Modifier.fillMaxWidth(),
@@ -334,25 +429,30 @@ private fun FeatureContent(
         if (entries.isNotEmpty()) {
             Text("Đã lưu trên thiết bị này", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             entries.forEach { entry ->
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(entry.content, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                                .format(java.util.Date(entry.recordedAtEpochMillis)),
+                            .format(java.util.Date(entry.recordedAtEpochMillis)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                editingId = entry.id
-                                values.clear()
-                                entry.content.lines().forEach { line ->
-                                    val separator = line.indexOf(':')
-                                    if (separator > 0) values[line.substring(0, separator).trim()] = line.substring(separator + 1).trim()
+                            TextButton(
+                                onClick = {
+                                    editingId = entry.id
+                                    values.clear()
+                                    entry.content.lines().forEach { line ->
+                                        val separator = line.indexOf(':')
+                                        if (separator > 0) values[line.substring(0, separator).trim()] = line.substring(separator + 1).trim()
+                                    }
                                 }
-                            }) { Text("Sửa") }
+                            ) { Text("Sửa") }
                             TextButton(onClick = { deleteTarget = entry.id }) { Text("Xóa") }
                         }
                     }
@@ -360,13 +460,21 @@ private fun FeatureContent(
             }
         }
         spec.sections.forEach { (title, body) ->
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (entries.isEmpty() && (title.contains("Lịch sử") || title.contains("Báo cáo") || title.contains("hôm nay") || title.contains("gần đây") || title.contains("trao đổi"))) {
                         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Text(spec.emptyTitle, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                spec.emptyTitle,
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -376,14 +484,14 @@ private fun FeatureContent(
         Button(
             onClick = {
                 val content = values.entries
-                    .filter { it.value.isNotBlank() }
-                    .joinToString(separator = "\n") { (label, value) -> "$label: ${value.trim()}" }
+                .filter { it.value.isNotBlank() }
+                .joinToString(separator = "\n") { (label, value) -> "$label: ${value.trim()}" }
                 if (spec.localSaveEnabled && content.isNotBlank()) {
                     val invalidNumber = values.entries.firstOrNull { (label, value) ->
                         value.isNotBlank() && (label.contains("kg") || label.contains("cm") || label.contains("mmHg") ||
                             label.contains("bpm") || label.contains("°C") || label.contains("kcal") || label.contains("ml") ||
                             label.contains("SpO₂") || label.contains("Số bước")) &&
-                            (value.toDoubleOrNull() == null || value.toDoubleOrNull()!! <= 0.0)
+                        (value.toDoubleOrNull() == null || value.toDoubleOrNull()!! <= 0.0)
                     }
                     if (invalidNumber != null) {
                         validationMessage = "${invalidNumber.key}: vui lòng nhập số lớn hơn 0."
@@ -421,10 +529,12 @@ private fun FeatureContent(
             title = { Text("Xóa bản ghi?") },
             text = { Text("Bản ghi sẽ bị xóa khỏi thiết bị này.") },
             confirmButton = {
-                TextButton(onClick = {
-                    deleteTarget?.let { onEvent(FoundationUiEvent.DeleteLocalEntry(it)) }
-                    deleteTarget = null
-                }) { Text("Xóa") }
+                TextButton(
+                    onClick = {
+                        deleteTarget?.let { onEvent(FoundationUiEvent.DeleteLocalEntry(it)) }
+                        deleteTarget = null
+                    }
+                ) { Text("Xóa") }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Hủy") } },
         )

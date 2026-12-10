@@ -194,7 +194,6 @@ class ReminderScheduler @Inject constructor(
     }
 
     private fun ensureNotificationChannel(vibrate: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             channelId(vibrate),
             context.getString(R.string.notification_channel_name),

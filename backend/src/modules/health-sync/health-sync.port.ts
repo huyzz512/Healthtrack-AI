@@ -9,7 +9,7 @@ export interface Connection {
 export interface Stream {
   id: string; userId: string; connectionId: string; recordType: SyncType; nextSequence: bigint;
   latestOutcomes: Record<string, unknown> | null; lastAcknowledgedBatchAt: Date | null;
-  lastCompletedSnapshotAt: Date | null; coverageState: string; verifiedFromNs: bigint | null; verifiedToNs: bigint | null;
+  lastCompletedSnapshotAt: Date | null; lastCompletedSnapshotId?: string | null; coverageState: string; verifiedFromNs: bigint | null; verifiedToNs: bigint | null;
 }
 export interface ImportedRecord {
   id: string; userId: string; connectionId: string; streamId: string; recordType: SyncType;
@@ -52,6 +52,8 @@ export interface SyncRecords {
   saveSnapshot(value: Snapshot): Promise<void>;
   seen(snapshot: Snapshot): Promise<number>;
   markAbsent(snapshot: Snapshot, sequence: bigint, now: Date): Promise<number>;
+  absentIds(snapshot: Snapshot): Promise<string[]>;
+  alertPage(owner: string, streamId: string, from: bigint, to: bigint, after: string | null): Promise<{id:string;version:number}[]>;
 }
 export abstract class HealthSyncRepository { abstract in(scope: object): SyncRecords }
 @Injectable()

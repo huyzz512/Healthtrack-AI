@@ -29,6 +29,7 @@ data class SmartAlertRuleCreate(
     val upper: Double?,
     val policyVersion: String,
     val notificationsEnabled: Boolean,
+    val source: JsonObject? = null,
 )
 
 interface SmartAlertsRepository {
@@ -55,27 +56,29 @@ class DefaultSmartAlertsRepository @Inject constructor(
     private val authRepository: AuthRepository,
     private val pendingStore: JournalPendingStore,
     private val json: Json,
+    private val v2: SmartAlertsV2Api? = null,
+    private val healthContext: com.healthtrackai.app.feature.healthdata.HealthDataContext? = null,
 ) : SmartAlertsRepository {
-    override suspend fun options(): SmartAlertOptionsDto = data(authorizedRequest { api.options() })
+    override suspend fun options(): SmartAlertOptionsDto = data(authorizedRequest { v2?.options() ?: api.options() })
 
     override suspend fun rules(): List<SmartAlertRuleDto> {
         replayPending()
-        return data(authorizedRequest { api.rules() }).also { rules ->
-            if (rules.size > MAX_RULES) throw SmartAlertsFailure("SERVER_RESPONSE_INVALID")
+        return data(authorizedRequest { v2?.rules() ?: api.rules() }).also { rules ->
+            if (rules.size > if (v2 != null)12 else MAX_RULES) throw SmartAlertsFailure("SERVER_RESPONSE_INVALID")
             rules.forEach(::validateRule)
         }
     }
 
     override suspend fun alerts(): ApiPageEnvelope<SmartAlertDto> =
-        authorizedRequest { api.alerts() }.let { response ->
-            if (!response.isSuccessful) throw responseFailure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
-            (response.body() ?: throw SmartAlertsFailure("SERVER_RESPONSE_INVALID", response.code())).also { page ->
-                page.data.forEach(::validateAlert)
-            }
+    authorizedRequest { v2?.alerts() ?: api.alerts() }.let { response ->
+        if (!response.isSuccessful) throw responseFailure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
+        (response.body() ?: throw SmartAlertsFailure("SERVER_RESPONSE_INVALID", response.code())).also { page ->
+            page.data.forEach(::validateAlert)
         }
+    }
 
     override suspend fun alert(id: String): SmartAlertDto =
-        data(authorizedRequest { api.alert(id) }).also(::validateAlert)
+    data(authorizedRequest { v2?.alert(id) ?: api.alert(id) }).also(::validateAlert)
 
     override suspend fun createRule(request: SmartAlertRuleCreate): SmartAlertRuleDto {
         validateThresholds(request.lower, request.upper)
@@ -88,10 +91,11 @@ class DefaultSmartAlertsRepository @Inject constructor(
             put("upper", request.upper?.let(::JsonPrimitive) ?: JsonNull)
             put("policyVersion", request.policyVersion)
             put("notificationsEnabled", request.notificationsEnabled)
+            if (v2 != null)put("source", request.source ?: kotlinx.serialization.json.buildJsonObject { put("sourceType", "USER_INPUT") })
         }
         val key = UUID.randomUUID().toString()
         return queueOnNetworkLoss(key, CREATE, null, body) {
-            data(authorizedRequest { api.createRule(key, body) })
+            data(authorizedRequest { v2?.createRule(key, body) ?: api.createRule(key, body) })
         }
     }
 
@@ -121,9 +125,9 @@ class DefaultSmartAlertsRepository @Inject constructor(
         if (body.size <= 1) return rule
         val key = UUID.randomUUID().toString()
         return queueOnNetworkLoss(key, UPDATE_RULE, rule.id, body) {
-            data(authorizedRequest { api.updateRule(rule.id, key, body) })
+            data(authorizedRequest { v2?.updateRule(rule.id, key, body) ?: api.updateRule(rule.id, key, body) })
         }
-            .also(::validateRule)
+        .also(::validateRule)
     }
 
     override suspend fun deleteRule(rule: SmartAlertRuleDto) {
@@ -131,7 +135,7 @@ class DefaultSmartAlertsRepository @Inject constructor(
         val body = buildJsonObject { put("expectedVersion", rule.version) }
         val key = UUID.randomUUID().toString()
         queueOnNetworkLoss(key, DELETE_RULE, rule.id, body) {
-            val response = authorizedRequest { api.deleteRule(rule.id, key, body) }
+            val response = authorizedRequest { v2?.deleteRule(rule.id, key, body) ?: api.deleteRule(rule.id, key, body) }
             if (!response.isSuccessful) throw responseFailure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
         }
     }
@@ -145,9 +149,9 @@ class DefaultSmartAlertsRepository @Inject constructor(
         }
         val key = UUID.randomUUID().toString()
         return queueOnNetworkLoss(key, UPDATE_ALERT, alert.id, body) {
-            data(authorizedRequest { api.updateAlert(alert.id, key, body) })
+            data(authorizedRequest { v2?.updateAlert(alert.id, key, body) ?: api.updateAlert(alert.id, key, body) })
         }
-            .also(::validateAlert)
+        .also(::validateAlert)
     }
 
     private suspend fun <T> queueOnNetworkLoss(
@@ -170,7 +174,7 @@ class DefaultSmartAlertsRepository @Inject constructor(
                 accountId,
                 PendingJournalOperation(
                     operationId = UUID.randomUUID().toString(),
-                    kind = PENDING_KIND,
+                    kind = if (v2 != null)PENDING_V2 else PENDING_KIND,
                     idempotencyKey = idempotencyKey,
                     payload = payload,
                 ),
@@ -182,27 +186,45 @@ class DefaultSmartAlertsRepository @Inject constructor(
     }
 
     private suspend fun replayPending() {
+        replayPendingKind(PENDING_KIND, false)
+        if (v2 != null)replayPendingKind(PENDING_V2, true)
+    }
+    private suspend fun replayPendingKind(kind: String, useV2: Boolean) {
         val accountId = authRepository.currentAccountId() ?: return
         val operations = try {
-            pendingStore.pending(accountId, PENDING_KIND)
+            pendingStore.pending(accountId, kind)
         } catch (failure: Exception) {
             throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE", cause = failure)
         }
         for (operation in operations) {
             val type = operation.payload["type"]?.jsonPrimitive?.contentOrNull
-                ?: throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
+            ?: throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
             val body = operation.payload["body"]?.jsonObject
-                ?: throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
+            ?: throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
             val targetId = operation.payload["targetId"]?.jsonPrimitive?.contentOrNull
             try {
                 when (type) {
-                    CREATE -> data(authorizedRequest { api.createRule(operation.idempotencyKey, body) })
-                    UPDATE_RULE -> data(authorizedRequest { api.updateRule(requireNotNull(targetId), operation.idempotencyKey, body) })
+                    CREATE -> data(
+                        authorizedRequest {
+                            if (useV2)v2!!.createRule(operation.idempotencyKey, body) else api.createRule(operation.idempotencyKey, body)
+                        }
+                    )
+                    UPDATE_RULE -> data(
+                        authorizedRequest {
+                            if (useV2)v2!!.updateRule(requireNotNull(targetId), operation.idempotencyKey, body) else api.updateRule(requireNotNull(targetId), operation.idempotencyKey, body)
+                        }
+                    )
                     DELETE_RULE -> {
-                        val response = authorizedRequest { api.deleteRule(requireNotNull(targetId), operation.idempotencyKey, body) }
+                        val response = authorizedRequest {
+                            if (useV2)v2!!.deleteRule(requireNotNull(targetId), operation.idempotencyKey, body) else api.deleteRule(requireNotNull(targetId), operation.idempotencyKey, body)
+                        }
                         if (!response.isSuccessful) throw responseFailure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
                     }
-                    UPDATE_ALERT -> data(authorizedRequest { api.updateAlert(requireNotNull(targetId), operation.idempotencyKey, body) })
+                    UPDATE_ALERT -> data(
+                        authorizedRequest {
+                            if (useV2)v2!!.updateAlert(requireNotNull(targetId), operation.idempotencyKey, body) else api.updateAlert(requireNotNull(targetId), operation.idempotencyKey, body)
+                        }
+                    )
                     else -> throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
                 }
                 pendingStore.remove(accountId, operation.operationId)
@@ -219,11 +241,14 @@ class DefaultSmartAlertsRepository @Inject constructor(
     }
 
     private suspend fun <T> authorizedRequest(request: suspend () -> Response<T>): Response<T> =
-        try {
-            authRepository.authorizedRequest(request)
-        } catch (failure: SerializationException) {
-            throw SmartAlertsFailure("SERVER_RESPONSE_INVALID", cause = failure)
-        }
+    try {
+        val fence = healthContext?.fence()
+        val response = authRepository.authorizedRequest(request)
+        if (fence != null && !healthContext.isCurrent(fence))throw kotlinx.coroutines.CancellationException("Account changed")
+        response
+    } catch (failure: SerializationException) {
+        throw SmartAlertsFailure("SERVER_RESPONSE_INVALID", cause = failure)
+    }
 
     private suspend fun <T> data(response: Response<ApiDataEnvelope<T>>): T {
         if (!response.isSuccessful) throw responseFailure(response.code(), response.errorBody()?.string(), response.headers()["Retry-After"])
@@ -250,7 +275,8 @@ class DefaultSmartAlertsRepository @Inject constructor(
     }
 
     private fun validateRule(rule: SmartAlertRuleDto) {
-        if (rule.id.isBlank() || rule.metric !in METRICS || rule.sourceType != "USER_INPUT" ||
+        val supported = rule.sourceType == "USER_INPUT" || v2 != null && rule.sourceType == "HEALTH_CONNECT" && rule.metric == "heartRateBpm" && rule.source?.get("connectionId")?.jsonPrimitive?.contentOrNull != null && rule.source["sourceApp"]?.jsonPrimitive?.contentOrNull != null
+        if (rule.id.isBlank() || rule.metric !in METRICS || !supported ||
             rule.version < 1 || rule.policyVersion.isBlank() ||
             rule.lower?.isFinite() == false || rule.upper?.isFinite() == false ||
             (rule.lower == null && rule.upper == null) ||
@@ -261,20 +287,27 @@ class DefaultSmartAlertsRepository @Inject constructor(
     private fun validateAlert(alert: SmartAlertDto) {
         if (alert.id.isBlank() || alert.version < 1 || alert.severity != "INFO" ||
             alert.status !in ALERT_STATUSES || alert.validity !in ALERT_VALIDITIES ||
-            !alert.referenceOnly || alert.evidence?.sourceType?.let { it != "USER_INPUT" } == true
+            !alert.referenceOnly || alert.evidence?.let { evidence ->
+                evidence.sourceType != "USER_INPUT" && !(v2 != null && evidence.sourceType == "HEALTH_CONNECT" && evidence.metric == "heartRateBpm" && !evidence.connectionId.isNullOrBlank() && !evidence.sourceApp.isNullOrBlank() && evidence.sampleKey?.matches(Regex("[a-f0-9]{64}")) == true)
+            } == true
         ) throw SmartAlertsFailure("SERVER_RESPONSE_INVALID")
     }
 
     companion object {
         private const val PENDING_KIND = "smart-alert-mutation"
+        private const val PENDING_V2 = "smart-alert-mutation-v2"
         private const val CREATE = "CREATE"
         private const val UPDATE_RULE = "UPDATE_RULE"
         private const val DELETE_RULE = "DELETE_RULE"
         private const val UPDATE_ALERT = "UPDATE_ALERT"
         private const val MAX_RULES = 6
         private val METRICS = setOf(
-            "heartRateBpm", "systolicMmHg", "diastolicMmHg",
-            "bodyTemperatureCelsius", "respiratoryRatePerMin", "oxygenSaturationPercent",
+            "heartRateBpm",
+            "systolicMmHg",
+            "diastolicMmHg",
+            "bodyTemperatureCelsius",
+            "respiratoryRatePerMin",
+            "oxygenSaturationPercent",
         )
         private val ALERT_STATUSES = setOf("ACTIVE", "ACKNOWLEDGED", "DISMISSED")
         private val ALERT_VALIDITIES = setOf("VALID", "INVALIDATED")

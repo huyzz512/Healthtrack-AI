@@ -16,6 +16,19 @@ import org.junit.Test
 import retrofit2.Response
 
 class BodyMetricsRepositoryTest {
+    @Test fun latestExplicitlyRequestsManualSourceAndRejectsNewerImports() = runTest {
+        val manual = bodyMetric(measuredAt = "2026-03-01T10:00:00Z")
+        val imported = bodyMetric(id = "00000000-0000-0000-0000-000000000099", measuredAt = "2026-03-02T10:00:00Z", sourceType = "HEALTH_CONNECT").copy(weightKg = 99.0)
+        val api = FakeBodyMetricsApi(listOf(imported, manual))
+        assertEquals(manual, repository(api).latest())
+        assertEquals("USER_INPUT", api.lastQuery?.sourceType)
+    }
+
+    @Test fun latestRemainsEmptyWhenOnlyImportedRecordsExist() = runTest {
+        val api = FakeBodyMetricsApi(listOf(bodyMetric(sourceType = "HEALTH_CONNECT")))
+        assertEquals(null, repository(api).latest())
+    }
+
     @Test
     fun latestSelectsByParsedInstantWhenFractionalPrecisionDiffers() = runTest {
         val later = bodyMetric(

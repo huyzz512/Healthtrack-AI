@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,54 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
+    private class Auth: FakeAuthRepository() { var owner:String?="account-a"; override suspend fun currentAccountId()=owner }
+
+    @Test fun newManualRecordAndDeletionRefreshTheSameCurrentState()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository=TestBodyMetricsRepository();val vm=createViewModel(repository);advanceUntilIdle()
+        val updated=bodyMetric(version=2).copy(heightCm=171.25,weightKg=65.25)
+        repository.latestResult=updated;vm.onEvent(DashboardUiEvent.RefreshBodyMetric);advanceUntilIdle()
+        assertEquals(updated,vm.uiState.value.latestBodyMetric)
+        repository.latestResult=null;vm.onEvent(DashboardUiEvent.RefreshBodyMetric);advanceUntilIdle()
+        assertEquals(null,vm.uiState.value.latestBodyMetric)
+    }
+
+    @Test fun delayedOldAccountResultCannotOverwriteNewAccountBody()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val pending=CompletableDeferred<BodyMetricDto?>();val auth=Auth();val bus=AuthSessionEventBus()
+        val other=bodyMetric().copy(weightKg=77.25)
+        var calls=0
+        val repository=TestBodyMetricsRepository().apply {read={if(calls++==0)pending.await() else other}}
+        val vm=createViewModel(repository,bus,auth);runCurrent()
+        auth.owner="account-b";bus.publish(AuthSessionEvent.SignedIn);runCurrent()
+        pending.complete(bodyMetric().copy(weightKg=55.0));advanceUntilIdle()
+        assertEquals(other,vm.uiState.value.latestBodyMetric)
+    }
+
+    @Test fun delayedResponseAfterSignOutIsDiscardedAndImportedCurrentValueIsRejected()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val pending=CompletableDeferred<BodyMetricDto?>();val auth=Auth();val bus=AuthSessionEventBus()
+        val repository=TestBodyMetricsRepository().apply {read={pending.await()}}
+        val vm=createViewModel(repository,bus,auth);runCurrent()
+        auth.owner=null;bus.publish(AuthSessionEvent.SignedOut);runCurrent()
+        pending.complete(bodyMetric());advanceUntilIdle()
+        assertEquals(null,vm.uiState.value.latestBodyMetric)
+        assertFalse(vm.uiState.value.isLoadingBodyMetric)
+        val imported=createViewModel(TestBodyMetricsRepository(bodyMetric(sourceType="HEALTH_CONNECT")));advanceUntilIdle()
+        assertEquals(null,imported.uiState.value.latestBodyMetric)
+    }
+
+    @Test fun refreshRetainsOnlySameAccountConfirmedBodyOnTemporaryFailure()=runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository=TestBodyMetricsRepository();val vm=createViewModel(repository);advanceUntilIdle()
+        val previous=vm.uiState.value.latestBodyMetric
+        repository.read={throw BodyMetricsFailure("NETWORK_UNAVAILABLE")}
+        vm.onEvent(DashboardUiEvent.RefreshBodyMetric);advanceUntilIdle()
+        assertEquals(previous,vm.uiState.value.latestBodyMetric)
+        repository.read={throw BodyMetricsFailure("AUTH_REQUIRED")}
+        vm.onEvent(DashboardUiEvent.RefreshBodyMetric);advanceUntilIdle()
+        assertEquals(null,vm.uiState.value.latestBodyMetric)
+    }
     @After
     fun resetMainDispatcher() {
         Dispatchers.resetMain()
@@ -69,6 +119,7 @@ class DashboardViewModelTest {
     private fun createViewModel(
         bodyMetrics: BodyMetricsRepository = TestBodyMetricsRepository(),
         eventBus: AuthSessionEventBus = AuthSessionEventBus(),
+        auth: FakeAuthRepository = Auth(),
     ) = DashboardViewModel(
         healthApi = object : FoundationHealthApi {
             override suspend fun health(): ApiDataEnvelope<HealthStatusDto> = throw IllegalStateException("offline")
@@ -98,7 +149,7 @@ class DashboardViewModelTest {
             override suspend fun retryPendingCreates() = Unit
             override suspend fun pendingCreateCount() = 0
         },
-        authRepository = object : FakeAuthRepository() {},
+        authRepository = auth,
         authSessionEventBus = eventBus,
         serverTimeProvider = ServerTimeProvider(),
     )
@@ -107,7 +158,9 @@ class DashboardViewModelTest {
 private class TestBodyMetricsRepository(
     private val createResult: BodyMetricDto = bodyMetric(),
 ) : BodyMetricsRepository {
-    override suspend fun latest(): BodyMetricDto = createResult
+    var latestResult:BodyMetricDto?=createResult
+    var read:(suspend()->BodyMetricDto?)?=null
+    override suspend fun latest(): BodyMetricDto? = read?.invoke() ?: latestResult
     override suspend fun list(query: BodyMetricQuery) = ApiPageEnvelope(emptyList<BodyMetricDto>(), ApiPageMeta(1, 20, 0))
     override suspend fun get(id: String): BodyMetricDto = createResult
     override suspend fun create(idempotencyKey: String, request: BodyMetricCreateRequest): BodyMetricDto = createResult

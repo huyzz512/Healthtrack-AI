@@ -1,0 +1,542 @@
+package com.healthtrackai.app.feature.healthdata
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.healthtrackai.app.core.di.healthTrackEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+data class HealthSelectionUiState(
+    val loading: Boolean = true,
+    val selection: HealthQuerySelection = HealthQuerySelection(),
+    val options: List<JsonObject> = emptyList(),
+    val allSources: Boolean = true,
+    val rows: List<HealthObservation> = emptyList(),
+    val page: Int = 0,
+    val total: Int = 0,
+    val detail: JsonObject? = null,
+    val selected: HealthObservation? = null,
+    val error: String? = null,
+    val metric: String? = null
+)
+class HealthSelectionViewModel(private val repository: HealthDataRepository, private val category: String?, private val section: String?) : ViewModel() {
+    private val mutable = MutableStateFlow(HealthSelectionUiState())
+    val state = mutable.asStateFlow()
+    private var request: kotlinx.coroutines.Job? = null
+    private var detailRequest: kotlinx.coroutines.Job? = null
+    init {
+        viewModelScope.launch {
+            repository.context.restoreOrNull()
+            repository.context.state.collectLatest { selection ->
+                request?.cancel()
+                detailRequest?.cancel()
+                mutable.value = HealthSelectionUiState(selection = selection, allSources = mutable.value.allSources, metric = mutable.value.metric)
+                if (selection.accountId != null) refresh() else mutable.value = mutable.value.copy(loading = false, error = "Hãy đăng nhập để xem dữ liệu sức khỏe.")
+            }
+        }
+    }
+    fun refresh() {
+        request?.cancel()
+        request = viewModelScope.launch {
+            val selection = mutable.value.selection
+            if (selection.accountId == null) return@launch
+            mutable.value = mutable.value.copy(loading = true, error = null)
+            try {
+                val options = repository.options().array("sources").mapNotNull { it as? JsonObject }
+                val result = if (category != null && section != null) repository.history(category, section, selection, mutable.value.allSources, metric = mutable.value.metric) else null
+                mutable.value = mutable.value.copy(
+                    loading = false,
+                    options = options,
+                    rows = result?.data.orEmpty(),
+                    page = result?.meta?.page ?: 0,
+                    total = result?.meta?.total ?: 0
+                )
+            } catch (e: CancellationException) { throw e } catch(e: Exception) {
+                mutable.value = mutable.value.copy(loading = false, rows = emptyList(), total = 0, error = e.message)
+            }
+        }
+    }
+    fun loadMore() {
+        if (mutable.value.loading || mutable.value.rows.size >= mutable.value.total || category == null || section == null) return
+        request?.cancel()
+        request = viewModelScope.launch {
+            val current = mutable.value
+            mutable.value = current.copy(loading = true)
+            try {
+                val page = repository.history(category, section, current.selection, current.allSources, current.page + 1, metric = current.metric)
+                mutable.value = mutable.value.copy(
+                    loading = false,
+                    rows = (current.rows + page.data).distinctBy { it.kind to it.id },
+                    page = page.meta.page,
+                    total = page.meta.total
+                )
+            }
+            catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.value = mutable.value.copy(loading = false, error = e.message) }
+        }
+    }
+    fun select(section: String, source: JsonObject) = viewModelScope.launch {
+        try { repository.context.select(section, source) } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.value = mutable.value.copy(error = e.message) }
+    }
+    fun dates(from: String, to: String) = viewModelScope.launch {
+        try { repository.context.dates(from, to) } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.value = mutable.value.copy(error = e.message) }
+    }
+    fun recentDays() = viewModelScope.launch {
+        try { repository.context.recentDays() } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.value = mutable.value.copy(error = e.message) }
+    }
+    fun allSources(value: Boolean) {
+        mutable.value = mutable.value.copy(allSources = value)
+        refresh()
+    }
+    fun metric(value: String?) {
+        mutable.value = mutable.value.copy(metric = value)
+        refresh()
+    }
+    fun detail(row: HealthObservation) {
+        detailRequest?.cancel()
+        mutable.value = mutable.value.copy(selected = row, detail = null)
+        detailRequest = viewModelScope.launch {
+            try {
+                val detail = repository.detail(row)
+                mutable.value = mutable.value.copy(detail = detail)
+            } catch(e: CancellationException) { throw e } catch(e: Exception) { mutable.value = mutable.value.copy(error = e.message) }
+        }
+    }
+    fun closeDetail() {
+        detailRequest?.cancel()
+        mutable.value = mutable.value.copy(selected = null, detail = null)
+    }
+}
+
+@Composable
+fun HealthSelectionPanel(
+    sections: List<String>,
+    category: String? = null,
+    section: String? = null,
+    onManualOpen: ((String) -> Unit)? = null,
+    refreshKey: Any? = null
+) {
+    val context = LocalContext.current
+    val entry = remember(context) { healthTrackEntryPoint(context.applicationContext) }
+    val factory = remember(entry, category, section) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HealthSelectionViewModel(entry.healthDataRepository(), category, section) as T
+        }
+    }
+    val vm: HealthSelectionViewModel = viewModel(key = "health-selection-${category ?: sections.joinToString()}", factory = factory)
+    val state by vm.state.collectAsStateWithLifecycle()
+    var showSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshKey) { vm.refresh() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            TextButton(onClick = { showSettings = true }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.Tune, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                val today = LocalDate.now()
+                val period = when {
+                    state.selection.startDate == today.minusDays(6).toString() && state.selection.endDate == today.toString() -> "7 ngày gần nhất"
+                    state.selection.startDate == today.toString() && state.selection.endDate == today.toString() -> "Hôm nay"
+                    else -> "${state.selection.startDate} – ${state.selection.endDate}"
+                }
+                val required = sections.filter { it in HEALTH_SECTIONS }
+                val selected = required.count { it in state.selection.sources }
+                Text("$period · Nguồn $selected/${required.size}")
+            }
+            IconButton(onClick = vm::refresh, enabled = !state.loading) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Tải lại dữ liệu")
+            }
+        }
+        if (category != null) {
+            val metrics = when (category) {
+                "body-metrics" -> listOf("WEIGHT", "HEIGHT", "BMI")
+                "vital-signs" -> listOf("HEART_RATE", "BLOOD_PRESSURE", "BODY_TEMPERATURE", "RESPIRATORY_RATE", "OXYGEN_SATURATION")
+                "activity" -> listOf("STEPS", "EXERCISE")
+                else -> emptyList()
+            }
+            val metricLabels = mapOf(
+                "WEIGHT" to "Cân nặng",
+                "HEIGHT" to "Chiều cao",
+                "HEART_RATE" to "Nhịp tim",
+                "BLOOD_PRESSURE" to "Huyết áp",
+                "BODY_TEMPERATURE" to "Nhiệt độ",
+                "RESPIRATORY_RATE" to "Nhịp thở",
+                "OXYGEN_SATURATION" to "SpO₂",
+                "STEPS" to "Số bước",
+                "EXERCISE" to "Bài tập"
+            )
+            if (metrics.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = state.metric == null, onClick = { vm.metric(null) }, label = { Text("Mọi chỉ số") })
+                metrics.forEach {metric ->
+                    FilterChip(selected = state.metric == metric, onClick = { vm.metric(metric) }, label = { Text(metricLabels[metric] ?: metric) })
+                }
+            }
+            Row {
+                Switch(checked = state.allSources, onCheckedChange = vm::allSources)
+                Text("Lịch sử tất cả nguồn", modifier = Modifier.padding(12.dp))
+            }
+            Text("${state.total} bản ghi · dữ liệu ngoài chỉ đọc", style = MaterialTheme.typography.labelLarge)
+            state.rows.forEach { row ->
+                Card(
+                    onClick = {
+                        if (row.kind in setOf("BODY_METRIC", "VITAL_SIGN", "WORKOUT") && onManualOpen != null) onManualOpen(row.id) else vm.detail(row)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(observationTitle(row), fontWeight = FontWeight.Bold)
+                        Text(observationTime(row.observedAt), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            if (row.source.sourceType == "HEALTH_CONNECT") "Health Connect · ${row.source.sourceApp.orEmpty()}" else "Tự nhập · ${row.source.sourceType}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        observationLines(row).forEach { Text(it) }
+                        if (row.event.endTime != null) Text(
+                            "${observationTime(row.event.startTime)} – ${observationTime(row.event.endTime)}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (row.dataState != "VALID")Text("Dữ liệu cũ chưa đầy đủ.", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            if (state.rows.isEmpty() && !state.loading)Text("Chưa có dữ liệu trong khoảng ngày và nguồn đã chọn.")
+            if (state.rows.size<state.total)OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
+        }
+        if (state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    if (showSettings) AlertDialog(
+        onDismissRequest = { showSettings = false },
+        title = { Text("Nguồn và thời gian") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Mặc định là 7 ngày gần nhất, kết thúc hôm nay và tự cập nhật khi sang ngày mới. Nguồn đã chọn dùng chung giữa các màn hình."
+                )
+                TextButton(onClick = vm::recentDays) { Text("Về 7 ngày gần nhất") }
+                OutlinedButton(onClick = { chooseDate(context, state.selection.startDate) { vm.dates(it, state.selection.endDate) } }) { Text("Từ ${state.selection.startDate}") }
+                OutlinedButton(onClick = { chooseDate(context, state.selection.endDate) { vm.dates(state.selection.startDate, it) } }) { Text("Đến ${state.selection.endDate}") }
+                Text(state.selection.timezone, style = MaterialTheme.typography.labelSmall)
+                sections.filter { it in HEALTH_SECTIONS }.forEach { name ->
+                    Text(SECTION_LABELS[name].orEmpty(), style = MaterialTheme.typography.labelLarge)
+                    val choices = state.options.filter { option ->
+                        option.array("supportedSections").any { it.jsonPrimitive.content == name } && (name != "BODY_METRICS" || option.text("sourceType") == "USER_INPUT")
+                    }
+                    if (name == "BODY_METRICS") Text(
+                        "Bạn tự nhập · dùng chung chiều cao, cân nặng và BMI. Bản ghi đồng bộ cũ vẫn có trong lịch sử tất cả nguồn.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    choices.forEach { source ->
+                        FilterChip(
+                            selected = sameSource(state.selection.sources[name], source),
+                            onClick = { vm.select(name, source) },
+                            label = { Text(source.sourceLabel()) }
+                        )
+                    }
+                    val chosen = state.selection.sources[name]
+                    if (chosen == null) Text("Chưa chọn nguồn mặc định.", style = MaterialTheme.typography.bodySmall)
+                    else if (!state.loading && choices.none { sameSource(it, chosen) }) Text("Nguồn đã chọn không còn khả dụng; hãy chọn lại.", color = MaterialTheme.colorScheme.error)
+                }
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Xong") } },
+    )
+    state.selected?.let { row ->
+        AlertDialog(
+            onDismissRequest = vm::closeDetail,
+            title = { Text(observationTitle(row)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Bản ghi nguồn chỉ đọc · phiên bản ${row.version}")
+                    observationLines(row).forEach { Text(it) }
+                    Text("Ứng dụng nguồn: ${row.source.sourceApp.orEmpty()}")
+                    Text("Thời điểm: ${row.observedAt.orEmpty()}")
+                    val payload = state.detail?.get("payload") as? JsonObject
+                    if (payload != null) Text(
+                        "${(payload["samples"] as? JsonArray)?.size?.let {"$it mẫu nhịp tim"} ?: (payload["stages"] as? JsonArray)?.size?.let {"$it giai đoạn giấc ngủ"} ?: "Đã đối chiếu bản ghi nguồn."}"
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::closeDetail) { Text("Đóng") } }
+        )
+    }
+}
+private fun chooseDate(context: android.content.Context, current: String, selected: (String) -> Unit) {
+    val date = runCatching { LocalDate.parse(current) }.getOrDefault(LocalDate.now())
+    DatePickerDialog(context, { _, y, m, d -> selected(LocalDate.of(y, m+1, d).toString()) }, date.year, date.monthValue-1, date.dayOfMonth).show()
+}
+@Composable
+fun HealthSectionChoices(
+    selected: Set<String>,
+    toggle: (String) -> Unit,
+    goals: List<JsonObject>,
+    goalIds: Set<String>,
+    toggleGoal: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Nhóm dữ liệu được sử dụng", fontWeight = FontWeight.Bold)
+        ALL_HEALTH_SECTIONS.forEach {section ->
+            FilterChip(selected = section in selected, onClick = { toggle(section) }, label = { Text(SECTION_LABELS[section].orEmpty()) })
+        }
+        if ("GOALS" in selected) {
+            goals.filter { it.text("status") == "ACTIVE" }.forEach {goal ->
+                goal.text("id")?.let {id ->
+                    FilterChip(
+                        selected = id in goalIds,
+                        onClick = { toggleGoal(id) },
+                        label = { Text("${goal.text("type")} · ${goal.text("targetValue")}") }
+                    )
+                }
+            }
+            if (goals.isEmpty())Text("Chưa có mục tiêu để chọn.")
+        }
+    }
+}
+@Composable
+fun HealthFactsView(facts: JsonObject, showLastKnown: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("${facts.text("startDate")} – ${facts.text("endDate")} · ${facts.text("timezone")}")
+        facts.array("sections").mapNotNull { it as? JsonObject }.forEach {section ->
+            Text(
+                "${SECTION_LABELS[section.text("section")] ?: section.text("section")} · ${section.text("state")}",
+                fontWeight = FontWeight.Bold
+            )
+            section.array("series").mapNotNull { it as? JsonObject }.forEach {series ->
+                val snapshot = if (showLastKnown)healthMetricSnapshot(facts, section.text("section").orEmpty(), series.text("metric").orEmpty())else null
+                val summary = snapshot?.summary ?: series["summary"] as? JsonObject
+                val value = summary?.text("value") ?: "Chưa có dữ liệu"
+                Text("${series.text("metric")}: $value ${series.text("unit").orEmpty()} · ${series.text("state")}")
+                snapshot?.updatedAt?.let {
+                    Text("Lần cập nhật gần nhất: ${observationTime(it).substringBeforeLast(':')}", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    "Nguồn: ${series.text("sourceType").orEmpty()} · ${summary?.text("observationCount") ?: "—"} quan sát",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                var expanded by remember(series) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded)"Ẩn từng ngày" else "Xem từng ngày") }
+                if (expanded)(series["days"] as? JsonArray ?: series["buckets"] as? JsonArray)?.forEach {element ->
+                    val day = element as? JsonObject
+                    if (day != null)Text("${day.text("date")}: ${day.text("value")?:"—"} · ${day.text("state")}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            section.array("goals").mapNotNull { it as? JsonObject }.forEach {goal ->
+                Text(
+                    "Mục tiêu ${goal.text("date")}: ${goal.text("actualValue")?:"—"}/${goal.text("targetValue")} ${goal.text("unit")} · ${goal.text("state")}"
+                )
+            }
+        }
+    }
+}
+data class HealthOverviewState(
+    val result: JsonObject? = null,
+    val latest: List<HealthObservation> = emptyList(),
+    val error: String? = null,
+    val loading: Boolean = true
+)
+class HealthOverviewViewModel(private val repository: HealthDataRepository, private val api: com.healthtrackai.app.core.network.contract.PhaseApi): ViewModel() {
+    private val mutable = MutableStateFlow(HealthOverviewState())
+    val state = mutable.asStateFlow()
+    private var previousSelection: HealthQuerySelection? = null
+    init {
+        viewModelScope.launch {
+            repository.context.restoreOrNull()
+            repository.context.state.collectLatest {selection ->
+                val previous = if (sameHealthOverviewQuery(previousSelection, selection))mutable.value else HealthOverviewState()
+                previousSelection = selection
+                mutable.value = previous.copy(loading = true, error = null)
+                if (selection.accountId == null) {
+                    mutable.value = HealthOverviewState(loading = false)
+                    return@collectLatest
+                }
+                val selected = HEALTH_SECTIONS.filter { it in selection.sources }.toSet()
+                try {
+                    if (selected.isEmpty()) {
+                        mutable.value = HealthOverviewState(loading = false)
+                        return@collectLatest
+                    }
+                    repository.validate(selection, selected)
+                    val result = repository.request { api.analyticsQuery(selection.analyticsBody(selected)) }.data
+                    val latest = mutableListOf<HealthObservation>()
+                    for ((section, category) in listOf("VITAL_SIGNS" to "vital-signs"))if (section in selected) {
+                        // Fetch each scalar independently; a height record must not hide newer weight.
+                        for (metric in if (section == "BODY_METRICS")listOf("HEIGHT", "WEIGHT") else listOf("HEART_RATE"))repository.history(category, section, selection, false, metric = metric).data.firstOrNull()?.let { latest+=it }
+                    }
+                    mutable.value = HealthOverviewState(result, latest.distinctBy { it.kind to it.id }, loading = false)
+                }catch(e: CancellationException) { throw e }catch(e: Exception) {
+                    val temporary = e is java.io.IOException || (e is com.healthtrackai.app.core.network.contract.ApiFailure && e.code in setOf("NETWORK_UNAVAILABLE", "SERVER_UNAVAILABLE", "DATABASE_UNAVAILABLE"))
+                    mutable.value = if (temporary)previous.copy(error = e.message, loading = false)else HealthOverviewState(error = e.message, loading = false)
+                }
+            }
+        }
+    }
+}
+@Composable
+fun HealthOverviewPanel(latestOnly: Boolean = false) {
+    val state = healthOverviewState("health-overview-$latestOnly")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (latestOnly)"Số đo gần nhất" else "Sức khỏe theo nguồn đã chọn",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (!latestOnly) HealthSelectionPanel(HEALTH_SECTIONS)
+        if (state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (latestOnly)LatestMeasurements(state.latest)
+        else state.result?.let { HealthFactsView(it, showLastKnown = true) }
+        if (!state.loading && state.result == null && state.error == null)Text("Chọn nguồn bên trên để xem số đo và hoạt động.")
+    }
+}
+@Composable
+private fun LatestMeasurements(rows: List<HealthObservation>) {
+    val metrics = listOf(
+        Triple("Cân nặng", "weightKg", "kg"),
+        Triple("Chiều cao", "heightCm", "cm"),
+        Triple("Nhịp tim", "heartRateBpm", "bpm"),
+    )
+    metrics.forEach { (label, key, unit) ->
+        val row = rows.firstOrNull { it.summary.text(key) != null || key == "heartRateBpm" && it.summary.text("lastBpm") != null }
+        val value = row?.summary?.text(key) ?: if (key == "heartRateBpm")row?.summary?.text("lastBpm")else null
+        if (row != null && value != null)Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Icon(
+                        when (key) {
+                            "weightKg" -> Icons.Rounded.MonitorWeight
+                            "heightCm" -> Icons.Rounded.Straighten
+                            else -> Icons.Rounded.FavoriteBorder
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.padding(12.dp).size(24.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(value.replace('.', ','), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            unit,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                    }
+                    val origin = when (row.source.sourceType) {
+                        "HEALTH_CONNECT" -> "Health Connect"
+                        "USER_INPUT" -> "Tự nhập"
+                        else -> "Nguồn khác"
+                    }
+                    Text(
+                        "${observationTime(row.observedAt).substringBeforeLast(':')} · $origin",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+@Composable
+fun healthOverviewState(key: String): HealthOverviewState {
+    val context = LocalContext.current
+    val entry = remember(context) { healthTrackEntryPoint(context.applicationContext) }
+    val factory = remember(entry) {
+        object: ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")override fun<T: ViewModel>create(modelClass: Class<T>): T = HealthOverviewViewModel(entry.healthDataRepository(), entry.phaseApi()) as T
+        }
+    }
+    val vm: HealthOverviewViewModel = viewModel(key = key, factory = factory)
+    val state by vm.state.collectAsStateWithLifecycle()
+    return state
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SleepHistoryRoute(onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("Giấc ngủ") }, navigationIcon = { TextButton(onClick = onBack) { Text("Quay lại") } })
+        }
+    ) {padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) { HealthSelectionPanel(listOf("SLEEP"), "sleep", "SLEEP") }
+    }
+}
+fun observationTime(value: String?): String = runCatching {
+    Instant.parse(value).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
+}.getOrDefault("Chưa xác định")
+fun observationTitle(row: HealthObservation) = when (row.kind) {
+    "HC_WEIGHT", "BODY_METRIC" -> "Số đo cơ thể"
+    "HC_HEIGHT" -> "Chiều cao"
+    "HC_HEART_RATE", "VITAL_SIGN" -> "Dấu hiệu sinh tồn"
+    "HC_STEPS" -> "Số bước"
+    "HC_SLEEP" -> "Giấc ngủ"
+    "HC_EXERCISE", "WORKOUT" -> "Buổi vận động"
+    else -> "Bản ghi sức khỏe"
+}
+fun observationLines(row: HealthObservation): List<String> {
+    val labels = mapOf(
+        "weightKg" to "Cân nặng (kg)",
+        "heightCm" to "Chiều cao (cm)",
+        "bmi" to "BMI",
+        "heartRateBpm" to "Nhịp tim (bpm)",
+        "lastBpm" to "Mẫu nhịp tim mới nhất (bpm)",
+        "count" to "Số bước",
+        "selectedSampleCount" to "Số mẫu trong khoảng",
+        "sampleCount" to "Tổng mẫu",
+        "stageCount" to "Giai đoạn được ghi",
+        "systolicMmHg" to "Huyết áp tâm thu (mmHg)",
+        "diastolicMmHg" to "Huyết áp tâm trương (mmHg)",
+        "bodyTemperatureCelsius" to "Nhiệt độ (°C)",
+        "oxygenSaturationPercent" to "SpO₂ (%)",
+        "respiratoryRatePerMin" to "Nhịp thở (/phút)",
+        "exerciseTypeCode" to "Loại bài tập",
+        "durationSeconds" to "Thời lượng (giây)",
+        "steps" to "Số bước",
+        "distanceMeters" to "Quãng đường (m)",
+        "caloriesBurnedKcal" to "Năng lượng (kcal)",
+        "activityType" to "Hoạt động"
+    )
+    return row.summary.mapNotNull { (key, value) ->
+        if (key == "lastSampleTime" || value == JsonNull)null else "${labels[key]?:key}: ${(value as? JsonPrimitive)?.contentOrNull ?: "—"}"
+    }
+}

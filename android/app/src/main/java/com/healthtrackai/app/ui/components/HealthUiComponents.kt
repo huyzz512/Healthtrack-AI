@@ -37,7 +37,7 @@ fun HealthScreenHeader(title: String, subtitle: String, modifier: Modifier = Mod
 }
 
 @Composable
-fun DemoBadge(text: String = "DỮ LIỆU MẪU", modifier: Modifier = Modifier) {
+fun DemoBadge(modifier: Modifier = Modifier, text: String = "DỮ LIỆU MẪU") {
     Surface(modifier = modifier, shape = CircleShape, color = HealthPalette.Mint) {
         Text(text, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = HealthPalette.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }

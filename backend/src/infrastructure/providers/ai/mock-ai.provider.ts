@@ -9,7 +9,7 @@ import type {
 @Injectable()
 export class MockAIProvider implements AIProvider {
   complete(request: AICompletionRequest): Promise<AICompletionResponse> {
-    void request;
+    if (request.mealPhoto) return Promise.resolve({content:JSON.stringify({items:[],note:'Chế độ mô phỏng: không có dịch vụ nhận diện ảnh được gọi. Bạn có thể nhập món thủ công.'}),model:'foundation-mock',provider:'mock'});
 
     return Promise.resolve({
       content:

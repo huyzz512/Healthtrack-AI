@@ -198,6 +198,7 @@ HEALTH_SYNC_DUPLICATE
 HEALTH_SYNC_REJECTED
 HEALTH_CONNECT_CONSENT_REQUIRED
 HEALTH_SYNC_RATE_LIMITED
+HEALTH_DATA_SOURCE_UNAVAILABLE
 ACTIVITY_ENTRY_INVALID
 ACTIVITY_GOAL_CONFLICT
 ACTIVITY_SOURCE_UNAVAILABLE
@@ -350,6 +351,22 @@ AI content is labeled as AI-generated, does not diagnose, prescribe, alter medic
 
 Backend aggregates; Android renders. Missing data remains missing rather than becoming zero or generated sample data. Backend creates PDFs with source, unit, time range, creation time, and a separate label for optional AI summaries.
 
+### CCR-014 — last confirmed display summaries (approved 2026-12-08)
+
+Analytics series optionally include nullable `lastKnownSummary`, using the existing
+AnalyticsBucket schema. It preserves selected `from`/`to`, caps `observedTo` at
+the stream's verified endpoint and contains numeric values only when that capped
+window is AVAILABLE under existing ownership, source, coverage and conflict rules.
+It is not a complete total through the present. Current `summary` and `state`
+retain their existing semantics, including null numbers for PARTIAL.
+
+Android may display this confirmed summary with “Lần cập nhật gần nhất: …” using
+its observedTo, and retain it during refresh only within the same account/source/
+date/timezone selection. Reports, AI facts, goals and alerts do not use it as a
+fallback. Revoked/disconnected/open/incomplete sources and invalid/conflicted or
+empty capped results produce no fallback number. No client-side summation or
+source substitution is permitted. See [CCR-014](../governance/contract-changes/CCR-014-last-known-health-summary.md).
+
 ## Compatibility
 
 Android must safely handle unknown enum values. Removing/renaming fields, changing types/semantics, changing auth, errors, time, or units is breaking. Adding an optional field is non-breaking only after Android compatibility is confirmed.
@@ -452,3 +469,163 @@ preference does not disable evaluation/history; disabling clears eligibility,
 re-enabling does not replay old notifications. Android owns local notification
 permissions/dedup/delivery; no server push provider added. OQ-007 medical rules
 remain deferred. Synthetic examples: backend/test/fixtures/phase10-contract.json.
+
+## CCR-013 — System-wide health-data integration (approved 2026-12-08)
+
+The user confirmed the named joint Backend/Android package CCR-013 / ADR-014 /
+DB-INT-001. See [CCR-013](../governance/contract-changes/CCR-013-system-wide-health-data.md)
+for the normative request/response, source, date, unit, alert and compatibility
+rules. This is an additive integration; all previously released routes, enums,
+DTOs, consent gates and manual behavior retain their meanings.
+
+Five authenticated reads: GET `/health-data/options`, `/health-data/body-metrics`,
+`/health-data/vital-signs`, `/health-data/activity`, `/health-data/sleep`.
+Lists require UTC `from`/`to` for `[from,to)` (at most 366 days), support explicit
+source binding and category metrics, and return paginated typed source-labeled
+rows. HC time precision is nine digits and values such as 65.125 kg are retained.
+The nine kinds are BODY_METRIC, VITAL_SIGN, WORKOUT, HC_WEIGHT, HC_HEIGHT,
+HC_HEART_RATE, HC_STEPS, HC_SLEEP, HC_EXERCISE. Imported rows are read-only and
+link to the existing owned Health Sync detail; there are no manual projection copies.
+Unfiltered history is a labeled union, not an aggregate. Bounded scans fail with
+ANALYTICS_QUERY_LIMIT_EXCEEDED rather than returning truncated totals.
+
+Eight source-aware alert operations are under `/health-data`: GET
+`smart-alerts/options`, POST/GET `smart-alert-rules`, PATCH/DELETE
+`smart-alert-rules/{id}`, GET `smart-alerts`, GET/PATCH `smart-alerts/{id}`.
+They retain UUID Idempotency-Key, CAS/expectedVersion, principal ownership,
+no-store envelopes and uniform owner-404 behavior. Create requires `source`:
+USER_INPUT, or HEALTH_CONNECT with connectionId/sourceApp. There are at most
+six manual plus six HC rules, with immutable metric/binding. HC supports only
+heartRateBpm and policy `personal-threshold-info-hc-v2`; new rules start disabled.
+INFO/referenceOnly, personal thresholds, 24h freshness/cooldown and no backfill
+apply. HC evidence has exact sample measuredAt, owned import ID/version,
+connectionId/sourceApp and opaque sampleKey; v2-only SOURCE_UNAVAILABLE suppresses
+notifications after connection/scope loss. Durable snapshot scans and sample
+cursors recover work across restarts without replaying notifications.
+
+Only these new paths can return 422 HEALTH_DATA_SOURCE_UNAVAILABLE for an owned
+unsupported binding. Foreign/missing IDs remain 404 RESOURCE_NOT_FOUND. Old
+alert routes remain manual-only and exclude HC v2 evidence and invalidation enums.
+
+Android stores account-scoped source/date preferences with the existing DataStore.
+Today, measured profile cards, history, goal viewing/defaults, Analytics, new
+Reports and AI preview share the explicit selection. Existing goal source/start/
+timezone, declared profile values and generated PDFs are immutable through this
+selection. AI expansion requires in-app allowedSections consent and a new preview;
+31-day/five-goal AI limits, GENERAL health isolation and includeAiSummary=false
+remain. Source/date changes invalidate previews and pending context signatures.
+There is no new permission, dependency, clinical threshold or provider budget.
+
+Typed examples/mocks: `backend/test/fixtures/health-data-contract.json` and the
+six-type 36-record dataset in `docs/development/fixtures/health-connect-demo-2026-12-08.json`.
+Verification and phone acceptance are tracked in the implementation handoff.
+
+### CCR-015 — manual current body measurements (approved 2026-12-08)
+
+Profile, Overview and Analytics current height/weight/BMI now use one shared,
+latest USER_INPUT body record, obtained through the existing body list with an
+explicit manual filter and no analysis-date filter. Preserve record pairing,
+server BMI, nullable fields and its measuredAt timestamp. A missing manual record
+stays empty with an entry action; never substitute or copy imported data.
+
+The approved Android BODY_METRICS default is visibly fixed to USER_INPUT. Only
+that saved source preference changes; other source/date preferences remain.
+Body Analytics, new reports and consented AI previews use this explicit selection.
+Period averages and daily history retain Backend semantics and separate labels;
+they are not the current body record. Selection changes invalidate previews under
+existing revision/consent rules. Generated reports and existing goal bindings are
+not rewritten. Imported body data remain readable in labeled all-source history;
+Health Connect permission/sync APIs and supported Backend source policies remain
+compatible for older clients. No schema, path, DTO, unit, time or database change.
+See [CCR-015](../governance/contract-changes/CCR-015-manual-body-measurements.md)
+and `backend/test/fixtures/manual-body-client.json`.
+
+### CCR-016 AI explanations briefings and meal photos
+
+Approved by the project owner for Backend and Android on 2026-12-08. Existing
+envelopes, authentication, consent types, modes, limits and food-entry writes
+remain compatible. New requests are optional extensions; no schema migration.
+
+`POST /ai/context/preview` and health-mode `POST /ai/turns` accept optional
+`insight: {kind:"EXPLAIN"|"BRIEFING",section?:Section,metric?:string,
+includeCurrentBody?:boolean}`.
+EXPLAIN metric requires section; the section must be selected and metric must
+exist in that section. BRIEFING does not accept section/metric filters. GENERAL
+does not accept insight. Insight body selections require USER_INPUT. Preview
+returns the validated insight and signs it into previewToken; send must repeat
+it exactly. `includeCurrentBody` defaults false. A separate unchecked UI choice
+explicitly permits the latest manual body snapshot even outside the selected
+dates; BODY_METRICS must still be selected and covered by health consent. The
+existing preview digest binds that choice and the included manual measurements.
+
+For insight requests only, `facts` adds:
+
+* `insight`: the validated selection.
+* `currentBody`: latest USER_INPUT `{heightCm,weightKg,bmi,measuredAt,sourceType,
+  version}`, or null. Read only if BODY_METRICS is selected/consented and
+  includeCurrentBody is explicitly true; independent of period means, no imported
+  fallback, nullable fields retained. A valid opted-in snapshot can provide
+  context even if the selected period has no observations; without the opt-in,
+  that empty period retains AI_NO_CONTEXT_DATA.
+* `comparison`: `{state,reason,items,startDate?,endDate?,currentStartDate?,
+  currentEndDate?,days?}`. Items contain section/metric/unit/current/previous/delta
+  calculated by Backend. Previous/current values require AVAILABLE section-series
+  summaries. A rolling week compares its completed subset with an equal preceding
+  period, explicitly carrying both date ranges; today-only has no completed
+  subset and is unavailable. Missing/partial data never becomes zero or a stale
+  current value. Context changes invalidate the existing preview token.
+
+Answers retain existing AI provenance/disclaimer. Unsupported numeric tokens
+are rejected against the allowed facts, including localized decimal/date forms;
+this is an additional output check, not proof of clinical meaning or association
+of each number. UI retains the selected facts and sources for inspection.
+
+`GET /ai/options` adds capabilities `insights:true,mealPhotos:true` and
+`mealPhotos:{policyVersion:"meal-photo-v1",description,maxImageBytes:65536,
+maxImageDimension:512}`. Existing maxProviderBytes applies to text; image calls
+have an internal 96 KiB provider body cap within the unchanged 100 KiB API parser
+cap. Images use existing real-call reservations/quotas/project caps, no automatic
+POST retry, vendor fallback or budget increase.
+
+GENERAL temporary `POST /ai/turns` may include
+`mealPhoto:{imageBase64,policyVersion:"meal-photo-v1",accepted:true}`. Only canonical
+base64 of a single-scan JPEG <=64 KiB, dimensions <=512, no EXIF/ICC/comment
+metadata is accepted. No URL/file ID is accepted. Android redraws to sRGB JPEG
+and strips encoder metadata before sending. Reject history, health context,
+preview and insight on photo turns. Image acceptance is separate per-request
+consent, disclosing OpenAI processing/retention and optional USDA food-name
+lookup; existing health/document consent is not reused. Images are memory-only,
+never in storage, chat or logs. Request HMAC includes image/acceptance; durable
+turn metadata and conservative spend reservations retain existing behavior.
+
+Photo `turn.answer` is a validated JSON string:
+`{items:[{name,searchTerm,grams:number|null}],note}`. Up to six items, name <=150,
+searchTerm <=100, gram estimate 1..5000 with <=2 decimal places, note <=800. The
+model cannot supply kcal or source writes; unknown fields and unsafe output
+are rejected. Empty items is a valid no-food/mock result with a clear note.
+The UI reviews names and portions and explicitly confirms all food writes.
+Lost temporary results remain unrecoverable under the existing replay contract;
+the same key never dispatches twice. A new paid attempt is explicit.
+
+`POST /ai/food-reference/search` accepts
+`{query:string<=100,policyVersion:"meal-photo-v1",accepted:true}` and returns
+`{foods:[{id,description,kcalPer100g,source}],source,basis:"100 g",estimated:true}`.
+Private, authenticated, no query parameters, no-store; six requests/account/minute
+per process and bounded upstream response/deadline. Upstream searches use only
+the chosen generic food term, not health context or image. Nutrition facts are
+from USDA FoodData Central, not the LLM. Missing results return an empty list;
+upstream failure is `503 FOOD_REFERENCE_UNAVAILABLE`. Server-only optional
+`NUTRITION_FDC_API_KEY`; empty uses USDA's rate-limited DEMO_KEY.
+
+Users select a food reference and confirm grams; kcal is calculated with decimal
+half-up rounding to two places. Manual kcal remains available and visibly manual.
+Photo-assisted confirmed USDA entries show the exact saved name with the suffix
+“Ước tính USDA” before confirmation. This preserves the existing journal schema
+and makes estimation visible in old clients too; it is not new imported data.
+Multiple dishes use stable per-item UUID keys and the existing durable Android
+food-create queue. Already saved/pending rows lock; partial failures are visible.
+Cancellation before confirmation creates no food entries. Existing records are
+not rewritten or deleted.
+
+Fixtures: `backend/test/fixtures/ai-insights-meals.json`. Scope and acceptance:
+[CCR-016](../governance/contract-changes/CCR-016-ai-insights-meal-photos.md).

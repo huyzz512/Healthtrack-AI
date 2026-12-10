@@ -212,7 +212,10 @@ internal fun CreateEditReminderSheet(
                 MedicationTimesEditor(
                     times = draft.medicationTimes,
                     selected = selectedMedicationTime,
-                    onSelect = { selectedMedicationTime = it; selectedTimeSlot = "medication" },
+                    onSelect = {
+                        selectedMedicationTime = it
+                        selectedTimeSlot = "medication"
+                    },
                     onAdd = {
                         val existing = draft.medicationTimes.split(',').toSet()
                         val next = listOf("08:00", "12:00", "18:00", "20:00", "22:00").firstOrNull { it !in existing } ?: "09:00"
@@ -241,15 +244,26 @@ internal fun CreateEditReminderSheet(
                     value = appointmentDate(draft.appointmentLocalDateTime),
                     onClick = { dateTarget = ReminderDateTarget.APPOINTMENT },
                 )
-                Text("Múi giờ: ${draft.timezone}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Múi giờ: ${draft.timezone}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
 
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Rung khi nhắc lịch", fontWeight = FontWeight.SemiBold)
-                            Text("Lưu riêng trên thiết bị này", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Lưu riêng trên thiết bị này",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(checked = draft.vibrationEnabled, onCheckedChange = { onDraftChange(draft.copy(vibrationEnabled = it)) })
                     }
@@ -279,22 +293,30 @@ internal fun CreateEditReminderSheet(
         DatePickerDialog(
             onDismissRequest = { dateTarget = null },
             confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { millis ->
-                        val date = java.time.Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        onDraftChange(
-                            when (target) {
-                                ReminderDateTarget.START -> draft.copy(startDate = date.toString(), endDate = if (draft.endDate == draft.startDate) date.toString() else draft.endDate)
-                                ReminderDateTarget.END -> draft.copy(endDate = date.toString())
-                                ReminderDateTarget.APPOINTMENT -> draft.copy(appointmentLocalDateTime = "$date ${parseTime(selectedTime()).format(DateTimeFormatter.ofPattern("HH:mm"))}")
-                            },
-                        )
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            val date = java.time.Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                            onDraftChange(
+                                when (target) {
+                                    ReminderDateTarget.START -> draft.copy(startDate = date.toString(), endDate = if (draft.endDate == draft.startDate) date.toString() else draft.endDate)
+                                    ReminderDateTarget.END -> draft.copy(endDate = date.toString())
+                                    ReminderDateTarget.APPOINTMENT -> draft.copy(appointmentLocalDateTime = "$date ${parseTime(selectedTime()).format(DateTimeFormatter.ofPattern("HH:mm"))}")
+                                },
+                            )
+                        }
+                        dateTarget = null
                     }
-                    dateTarget = null
-                }) { Text("Chọn") }
+                ) { Text("Chọn") }
             },
             dismissButton = { TextButton(onClick = { dateTarget = null }) { Text("Hủy") } },
-        ) { DatePicker(state = pickerState, title = { Text("Chọn ngày") }, colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)) }
+        ) {
+            DatePicker(
+                state = pickerState,
+                title = { Text("Chọn ngày") },
+                colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+            )
+        }
     }
 }
 
@@ -330,7 +352,10 @@ private fun ReminderCategorySelector(selected: String, allowAppointment: Boolean
 
 @Composable
 private fun SecondaryTimeButton(label: String, value: String, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilterChip(selected = selected, onClick = onClick, label = { Text(value) })
     }
@@ -367,10 +392,27 @@ private fun ReminderTypeFields(draft: ReminderDraft, onDraftChange: (ReminderDra
         ReminderInput("Tên nhắc lịch", draft.title, { onDraftChange(draft.copy(title = it)) })
         when (draft.type) {
             "WATER" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ReminderInput("Mục tiêu nước (ml)", draft.waterTargetMl, { onDraftChange(draft.copy(waterTargetMl = it.filter(Char::isDigit))) }, Modifier.weight(1f), KeyboardType.Number)
-                ReminderInput("Mỗi (phút)", draft.waterIntervalMinutes, { onDraftChange(draft.copy(waterIntervalMinutes = it.filter(Char::isDigit))) }, Modifier.weight(1f), KeyboardType.Number)
+                ReminderInput(
+                    "Mục tiêu nước (ml)",
+                    draft.waterTargetMl,
+                    { onDraftChange(draft.copy(waterTargetMl = it.filter(Char::isDigit))) },
+                    Modifier.weight(1f),
+                    KeyboardType.Number
+                )
+                ReminderInput(
+                    "Mỗi (phút)",
+                    draft.waterIntervalMinutes,
+                    { onDraftChange(draft.copy(waterIntervalMinutes = it.filter(Char::isDigit))) },
+                    Modifier.weight(1f),
+                    KeyboardType.Number
+                )
             }
-            "SLEEP" -> ReminderInput("Nhắc trước giờ ngủ (phút)", draft.sleepLeadMinutes, { onDraftChange(draft.copy(sleepLeadMinutes = it.filter(Char::isDigit))) }, keyboardType = KeyboardType.Number)
+            "SLEEP" -> ReminderInput(
+                "Nhắc trước giờ ngủ (phút)",
+                draft.sleepLeadMinutes,
+                { onDraftChange(draft.copy(sleepLeadMinutes = it.filter(Char::isDigit))) },
+                keyboardType = KeyboardType.Number
+            )
             "MEDICATION" -> {
                 ReminderInput("Tên thuốc", draft.medicationName, { onDraftChange(draft.copy(medicationName = it)) })
                 ReminderInput("Liều dùng (tùy chọn)", draft.dosage, { onDraftChange(draft.copy(dosage = it)) })
@@ -379,7 +421,12 @@ private fun ReminderTypeFields(draft: ReminderDraft, onDraftChange: (ReminderDra
             "APPOINTMENT" -> {
                 ReminderInput("Cơ sở y tế (tùy chọn)", draft.appointmentProvider, { onDraftChange(draft.copy(appointmentProvider = it)) })
                 ReminderInput("Địa điểm (tùy chọn)", draft.appointmentLocation, { onDraftChange(draft.copy(appointmentLocation = it)) })
-                ReminderInput("Nhắc trước (phút)", draft.appointmentLeadMinutes, { onDraftChange(draft.copy(appointmentLeadMinutes = it.filter(Char::isDigit))) }, keyboardType = KeyboardType.Number)
+                ReminderInput(
+                    "Nhắc trước (phút)",
+                    draft.appointmentLeadMinutes,
+                    { onDraftChange(draft.copy(appointmentLeadMinutes = it.filter(Char::isDigit))) },
+                    keyboardType = KeyboardType.Number
+                )
             }
         }
         ReminderInput("Ghi chú (tùy chọn)", draft.notes, { onDraftChange(draft.copy(notes = it)) }, singleLine = false)
@@ -390,7 +437,10 @@ private fun ReminderTypeFields(draft: ReminderDraft, onDraftChange: (ReminderDra
 private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDraft) -> Unit, onDateClick: (ReminderDateTarget) -> Unit) {
     var oneTime by remember(draft.startDate, draft.endDate) { mutableStateOf(draft.startDate.isNotBlank() && draft.startDate == draft.endDate) }
     var showAdvanced by remember { mutableStateOf(false) }
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Lặp lại", fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -409,8 +459,14 @@ private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDra
                                     oneTime = true
                                     onDraftChange(draft.copy(startDate = date.toString(), endDate = date.toString(), weekdays = date.dayOfWeek.value.toString()))
                                 }
-                                1 -> { oneTime = false; onDraftChange(draft.copy(startDate = LocalDate.now().toString(), endDate = "", weekdays = "1,2,3,4,5,6,7")) }
-                                else -> { oneTime = false; onDraftChange(draft.copy(startDate = LocalDate.now().toString(), endDate = "", weekdays = "1,2,3,4,5")) }
+                                1 -> {
+                                    oneTime = false
+                                    onDraftChange(draft.copy(startDate = LocalDate.now().toString(), endDate = "", weekdays = "1,2,3,4,5,6,7"))
+                                }
+                                else -> {
+                                    oneTime = false
+                                    onDraftChange(draft.copy(startDate = LocalDate.now().toString(), endDate = "", weekdays = "1,2,3,4,5"))
+                                }
                             }
                         },
                         label = { Text(label, maxLines = 1) },
@@ -421,7 +477,15 @@ private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDra
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     (1..7).forEach { day ->
                         val selected = day in draft.repeatDaySet()
-                        val label = when (day) { 1 -> "T2"; 2 -> "T3"; 3 -> "T4"; 4 -> "T5"; 5 -> "T6"; 6 -> "T7"; else -> "CN" }
+                        val label = when (day) {
+                            1 -> "T2"
+                            2 -> "T3"
+                            3 -> "T4"
+                            4 -> "T5"
+                            5 -> "T6"
+                            6 -> "T7"
+                            else -> "CN"
+                        }
                         Box(
                             Modifier.size(42.dp).background(
                                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
@@ -430,11 +494,18 @@ private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDra
                                 val days = draft.repeatDaySet().toMutableSet()
                                 if (selected) { if (days.size > 1) days.remove(day) } else days.add(day)
                                 oneTime = false
-                                onDraftChange(draft.copy(weekdays = days.sorted().joinToString(","), endDate = if (draft.endDate == draft.startDate) "" else draft.endDate))
+                                onDraftChange(
+                                    draft.copy(weekdays = days.sorted().joinToString(","), endDate = if (draft.endDate == draft.startDate) "" else draft.endDate)
+                                )
                             },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(label, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                label,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -447,11 +518,20 @@ private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDra
                 DateSettingRow("Ngày bắt đầu", draft.startDate.ifBlank { "Chọn ngày" }, { onDateClick(ReminderDateTarget.START) })
                 if (!oneTime) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        DateSettingRow("Ngày kết thúc", draft.endDate.ifBlank { "Không giới hạn" }, { onDateClick(ReminderDateTarget.END) }, Modifier.weight(1f))
+                        DateSettingRow(
+                            "Ngày kết thúc",
+                            draft.endDate.ifBlank { "Không giới hạn" },
+                            { onDateClick(ReminderDateTarget.END) },
+                            Modifier.weight(1f)
+                        )
                         if (draft.endDate.isNotBlank()) TextButton(onClick = { onDraftChange(draft.copy(endDate = "")) }) { Text("Bỏ") }
                     }
                 }
-                Text("Múi giờ thiết bị: ${draft.timezone}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Múi giờ thiết bị: ${draft.timezone}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
@@ -459,7 +539,10 @@ private fun RecurrenceSettings(draft: ReminderDraft, onDraftChange: (ReminderDra
 
 @Composable
 private fun DateSettingRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(label, Modifier.weight(1f))
         Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
@@ -526,7 +609,10 @@ private fun WheelNumberPicker(
             ) {
                 items(values.toList(), key = { it }) { item ->
                     val distance = kotlin.math.abs(item - selectedIndex)
-                    Box(Modifier.fillMaxWidth().height(48.dp).clickable { scope.launch { listState.animateScrollToItem(item) } }, contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.fillMaxWidth().height(48.dp).clickable { scope.launch { listState.animateScrollToItem(item) } },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             "%02d".format(item),
                             color = if (item == selectedIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -539,7 +625,7 @@ private fun WheelNumberPicker(
             }
             Box(
                 Modifier.align(Alignment.Center).fillMaxWidth().height(48.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
             )
             LaunchedEffect(selectedIndex) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         }
@@ -548,11 +634,11 @@ private fun WheelNumberPicker(
 
 @Composable
 private fun categoryStyle(type: String): Triple<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color> = when (type) {
-        "WATER" -> Triple(Icons.Rounded.WaterDrop, HealthPalette.NutritionAccent, HealthPalette.NutritionBackground)
-        "SLEEP" -> Triple(Icons.Rounded.Nightlight, HealthPalette.SleepAccent, HealthPalette.SleepBackground)
-        "MEDICATION" -> Triple(Icons.Rounded.Medication, HealthPalette.ActivityAccent, HealthPalette.ActivityBackground)
-        else -> Triple(Icons.Rounded.MonitorHeart, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-    }
+    "WATER" -> Triple(Icons.Rounded.WaterDrop, HealthPalette.NutritionAccent, HealthPalette.NutritionBackground)
+    "SLEEP" -> Triple(Icons.Rounded.Nightlight, HealthPalette.SleepAccent, HealthPalette.SleepBackground)
+    "MEDICATION" -> Triple(Icons.Rounded.Medication, HealthPalette.ActivityAccent, HealthPalette.ActivityBackground)
+    else -> Triple(Icons.Rounded.MonitorHeart, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
+}
 
 private fun reminderSuggestedTitle(type: String): String = when (type) {
     "WATER" -> "Uống 1 ly nước"

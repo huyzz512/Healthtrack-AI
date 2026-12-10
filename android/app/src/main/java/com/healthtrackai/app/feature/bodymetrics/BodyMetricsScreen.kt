@@ -90,6 +90,7 @@ fun BodyMetricsScreen(
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    federatedHistory: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
@@ -116,6 +117,9 @@ fun BodyMetricsScreen(
             )
         },
     ) { padding ->
+        if (federatedHistory != null) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) { federatedHistory() }
+        } else
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()

@@ -1,0 +1,16 @@
+{
+  "explanationSelection": {"kind":"EXPLAIN","section":"NUTRITION","metric":"caloriesKcal"},
+  "briefingSelection": {"kind":"BRIEFING"},
+  "mealDraft": {
+    "items":[{"name":"Cơm trắng","searchTerm":"white rice cooked","grams":150}],
+    "note":"Khẩu phần ước tính cần người dùng kiểm tra. Chưa có món nào được lưu."
+  },
+  "foodReference": {
+    "foods":[{"id":"synthetic-123","description":"Synthetic cooked rice","kcalPer100g":130,"source":"USDA FoodData Central"}],
+    "source":"USDA FoodData Central","basis":"100 g","estimated":true
+  },
+  "confirmedPortionExample":{"grams":150,"caloriesKcal":195},
+  "photoPolicyVersion":"meal-photo-v1",
+  "photoLimits":{"maxImageBytes":65536,"maxImageDimension":512},
+  "synthetic":true
+}

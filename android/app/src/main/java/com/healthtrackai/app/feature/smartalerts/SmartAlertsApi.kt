@@ -25,15 +25,19 @@ data class SmartAlertMetricOptionDto(
 
 @Serializable
 data class SmartAlertOptionsDto(
-    val policyVersion: String,
+    val policyVersion: String = "personal-threshold-info-v1",
     val metrics: List<SmartAlertMetricOptionDto>,
     val freshnessSeconds: Int,
     val cooldownSeconds: Int,
-    val maxRules: Int,
+    val maxRules: Int = 12,
     val defaultEnabled: Boolean,
     val severity: String,
     val referenceOnly: Boolean,
     val disclosure: String,
+    val policies:List<String> = emptyList(),
+    val sources:List<JsonObject> = emptyList(),
+    val maxManualRules:Int=6,
+    val maxHealthConnectRules:Int=6,
 )
 
 @Serializable
@@ -51,6 +55,7 @@ data class SmartAlertRuleDto(
     val effectiveAt: String,
     val createdAt: String,
     val updatedAt: String,
+    val source:JsonObject?=null,
 )
 
 @Serializable
@@ -64,6 +69,7 @@ data class SmartAlertEvidenceDto(
     val sourceType: String,
     val sourceId: String,
     val sourceVersion: Int,
+    val connectionId:String?=null,val sourceApp:String?=null,val sampleKey:String?=null,
 )
 
 @Serializable

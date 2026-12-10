@@ -387,7 +387,7 @@ fun RemindersRoute(onBack: (() -> Unit)? = null) {
 }
 
 @Composable
-fun TodayRoute(onOpenNutrition: () -> Unit = {}) {
+fun TodayRoute(onOpenNutrition: (LocalDate) -> Unit = {}, onOpenAnalytics: () -> Unit = {}) {
     val remindersVm = remindersViewModel("today")
     val reminderState by remindersVm.uiState.collectAsStateWithLifecycle()
     val nutritionVm = nutritionViewModel("today-nutrition")
@@ -398,6 +398,7 @@ fun TodayRoute(onOpenNutrition: () -> Unit = {}) {
         nutritionState = nutritionState,
         onNutritionEvent = nutritionVm::onEvent,
         onOpenNutrition = onOpenNutrition,
+        onOpenAnalytics = onOpenAnalytics,
     )
 }
 

@@ -12,6 +12,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BodyMetricsModule } from './modules/body-metrics/body-metrics.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { HealthDataModule } from './modules/health-data/health-data.module.js';
 import { HealthProfileModule } from './modules/health-profile/health-profile.module.js';
 import { HealthSyncModule } from './modules/health-sync/health-sync.module.js';
 import { MedicalRecordsModule } from './modules/medical-records/medical-records.module.js';
@@ -34,6 +35,7 @@ import { VitalSignsModule } from './modules/vital-signs/vital-signs.module.js';
     DatabaseModule,
     ProviderModule,
     HealthModule,
+    HealthDataModule,
     AuthModule,
     UsersModule,
     HealthProfileModule,

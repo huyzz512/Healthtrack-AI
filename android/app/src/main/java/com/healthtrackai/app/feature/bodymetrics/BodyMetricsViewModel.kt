@@ -138,6 +138,7 @@ class BodyMetricsViewModel(
             }
         }
     }
+    fun openResource(id: String) { viewModelScope.launch { try {openDetail(repository.get(id))} catch(e:ApiFailure){_uiState.value=_uiState.value.copy(errorMessage=e.message)} } }
 
     fun closeDetail() {
         detailRequestSequence += 1

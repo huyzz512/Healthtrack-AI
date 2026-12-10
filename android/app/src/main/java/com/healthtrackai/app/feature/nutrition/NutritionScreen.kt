@@ -94,6 +94,7 @@ fun NutritionScreen(
     state: NutritionUiState,
     onEvent: (NutritionUiEvent) -> Unit,
     onBack: () -> Unit,
+    onPhoto: () -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(state.statusMessage) { state.statusMessage?.let { snackbarHost.showSnackbar(it) } }
@@ -153,6 +154,7 @@ fun NutritionScreen(
                     onSelect = { onEvent(NutritionUiEvent.Refresh(it)) },
                 )
             }
+            item { TextButton(onClick = onPhoto, enabled = !state.isSaving) { Text("Thêm bữa ăn bằng ảnh AI") } }
             item { FoodSummaryCard(state) }
             if (state.pendingCreates > 0) {
                 item {

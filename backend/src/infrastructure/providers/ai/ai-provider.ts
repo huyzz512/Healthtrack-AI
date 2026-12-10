@@ -1,5 +1,6 @@
 export interface AICompletionRequest {
   readonly prompt: string;
+  readonly mealPhoto?: { imageBase64: string; policyVersion: string; accepted: true };
   readonly minimizedContext?: Readonly<Record<string, unknown>>;
   readonly consentReference?: string;
   readonly mode?: 'GENERAL'|'HEALTH_CONTEXT'|'PERSONAL_SUMMARY';

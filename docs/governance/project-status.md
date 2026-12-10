@@ -1,5 +1,100 @@
 # Project status
 
+## Three AI features delivered locally — CCR-016, 2026-12-08
+
+D-047 approves Backend and Android implementation of metric explanations,
+personal briefings and reviewed meal-photo journaling. All three now have Android
+entry points and Backend integration under existing ownership/consent/budget
+controls. No new dependency or migration; existing health history is preserved.
+Backend 380 unit tests and Phase 9 PostgreSQL/HTTP 37 cases PASS. Android 180 tests,
+assembly and lint PASS, zero lint errors/29 existing warnings; OpenAPI is current.
+Real explanation/briefing calls pass on a synthetic account, and image recognition
+plus USDA lookup pass on the phone using a public food image. No personal health
+context or image was sent by these phone checks and no food save was pressed.
+Extended image benchmark/device matrix and production remain NOT VERIFIED.
+See [handoff](../development/ai-insights-meal-photos-handoff.md).
+
+## Manual current body measurements — CCR-015, 2026-12-08
+
+D-046 records explicit Backend and Android approval. Overview, Profile and
+Analytics now share the same latest USER_INPUT body record, independently of the
+analysis date range. The UI labels current manual values and measurement time;
+period means/history are separate. Existing imported records remain accessible
+and read-only. Only the BODY_METRICS source preference changes to manual.
+
+Verification: Android assembly/unit/lint PASS, 172 tests, lint zero errors/29
+existing warnings. Backend lint/typecheck/build/unit/OpenAPI checks PASS, 369 unit
+tests. Phase 8 PostgreSQL integration PASS, 35 cases including the synthetic
+manual-versus-import/period-mean regression. The final APK is installed on the
+connected Samsung; read-only phone checks confirm matching height/weight across
+all three tabs, manual provenance and access to imported history. No user data
+was created, edited or deleted during the phone checks. Extended offline/account,
+landscape and large-font device acceptance remain NOT VERIFIED. Details:
+[CCR-015](contract-changes/CCR-015-manual-body-measurements.md) and
+[handoff](../development/system-wide-health-data-handoff.md).
+
+## System-wide health-data integration — implemented locally 2026-12-08
+
+D-045 and the user's implementation approval authorize CCR-013 / ADR-014 /
+DB-INT-001 for Backend and Android. Added federated histories, shared account-scoped
+source/date selection, observed profile and dashboard facts, source-aware
+activity/goals, analytics, reports, AI context and opt-in personal heart-rate alerts.
+Imported observations retain their original provenance and remain read-only.
+Updated integration contract, generated OpenAPI, fixtures and regression tests.
+The additive migration is applied locally; migration status and schema drift pass.
+
+Completed verification: 368 Backend unit tests, 182 PostgreSQL integration cases
+across the affected suites, and 149 Android unit tests; Backend lint/typecheck/build,
+OpenAPI checks and Android lint/assemble pass. The existing 36-record synthetic
+phone dataset retains its identities, values, timestamps and versions after migration
+and repeat sync. The final debug APK is installed on the connected phone; Home
+renders activity and sleep totals for the completed-date selection. Full device
+acceptance, staging and production are NOT VERIFIED. The user requested immediate
+delivery and deferred extended testing and documentation polish. See the
+[handoff](../development/system-wide-health-data-handoff.md) for limits and evidence.
+
+## Six-type Health Connect demo — 2026-12-08
+
+D-044 phone dataset **PASS**: 36 new synthetic Toolbox records synced through
+the real Android/Health Connect/API path: 7 Weight, 1 Height, 7 Steps, 7 Heart
+Rate (70 samples), 7 Sleep and 7 walking Exercise sessions. All six streams
+have complete-window coverage. Verified source cards and rendered values in
+all six phone filters. Repeat foreground sync preserves all 36 identities,
+payloads, source timestamps and version 1 without duplicates. Three earlier
+Weight fixtures remain, giving 39 Toolbox imports in total.
+
+Raw source dates span 30 November–8 December because of Toolbox date/time
+behavior; recipes and observed payloads are explicitly separate. No application,
+contract, schema or dependency change was needed for this dataset. This scoped
+acceptance does not complete the full device/permission/lifecycle matrix or
+incremental Changes sync. See the [dataset and verification record](../development/health-connect-demo-dataset-2026-12-08.md).
+
+## Health Connect stabilization — 2026-12-08
+
+User prioritized the existing Health Connect flow before wearable/AI expansion
+(D-043). Fixed Android snapshot windows exceeding 30 days, flattened-summary
+display, visible partial/error outcomes, installation/account/permission fences,
+serialized foreground-only retries and record pagination. Existing APIs, six
+record types, storage, dependencies and consent policy remain unchanged.
+Android build/unit/lint PASS: **140 tests**, including **17 new Health Connect
+regressions**, lint 0 errors/29 warnings. Backend Phase 6 PostgreSQL/HTTP **29
+PASS**. Final debug APK installed on the connected Samsung phone; official
+Toolbox 2.3.5 installed and opened for user-controlled synthetic records.
+
+The user initially reported no Health Connect data, then confirmed that a
+Toolbox Weight record appeared in HealthTrack. Diagnosed the original guide's
+unit error: Toolbox 2.3.5 takes grams, so `65.125` correctly appears as
+`0.065125 kg`; corrected the fixture to input `65125`. The user then confirmed
+correct display of **65.125 kg** and no duplicate on repeat sync. Backend
+read-back confirms one live identity, version 1 and complete-window coverage:
+**Weight phone scenario PASS**. The subsequent D-044 six-type fixture acceptance
+is recorded above; full joint acceptance remains **NOT VERIFIED**.
+Incremental provider Changes sync and the complete
+six-type/device/lifecycle matrix remain pending. See the
+[work record](../development/health-connect-stabilization-2026-12-08.md) and
+[phone test guide](../android/health-connect-local-test.md). These scoped results
+do not declare Phase 6 joint acceptance complete.
+
 ## Current stage
 
 Phase 11 / Backend hardening — **LOCAL AND HOSTED CI VERIFIED; STAGING PREPARATION

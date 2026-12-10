@@ -86,6 +86,22 @@ test('SQL read retains sub-millisecond event precision and local date boundaries
  const a=await active();await sql('INSERT INTO body_metrics(id,"userId","heightCm","weightKg",bmi,"measuredAt","sourceType","updatedAt") VALUES($1,$2,170,68.5,23.7,$3,\'USER_INPUT\',now())',[randomUUID(),a.principal.userId,'2026-12-01T03:00:00.000001Z']);
  const d=ok(await query(a,{sections:['BODY_METRICS'],bodySource:{sourceType:'USER_INPUT'}}));assert.equal(metric(d,'BODY_METRICS','weightKg').summary.latestAt,'2026-12-01T03:00:00.000001000Z');
 });
+
+test('CCR-015 manual current record stays distinct from period mean and newer imports remain in history',async()=>{
+ const f=JSON.parse(await readFile(new URL('./fixtures/manual-body-client.json',import.meta.url),'utf8'));
+ const a=await active();for(const record of f.manualRecords)ok(await post('body-metrics',record,a),201);
+ await importSource(a,['WEIGHT','HEIGHT']);
+ const list=ok(await request(`${f.currentRequest.path}?sourceType=${f.currentRequest.sourceType}&page=1&pageSize=20`,a));
+ assert.equal(list[0].weightKg,f.expectedCurrentWeightKg);assert.equal(list[0].sourceType,'USER_INPUT');assert.equal(list[0].heightCm,170.25);
+ const data=ok(await query(a,f.analysisRequest)),series=metric(data,'BODY_METRICS','weightKg');
+ assert.equal(series.source.sourceType,'USER_INPUT');assert.equal(series.aggregation,'MEAN');assert.equal(series.summary.value,f.expectedPeriodMeanWeightKg);
+ assert.notEqual(list[0].weightKg,series.summary.value);
+ const history=ok(await request('health-data/body-metrics?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&page=1&pageSize=20',a));
+ const imported=history.find(row=>row.kind==='HC_WEIGHT');assert.ok(imported);assert.equal(imported.editable,false);assert.ok(Date.parse(imported.observedAt)>Date.parse(list[0].measuredAt));
+ assert.ok(history.some(row=>row.kind==='BODY_METRIC'&&row.id===list[0].id));
+ const empty=ok(await query(a,{...f.analysisRequest,startDate:'2026-11-29',endDate:'2026-11-29'}));assert.equal(metric(empty,'BODY_METRICS','weightKg').summary.value,null);
+ assert.equal(ok(await request('body-metrics?sourceType=USER_INPUT&page=1&pageSize=20',a))[0].id,list[0].id);
+});
 test('a failed SQL section rolls back to savepoint and other sections still render, with no fake zero',async()=>{
  const a=await active();ok(await post('food-entries',food,a),201);const body=module.get(BodyMetricsApplicationService),original=body.analyticsRead;body.analyticsRead=(_p,scope)=>scope.$queryRawUnsafe('SELECT private_missing_column_marker');
  try{const d=ok(await query(a,{sections:['BODY_METRICS','NUTRITION'],bodySource:{sourceType:'USER_INPUT'}}));assert.equal(section(d,'BODY_METRICS').state,'SOURCE_UNAVAILABLE');assert.equal(section(d,'BODY_METRICS').errorCode,'ANALYTICS_SOURCE_UNAVAILABLE');assert.equal(metric(d,'NUTRITION','caloriesKcal').summary.value,250);}finally{body.analyticsRead=original;}
@@ -109,7 +125,34 @@ test('all six HC types preserve precision, source choice, raw sample mean and un
 });
 test('disconnected HC remains readable with PARTIAL null instead of fabricated progress',async()=>{
  const a=await active(),{source,connection}=await importSource(a,['WEIGHT']);ok(await request(`health-sync/connections/${connection.id}`,a,'PATCH',{expectedVersion:1,status:'DISCONNECTED'}));
- const d=ok(await query(a,{sections:['BODY_METRICS'],bodySource:source}));assert.equal(metric(d,'BODY_METRICS','weightKg').summary.state,'PARTIAL');assert.equal(metric(d,'BODY_METRICS','weightKg').summary.value,null);
+ const d=ok(await query(a,{sections:['BODY_METRICS'],bodySource:source}));assert.equal(metric(d,'BODY_METRICS','weightKg').summary.state,'PARTIAL');assert.equal(metric(d,'BODY_METRICS','weightKg').summary.value,null);assert.equal(metric(d,'BODY_METRICS','weightKg').lastKnownSummary,null);
+});
+
+test('CCR-014 returns confirmed numeric and interval totals without changing current PARTIAL summaries',async()=>{
+ const a=await active(),{source}=await importSource(a);
+ const extra={endDate:'2026-12-05',sections:['BODY_METRICS','VITAL_SIGNS','ACTIVITY','SLEEP'],bodySource:source,vitalsSource:source,activitySource:source,sleepSource:source};
+ const data=ok(await query(a,extra));
+ for(const [group,name,value]of [['BODY_METRICS','weightKg',68.51],['VITAL_SIGNS','heartRateBpm',358.33],['ACTIVITY','steps',1234],['SLEEP','elapsedMinutes',1.01]]){
+  const series=metric(data,group,name);assert.equal(series.state,'PARTIAL');assert.equal(series.summary.value,null);
+  assert.equal(series.lastKnownSummary.state,'AVAILABLE');assert.equal(series.lastKnownSummary.value,value);
+  assert.equal(series.lastKnownSummary.observedTo,'2026-12-02T00:00:00.000000000Z');
+  assert.equal(series.lastKnownSummary.from,series.summary.from);assert.equal(series.lastKnownSummary.to,series.summary.to);
+ }
+ assert.equal(metric(data,'BODY_METRICS','bmi').lastKnownSummary??null,null);
+ const complete=ok(await query(a,{...extra,endDate:'2026-12-01'}));assert.equal(metric(complete,'ACTIVITY','steps').summary.value,1234);assert.equal(metric(complete,'ACTIVITY','steps').lastKnownSummary,null);
+ const other=await active();err(await query(other,extra),404,'RESOURCE_NOT_FOUND');
+});
+
+test('CCR-014 does not invent fallback coverage, empty values, deleted data or an open snapshot',async()=>{
+ const a=await active(),{source,connection}=await importSource(a,['WEIGHT']);
+ const qx={endDate:'2026-12-05',sections:['BODY_METRICS'],bodySource:source};
+ for(const startDate of ['2026-11-29','2026-12-03'])assert.equal(metric(ok(await query(a,{...qx,startDate})),'BODY_METRICS','weightKg').lastKnownSummary,null);
+ assert.equal(metric(ok(await query(a,qx)),'BODY_METRICS','weightKg').lastKnownSummary.value,68.51);
+ ok(await post(`health-sync/connections/${connection.id}/reconciliations`,{recordType:'WEIGHT',connectionVersion:1,from:'2026-11-30T00:00:00Z',to:'2026-12-02T00:00:00Z'},a),201);
+ assert.equal(metric(ok(await query(a,qx)),'BODY_METRICS','weightKg').lastKnownSummary,null);
+ const b=await active(),other=await importSource(b,['WEIGHT']);
+ ok(await post(`health-sync/connections/${other.connection.id}/batches`,{recordType:'WEIGHT',connectionVersion:1,sequence:2,snapshotId:null,changes:[{changeId:randomUUID(),operation:'DELETE',sourceRecordId:'synthetic-WEIGHT'}]},b));
+ assert.equal(metric(ok(await query(b,{...qx,bodySource:other.source})),'BODY_METRICS','weightKg').lastKnownSummary,null);
 });
 test('real PDF report/private storage round trip has owner-only content, selected model and stable metadata',async()=>{
  await drain();const a=await active();ok(await post('food-entries',food,a),201);ok(await post('mood-entries',{mood:'HAPPY',note:'private-mood-note-marker',recordedAt:'2026-12-01T03:00:00Z'},a),201);

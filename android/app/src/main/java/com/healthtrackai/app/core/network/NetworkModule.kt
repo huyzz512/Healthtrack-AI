@@ -202,6 +202,9 @@ object NetworkModule {
     fun provideSmartAlertsApi(retrofit: Retrofit): SmartAlertsApi =
         retrofit.create(SmartAlertsApi::class.java)
 
+    @Provides @Singleton
+    fun provideSmartAlertsV2Api(retrofit: Retrofit): com.healthtrackai.app.feature.smartalerts.SmartAlertsV2Api = retrofit.create(com.healthtrackai.app.feature.smartalerts.SmartAlertsV2Api::class.java)
+
     @Provides
     @Singleton
     fun provideSmartAlertsRepository(
@@ -209,5 +212,7 @@ object NetworkModule {
         authRepository: AuthRepository,
         pendingStore: JournalPendingStore,
         json: Json,
-    ): SmartAlertsRepository = DefaultSmartAlertsRepository(api, authRepository, pendingStore, json)
+        v2:com.healthtrackai.app.feature.smartalerts.SmartAlertsV2Api,
+        healthContext:com.healthtrackai.app.feature.healthdata.HealthDataContext,
+    ): SmartAlertsRepository = DefaultSmartAlertsRepository(api, authRepository, pendingStore, json,v2,healthContext)
 }

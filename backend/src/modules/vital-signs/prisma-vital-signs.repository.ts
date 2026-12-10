@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { AlertSourceSink } from '../smart-alerts/alerts.port.js';
 import type { ReadWindow } from '../../common/analytics/source.js';
 import { readOwnedObservations } from '../../infrastructure/database/owned-analytics-read.js';
+import { readOwnedHealthHistory } from '../../infrastructure/database/owned-health-history.js';
 import type { VitalSign, Prisma } from '../../generated/prisma/client.js';
 import type { HistoryQuery, StoredMeasurement } from '../../common/measurements/measurement.js';
 import { resourceError } from '../../common/validation/health-input.js';
@@ -26,6 +27,9 @@ function where(owner: string, query: HistoryQuery): Prisma.VitalSignWhereInput {
 @Injectable()
 export class PrismaVitalSignsRepository extends VitalSignsRepository {
   constructor(@Inject(ConfigService) private readonly analyticsConfig: ConfigService, @Inject(AlertSourceSink) private readonly alerts: AlertSourceSink) { super(); }
+  healthHistory(scope: object, owner: string, window: ReadWindow) {
+    return readOwnedHealthHistory(scope, this.analyticsConfig, 'vital_signs', ['heartRateBpm', 'systolicMmHg', 'diastolicMmHg', 'bodyTemperatureCelsius', 'respiratoryRatePerMin', 'oxygenSaturationPercent'], owner, window);
+  }
   analyticsRead(scope: object, owner: string, window: ReadWindow) {
     return readOwnedObservations(scope, this.analyticsConfig, 'vital_signs', 'measuredAt', ["heartRateBpm","systolicMmHg","diastolicMmHg","bodyTemperatureCelsius","respiratoryRatePerMin","oxygenSaturationPercent"], null, window, owner);
   }

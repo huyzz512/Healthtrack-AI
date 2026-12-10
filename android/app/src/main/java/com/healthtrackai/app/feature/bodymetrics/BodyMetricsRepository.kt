@@ -52,8 +52,8 @@ class DefaultBodyMetricsRepository @Inject constructor(
     private val serverTimeProvider: ServerTimeProvider,
 ) : BodyMetricsRepository {
     override suspend fun latest(): BodyMetricDto? {
-        val firstPage = list(BodyMetricQuery(page = 1, pageSize = MAX_PAGE_SIZE))
-        return firstPage.data.maxWithOrNull(
+        val firstPage = list(BodyMetricQuery(page = 1, pageSize = MAX_PAGE_SIZE, sourceType = "USER_INPUT"))
+        return firstPage.data.filter { it.sourceType == "USER_INPUT" }.maxWithOrNull(
             compareBy<BodyMetricDto> { parseMeasuredAt(it.measuredAt) }.thenBy { it.id },
         )
     }

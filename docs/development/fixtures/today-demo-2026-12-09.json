@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Asia/Saigon",
+  "synthetic": true,
+  "purpose": "User-requested samples for testing today's app screens; not real health observations",
+  "healthConnect": {
+    "sourceApp": "androidx.health.connect.client.devtool",
+    "records": [
+      { "type": "STEPS", "count": 3200, "durationMinutes": 30 },
+      { "type": "HEART_RATE", "baseBpm": 74, "generatedSamples": true, "durationMinutes": 5 },
+      { "type": "SLEEP", "durationMinutes": 420 },
+      { "type": "EXERCISE", "exerciseType": "WALKING", "durationMinutes": 15 }
+    ]
+  },
+  "journals": [
+    { "type": "FOOD", "foodName": "[MAU 09-12] Bua sang kiem thu", "portion": 250, "portionUnit": "G", "caloriesKcal": 350, "mealType": "BREAKFAST" },
+    { "type": "WATER", "amountMl": 250 },
+    { "type": "MOOD", "mood": "NORMAL", "note": "[MAU 09-12] Du lieu kiem thu, khong phai cam xuc thuc te." }
+  ],
+  "verification": {
+    "result": "PASS",
+    "newRecords": 7,
+    "previousRecordsUnchanged": 80,
+    "manualBodyMeasurementsUnchanged": true,
+    "timestampsWithinTodayAndNotFuture": true,
+    "allHealthConnectStreamsComplete": true,
+    "aiCalls": 0
+  }
+}

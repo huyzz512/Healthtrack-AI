@@ -1,0 +1,12 @@
+{
+  "approval": "CCR-015, Backend and Android approved 2026-12-08",
+  "currentRequest": { "path": "body-metrics", "sourceType": "USER_INPUT", "dateFilter": null },
+  "analysisRequest": { "sections": ["BODY_METRICS"], "bodySource": {"sourceType": "USER_INPUT"} },
+  "manualRecords": [
+    {"measuredAt": "2026-12-01T00:00:00Z", "heightCm": 170.25, "weightKg": 60.25},
+    {"measuredAt": "2026-12-01T01:00:00Z", "heightCm": 170.25, "weightKg": 80.25}
+  ],
+  "expectedCurrentWeightKg": 80.25,
+  "expectedPeriodMeanWeightKg": 70.25,
+  "importedHistoryMustRemain": true
+}

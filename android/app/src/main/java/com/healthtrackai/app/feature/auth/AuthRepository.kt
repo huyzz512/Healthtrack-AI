@@ -55,13 +55,15 @@ class DefaultAuthRepository @Inject constructor(
     private val json: Json,
     private val serverTimeProvider: ServerTimeProvider,
     private val authSessionEventBus: AuthSessionEventBus,
+    private val healthDataChanges: com.healthtrackai.app.feature.healthdata.HealthDataChangeBus = com.healthtrackai.app.feature.healthdata.HealthDataChangeBus(),
 ) : AuthRepository {
     private val refreshMutex = Mutex()
 
     override suspend fun <T> authorizedRequest(request: suspend () -> Response<T>): Response<T> {
+        val ownerBefore = readAccountId()
         val session = usableSession(readStoredSession() ?: throw AuthFailure("AUTH_REQUIRED"))
         val response = execute { request() }
-        if (response.code() != 401) return response
+        if (response.code() != 401) { recordHealthMutation(response, ownerBefore); return response }
         response.errorBody()?.close()
         refreshSession(session)
         val retried = execute { request() }
@@ -74,7 +76,15 @@ class DefaultAuthRepository @Inject constructor(
             }
             throw AuthFailure("AUTH_REQUIRED", httpStatus = 401)
         }
+        recordHealthMutation(retried, ownerBefore)
         return retried
+    }
+    private suspend fun recordHealthMutation(response: Response<*>, owner: String?) {
+        if (!response.isSuccessful || owner == null || readAccountId() != owner) return
+        val request = response.raw().request
+        if (request.method in setOf("GET", "HEAD", "OPTIONS")) return
+        val path = request.url.encodedPath.removePrefix("/api/v1/").substringBefore('/')
+        if (path in setOf("body-metrics", "vital-signs", "workouts", "activity-goals", "health-sync", "health-profile", "food-entries", "mood-entries", "water-intakes")) healthDataChanges.changed(owner)
     }
 
     override suspend fun signIn(identifier: String, password: String) {

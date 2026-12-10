@@ -32,8 +32,8 @@ internal fun postEligibleSmartAlertNotification(
     if (eligibleAt.isAfter(now.plusSeconds(60))) return cancel(context, alert.id)
     val measuredAt = runCatching { Instant.parse(alert.evidence.measuredAt) }.getOrNull()
         ?: return cancel(context, alert.id)
-    val age = runCatching { Duration.between(measuredAt, now).seconds }.getOrNull() ?: return cancel(context, alert.id)
-    if (age !in 0..MAX_FRESH_AGE_SECONDS) return cancel(context, alert.id)
+    val age = runCatching { Duration.between(measuredAt, now) }.getOrNull() ?: return cancel(context, alert.id)
+    if (age.isNegative || age > Duration.ofSeconds(MAX_FRESH_AGE_SECONDS)) return cancel(context, alert.id)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     ) return
