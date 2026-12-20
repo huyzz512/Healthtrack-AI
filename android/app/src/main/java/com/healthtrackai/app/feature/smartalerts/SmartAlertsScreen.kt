@@ -36,6 +36,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.healthtrackai.app.ui.components.HealthEmptyState
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,9 +77,8 @@ fun SmartAlertsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(stringResource(if (focusedAlertId == null) R.string.smart_alerts_title else R.string.smart_alert_detail_title))
-                },
+                expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+                title = { Text(stringResource(if (focusedAlertId == null) R.string.smart_alerts_title else R.string.smart_alert_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -129,9 +131,7 @@ fun SmartAlertsScreen(
             if (state.isLoading && state.rules.isEmpty()) {
                 item { CircularProgressIndicator(Modifier.padding(24.dp)) }
             } else if (state.rules.isEmpty()) {
-                item {
-                    Text(stringResource(R.string.smart_alerts_no_rules), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                item { HealthEmptyState(Icons.Rounded.NotificationsNone, stringResource(R.string.smart_alerts_no_rules), stringResource(R.string.health_empty_alerts_hint)) }
             } else {
                 items(state.rules, key = SmartAlertRuleDto::id) { rule ->
                     RuleCard(
@@ -152,9 +152,7 @@ fun SmartAlertsScreen(
                 )
             }
             if (state.alerts.isEmpty() && !state.isLoading) {
-                item {
-                    Text(stringResource(R.string.smart_alerts_no_alerts), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                item { HealthEmptyState(Icons.Rounded.NotificationsNone, stringResource(R.string.smart_alerts_no_alerts), stringResource(R.string.health_empty_alerts_hint)) }
             } else {
                 items(state.alerts, key = SmartAlertDto::id) { alert ->
                     AlertCard(alert, state.isSaving, alert.id == focusedAlertId) { status -> onEvent(SmartAlertsEvent.SetAlertStatus(alert.id, status)) }

@@ -1,0 +1,7 @@
+{
+  "ai": "agy",
+  "ai_skills": true,
+  "script": "ps",
+  "feature_numbering": "sequential",
+  "speckit_version": "1.5.2.dev0"
+}

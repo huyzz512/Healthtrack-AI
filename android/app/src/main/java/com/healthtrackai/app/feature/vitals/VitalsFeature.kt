@@ -13,16 +13,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 
 @Composable
-fun VitalsRoute(onBack: () -> Unit) {
+fun VitalsRoute(
+    onBack: () -> Unit,
+    onOpenSmartAlerts: (() -> Unit)? = null,
+) {
     val context = LocalContext.current.applicationContext
     val entryPoint = remember(context) { healthTrackEntryPoint(context) }
     val repository = entryPoint.vitalSignsRepository()
     val serverTimeProvider = entryPoint.serverTimeProvider()
-    val factory = remember(repository, serverTimeProvider) {
+    val smartAlertsRepository = entryPoint.smartAlertsRepository()
+    val factory = remember(repository, serverTimeProvider, smartAlertsRepository) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                VitalSignsViewModel(repository, serverTimeProvider) as T
+                VitalSignsViewModel(
+                    repository = repository,
+                    serverTimeProvider = serverTimeProvider,
+                    smartAlertsRepository = smartAlertsRepository,
+                ) as T
         }
     }
     val viewModel: VitalSignsViewModel = viewModel(factory = factory)
@@ -50,5 +58,7 @@ fun VitalsRoute(onBack: () -> Unit) {
         onRequestDelete = viewModel::requestDelete,
         onCancelDelete = viewModel::cancelDelete,
         onConfirmDelete = viewModel::confirmDelete,
+        onOpenSmartAlerts = onOpenSmartAlerts,
+        onDismissAlertBanner = viewModel::dismissAlertBanner,
     )
 }

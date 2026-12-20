@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Info
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,9 +53,8 @@ private val Teal: Color
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun InsightsScreen(modifier: Modifier = Modifier) {
+fun InsightsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     var selectedArticle by remember { mutableStateOf<HealthArticle?>(null) }
-    val analyticsAvailability = FoundationFeature.Analytics.availability()
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -59,13 +62,11 @@ fun InsightsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
+            if (onBack != null) TextButton(onClick = onBack) { Text("Quay lại") }
             HealthScreenHeader(
-                "Phân tích",
-                "Chỉ số phân tích sẽ hiển thị khi được kết nối với dữ liệu máy chủ.",
+                "Cẩm nang sức khỏe",
+                "Thông tin tham khảo giúp bạn xây dựng thói quen hằng ngày.",
             )
-        }
-        if (analyticsAvailability != null) {
-            item { FeatureAvailabilityCard(analyticsAvailability) }
         }
         item {
             Row(
@@ -102,7 +103,10 @@ fun InsightsScreen(modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.surface,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -147,10 +151,13 @@ private fun ArticleCard(article: HealthArticle, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val gradientStart = Color(if (isDark) article.darkTintStart else article.tintStart)
+            val gradientEnd = Color(if (isDark) article.darkTintEnd else article.tintEnd)
             Box(
                 Modifier.size(76.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(article.tintStart), Color(article.tintEnd)))),
+                    .background(Brush.linearGradient(listOf(gradientStart, gradientEnd))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

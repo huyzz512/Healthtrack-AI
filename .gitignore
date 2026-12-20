@@ -14,9 +14,12 @@ backend/src/generated/prisma/
 .gradle/
 android/.idea/
 android/local.properties
+android/keystore.properties
 android/**/build/
 *.apk
 *.aab
+*.jks
+*.keystore
 
 # IDE and OS
 .idea/

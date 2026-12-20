@@ -106,6 +106,9 @@ internal fun AiAssistantOptions(state: AiUiState, vm: AiAssistantViewModel, data
                 }
             }
             if (state.loading || state.sending) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            state.statusMessage?.let {
+                item { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+            }
             state.error?.let {
                 item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

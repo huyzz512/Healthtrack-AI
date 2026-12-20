@@ -162,8 +162,11 @@ class DefaultSmartAlertsRepository @Inject constructor(
         request: suspend () -> T,
     ): T = try {
         request()
-    } catch (failure: IOException) {
-        val accountId = authRepository.currentAccountId() ?: throw SmartAlertsFailure("AUTH_REQUIRED", cause = failure)
+    } catch (failure: Throwable) {
+        if (!isNetworkUnavailable(failure)) throw failure
+        val accountId = authRepository.cachedAccountId()
+            ?: authRepository.currentAccountId()
+            ?: throw SmartAlertsFailure("AUTH_REQUIRED", cause = failure)
         val payload = buildJsonObject {
             put("type", type)
             targetId?.let { put("targetId", it) }
@@ -187,10 +190,11 @@ class DefaultSmartAlertsRepository @Inject constructor(
 
     private suspend fun replayPending() {
         replayPendingKind(PENDING_KIND, false)
-        if (v2 != null)replayPendingKind(PENDING_V2, true)
+        if (v2 != null) replayPendingKind(PENDING_V2, true)
     }
+
     private suspend fun replayPendingKind(kind: String, useV2: Boolean) {
-        val accountId = authRepository.currentAccountId() ?: return
+        val accountId = authRepository.cachedAccountId() ?: authRepository.currentAccountId() ?: return
         val operations = try {
             pendingStore.pending(accountId, kind)
         } catch (failure: Exception) {
@@ -228,17 +232,24 @@ class DefaultSmartAlertsRepository @Inject constructor(
                     else -> throw SmartAlertsFailure("LOCAL_DATA_UNAVAILABLE")
                 }
                 pendingStore.remove(accountId, operation.operationId)
-            } catch (failure: IOException) {
-                throw SmartAlertsFailure("OPERATION_PENDING", cause = failure)
-            } catch (failure: ApiFailure) {
-                if (failure.httpStatus != null && failure.httpStatus >= 500) {
+            } catch (failure: Throwable) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                if (isNetworkUnavailable(failure)) {
                     throw SmartAlertsFailure("OPERATION_PENDING", cause = failure)
                 }
-                pendingStore.remove(accountId, operation.operationId)
+                if (failure is ApiFailure) {
+                    if (failure.httpStatus != null && failure.httpStatus >= 500) {
+                        throw SmartAlertsFailure("OPERATION_PENDING", cause = failure)
+                    }
+                    pendingStore.remove(accountId, operation.operationId)
+                }
                 throw failure
             }
         }
     }
+
+    private fun isNetworkUnavailable(failure: Throwable): Boolean =
+        failure is IOException || (failure is ApiFailure && failure.code == "NETWORK_UNAVAILABLE")
 
     private suspend fun <T> authorizedRequest(request: suspend () -> Response<T>): Response<T> =
     try {

@@ -34,7 +34,7 @@ fun AnimatedCounter(
     BasicText(
         text = formatVietnameseInteger(animatedValue.roundToInt()) + suffix,
         modifier = modifier,
-        style = style,
+        style = style.copy(fontFeatureSettings = "tnum"),
         maxLines = maxLines,
         overflow = overflow,
     )

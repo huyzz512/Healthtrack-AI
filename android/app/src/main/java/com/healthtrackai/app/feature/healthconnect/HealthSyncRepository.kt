@@ -291,8 +291,15 @@ class HealthSyncRepository @Inject constructor(
     private suspend fun <T> data(response: Response<ApiDataEnvelope<T>>): T = checked(response).data
     private suspend fun <T> page(response: Response<ApiPageEnvelope<T>>): ApiPageEnvelope<T> = checked(response)
     private fun <T> checked(response: Response<T>): T {
-        if (!response.isSuccessful) throw parseApiFailure(response.code(), response.errorBody()?.string(), json, response.headers()["Retry-After"])
-        return response.body() ?: error("Phản hồi máy chủ không hợp lệ.")
+        if (!response.isSuccessful) {
+            throw parseApiFailure(
+                response.code(),
+                response.errorBody()?.string(),
+                json,
+                response.headers()["Retry-After"],
+            )
+        }
+        return response.body() ?: throw ApiFailure("SERVER_RESPONSE_INVALID", response.code())
     }
 
     companion object {

@@ -24,7 +24,16 @@ class FeatureAvailabilityTest {
     }
 
     @Test
-    fun approvedHealthConnectSleepHistoryHasAnIntegratedRoute() {
-        assertNull(FoundationFeature.Sleep.availability())
+    fun approvedIntegratedFeaturesDoNotShowFoundationPlaceholders() {
+        listOf(
+            FoundationFeature.Activity,
+            FoundationFeature.Sleep,
+            FoundationFeature.Analytics,
+            FoundationFeature.Reports,
+            FoundationFeature.AiAssistant,
+            FoundationFeature.HealthConnect,
+        ).forEach { feature ->
+            assertNull("${feature.name} has an integrated route under CCR-008 through CCR-012", feature.availability())
+        }
     }
 }

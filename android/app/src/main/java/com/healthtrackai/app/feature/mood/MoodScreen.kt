@@ -1,5 +1,27 @@
 package com.healthtrackai.app.feature.mood
 
+import com.healthtrackai.app.ui.components.HealthEmptyState
+
+import androidx.compose.material.icons.rounded.CheckCircle
+
+import androidx.compose.material.icons.rounded.Mood
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
+import androidx.compose.ui.semantics.selected
+
+import androidx.compose.foundation.layout.navigationBarsPadding
+
+import androidx.compose.foundation.layout.widthIn
+
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
+import androidx.compose.ui.res.stringResource
+
+import com.healthtrackai.app.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,16 +89,16 @@ import java.util.Locale
 
 private data class MoodOption(
     val type: MoodType,
-    val label: String,
+    val labelRes: Int,
     val emoji: String,
 )
 
 private val moodOptions = listOf(
-    MoodOption(MoodType.HAPPY, "Vui vẻ", "😊"),
-    MoodOption(MoodType.NORMAL, "Bình thường", "😌"),
-    MoodOption(MoodType.SAD, "Buồn bã", "😔"),
-    MoodOption(MoodType.STRESSED, "Căng thẳng", "😣"),
-    MoodOption(MoodType.ANXIOUS, "Lo lắng", "😟"),
+    MoodOption(MoodType.HAPPY, R.string.polish_mood_happy, "😊"),
+    MoodOption(MoodType.NORMAL, R.string.polish_mood_normal, "😌"),
+    MoodOption(MoodType.SAD, R.string.polish_mood_sad, "😔"),
+    MoodOption(MoodType.STRESSED, R.string.polish_mood_stressed, "😣"),
+    MoodOption(MoodType.ANXIOUS, R.string.polish_mood_anxious, "😟"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +115,8 @@ fun MoodScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
-                title = { Text("Tâm trạng", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                expandedHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+                title = { Text(stringResource(R.string.analysis_mood), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
@@ -115,7 +138,7 @@ fun MoodScreen(
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(contentPadding),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 18.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -159,7 +182,7 @@ fun MoodScreen(
                                 FilterChip(
                                     selected = state.selectedFilter == option.type,
                                     onClick = { onEvent(MoodUiEvent.SelectFilter(option.type)) },
-                                    label = { Text("${option.emoji} ${option.label}") },
+                                    label = { Text("${option.emoji} ${stringResource(option.labelRes)}") },
                                 )
                             }
                         }
@@ -243,58 +266,26 @@ fun MoodScreen(
 
 @Composable
 private fun MoodHeader(page: MoodPage, editing: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = "NHẬT KÝ TÂM TRẠNG",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = when {
-                    editing && page == MoodPage.ENTRY -> "Chỉnh sửa bản ghi tâm trạng"
-                    page == MoodPage.ENTRY -> "Hôm nay bạn cảm thấy thế nào?"
-                    page == MoodPage.HISTORY -> "Lịch sử tâm trạng"
-                    else -> "Thống kê theo ngày"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Ghi chú mang tính riêng tư; không đưa vào thống kê và không dùng để chẩn đoán.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(when {
+                editing -> R.string.polish_mood_edit_title
+                page == MoodPage.HISTORY -> R.string.polish_mood_history_title
+                page == MoodPage.TRENDS -> R.string.polish_mood_trends_title
+                else -> R.string.polish_mood_entry_title
+            }), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(stringResource(R.string.polish_mood_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }
 
 @Composable
-private fun MoodTabs(
-    page: MoodPage,
-    onSelect: (MoodPage) -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            MoodTab("Ghi nhận", page == MoodPage.ENTRY, { onSelect(MoodPage.ENTRY) }, Modifier.weight(1f))
-            MoodTab("Lịch sử", page == MoodPage.HISTORY, { onSelect(MoodPage.HISTORY) }, Modifier.weight(1f))
-            MoodTab("Xu hướng", page == MoodPage.TRENDS, { onSelect(MoodPage.TRENDS) }, Modifier.weight(1f))
+private fun MoodTabs(page: MoodPage, onSelect: (MoodPage) -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MoodTab(stringResource(R.string.polish_mood_entry), page == MoodPage.ENTRY, { onSelect(MoodPage.ENTRY) }, Modifier.widthIn(min = 88.dp).heightIn(min = 48.dp))
+            MoodTab(stringResource(R.string.polish_mood_history), page == MoodPage.HISTORY, { onSelect(MoodPage.HISTORY) }, Modifier.widthIn(min = 88.dp).heightIn(min = 48.dp))
+            MoodTab(stringResource(R.string.polish_mood_trends), page == MoodPage.TRENDS, { onSelect(MoodPage.TRENDS) }, Modifier.widthIn(min = 88.dp).heightIn(min = 48.dp))
         }
     }
 }
@@ -402,47 +393,48 @@ private fun MoodEntryContent(
 }
 
 @Composable
-private fun MoodOptions(
-    selectedMood: MoodType?,
-    onSelect: (MoodType) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        moodOptions.chunked(2).forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowOptions.forEach { option ->
-                    val selected = selectedMood == option.type
+private fun MoodOptions(selectedMood: MoodType?, onSelect: (MoodType) -> Unit) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val groups = if (largeText) moodOptions.chunked(1) else listOf(moodOptions.take(3), moodOptions.drop(3))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        groups.forEach { options ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { option ->
+                    val isSelected = selectedMood == option.type
                     Card(
                         onClick = { onSelect(option.type) },
-                        modifier = Modifier.weight(1f).heightIn(min = 72.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = if (largeText) 80.dp else 104.dp)
+                            .semantics { selected = isSelected },
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        ),
-                        border = BorderStroke(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        ),
+                        colors = CardDefaults.cardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(option.emoji, fontSize = 22.sp)
-                                if (selected) {
-                                    Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Text(
-                                text = option.label,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                            )
+                        if (largeText) Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MoodEmojiBadge(option)
+                            Text(stringResource(option.labelRes), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            if (isSelected) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        } else Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MoodEmojiBadge(option)
+                            Text(stringResource(option.labelRes), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
                 }
-                if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun MoodEmojiBadge(option: MoodOption) {
+    val color = when (option.type) {
+        MoodType.HAPPY, MoodType.ANXIOUS -> MaterialTheme.colorScheme.tertiaryContainer
+        MoodType.STRESSED -> MaterialTheme.colorScheme.errorContainer
+        MoodType.SAD -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
+    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = color) {
+        Box(Modifier.size(48.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+            Text(option.emoji, fontSize = 22.sp)
         }
     }
 }
@@ -463,7 +455,7 @@ private fun MoodHistoryCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(option?.emoji ?: "•", fontSize = 24.sp)
+                if (option != null) MoodEmojiBadge(option)
                 Column(Modifier.weight(1f)) {
                     Text(moodTypeLabel(moodType), fontWeight = FontWeight.SemiBold)
                     Text(
@@ -611,7 +603,7 @@ private fun MoodTrendsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("${option.emoji} ${option.label}", fontSize = 14.sp)
+                        Text("${option.emoji} ${stringResource(option.labelRes)}", fontSize = 14.sp)
                         Text(
                             "${totalsByMood[option.type] ?: 0} lần",
                             fontWeight = FontWeight.Bold,
@@ -698,27 +690,8 @@ private fun MoodMessageCard(message: String, isError: Boolean) {
 }
 
 @Composable
-private fun MoodEmptyCard(
-    text: String,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (actionLabel != null && onAction != null) {
-                OutlinedButton(onClick = onAction) { Text(actionLabel) }
-            }
-        }
-    }
+private fun MoodEmptyCard(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    HealthEmptyState(Icons.Rounded.Mood, stringResource(R.string.polish_mood_empty), text, actionLabel = actionLabel, onAction = onAction)
 }
 
 @Composable
@@ -726,7 +699,7 @@ private fun MoodBottomBar(
     state: MoodUiState,
     onEvent: (MoodUiEvent) -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 4.dp) {
+    Surface(modifier = Modifier.navigationBarsPadding(), color = MaterialTheme.colorScheme.background, shadowElevation = 4.dp) {
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
@@ -739,7 +712,7 @@ private fun MoodBottomBar(
                     }
                 },
                 enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(

@@ -6,13 +6,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 object HealthPalette {
-    private val activityBackgroundLight = Color(0xFFFFF1F2)
-    private val activityBackgroundDark = Color(0xFF3B1020)
-    private val activityAccentLight = Color(0xFFE11D48)
-    private val activityAccentDark = Color(0xFFFB7185)
+    private val activityBackgroundLight = Color(0xFFF0FDF4)
+    private val activityBackgroundDark = Color(0xFF18392F)
+    private val activityAccentLight = Color(0xFF326C58)
+    private val activityAccentDark = Color(0xFF9BD5B7)
     private val moodBackgroundLight = Color(0xFFECFDF5)
     private val moodBackgroundDark = Color(0xFF103227)
-    private val moodAccentLight = Color(0xFF059669)
+    private val moodAccentLight = Color(0xFF047857)
     private val moodAccentDark = Color(0xFF34D399)
     private val nutritionBackgroundLight = Color(0xFFEFF6FF)
     private val nutritionBackgroundDark = Color(0xFF112742)
@@ -26,7 +26,7 @@ object HealthPalette {
     private val warningContainerLight = Color(0xFFFFF7ED)
     private val warningDark = Color(0xFFF59E0B)
     private val warningContainerDark = Color(0xFF422006)
-    private val primaryDark = Color(0xFF5EEAD4)
+    private val primaryDark = Color(0xFF2DD4BF)
     private val primaryLight = Color(0xFF0F766E)
     private val primaryContainerLight = Color(0xFFCCFBF1)
     private val primaryContainerDark = Color(0xFF134E4A)
@@ -37,20 +37,42 @@ object HealthPalette {
     private val onSecondaryContainerLight = Color(0xFF065F46)
     private val nutritionTrackLight = Color(0xFFDBEAFE)
     private val nutritionTrackDark = Color(0xFF1E3A5F)
-    private val backgroundLight = Color(0xFFF7F9FC)
+    private val backgroundLight = Color(0xFFF8FAFC)
     private val backgroundDark = Color(0xFF0B1120)
-    private val surfaceDark = Color(0xFF111B2E)
-    private val surfaceVariantLight = Color(0xFFEFF4F8)
+    private val surfaceDark = Color(0xFF1E293B)
+    private val surfaceVariantLight = Color(0xFFF1F5F9)
     private val surfaceVariantDark = Color(0xFF1E293B)
     private val onPrimaryDark = Color(0xFF042F2E)
     private val onSurfaceLight = Color(0xFF0F172A)
-    private val onSurfaceDark = Color(0xFFE2E8F0)
-    private val onSurfaceVariantLight = Color(0xFF64748B)
+    private val onSurfaceDark = Color(0xFFF8FAFC)
+    private val onSurfaceVariantLight = Color(0xFF475569)
     private val onSurfaceVariantDark = Color(0xFF94A3B8)
-    private val outlineLight = Color(0xFF84958B)
-    private val outlineDark = Color(0xFF475569)
-    private val outlineVariantLight = Color(0xFFD4DED7)
+    private val outlineLight = Color(0xFF64748B)
+    private val outlineDark = Color(0xFF64748B)
+    private val outlineVariantLight = Color(0xFFE2E8F0)
     private val outlineVariantDark = Color(0xFF334155)
+    private val surfaceContainerLowLight = Color(0xFFF8FAFC)
+    private val surfaceContainerLowDark = Color(0xFF111827)
+    private val surfaceContainerLight = Color(0xFFF1F5F9)
+    private val surfaceContainerDark = Color(0xFF162032)
+    private val surfaceContainerHighLight = Color(0xFFE2E8F0)
+    private val surfaceContainerHighDark = Color(0xFF1E293B)
+    private val errorLight = Color(0xFFB91C1C)
+    private val onErrorLight = Color(0xFFFFFFFF)
+    private val errorContainerLight = Color(0xFFFEE2E2)
+    private val onErrorContainerLight = Color(0xFF7F1D1D)
+    private val errorDark = Color(0xFFFCA5A5)
+    private val onErrorDark = Color(0xFF450A0A)
+    private val errorContainerDark = Color(0xFF7F1D1D)
+    private val onErrorContainerDark = Color(0xFFFEE2E2)
+    private val tertiaryLight = Color(0xFF1D4ED8)
+    private val onTertiaryLight = Color(0xFFFFFFFF)
+    private val tertiaryContainerLight = Color(0xFFDBEAFE)
+    private val onTertiaryContainerLight = Color(0xFF1E3A8A)
+    private val tertiaryDark = Color(0xFF93C5FD)
+    private val onTertiaryDark = Color(0xFF172554)
+    private val tertiaryContainerDark = Color(0xFF1E3A5F)
+    private val onTertiaryContainerDark = Color(0xFFDBEAFE)
 
     val Background: Color
         @Composable get() = MaterialTheme.colorScheme.background
@@ -103,5 +125,27 @@ object HealthPalette {
     val ThemeOnPrimaryContainerLight: Color get() = onPrimaryContainerLight
     val ThemeOnPrimaryContainerDark: Color get() = onPrimaryContainerDark
     val ThemeOnSecondaryContainerLight: Color get() = onSecondaryContainerLight
+    val ThemeSurfaceContainerLowLight: Color get() = surfaceContainerLowLight
+    val ThemeSurfaceContainerLowDark: Color get() = surfaceContainerLowDark
+    val ThemeSurfaceContainerLight: Color get() = surfaceContainerLight
+    val ThemeSurfaceContainerDark: Color get() = surfaceContainerDark
+    val ThemeSurfaceContainerHighLight: Color get() = surfaceContainerHighLight
+    val ThemeSurfaceContainerHighDark: Color get() = surfaceContainerHighDark
+    val ThemeErrorLight: Color get() = errorLight
+    val ThemeOnErrorLight: Color get() = onErrorLight
+    val ThemeErrorContainerLight: Color get() = errorContainerLight
+    val ThemeOnErrorContainerLight: Color get() = onErrorContainerLight
+    val ThemeErrorDark: Color get() = errorDark
+    val ThemeOnErrorDark: Color get() = onErrorDark
+    val ThemeErrorContainerDark: Color get() = errorContainerDark
+    val ThemeOnErrorContainerDark: Color get() = onErrorContainerDark
+    val ThemeTertiaryLight: Color get() = tertiaryLight
+    val ThemeOnTertiaryLight: Color get() = onTertiaryLight
+    val ThemeTertiaryContainerLight: Color get() = tertiaryContainerLight
+    val ThemeOnTertiaryContainerLight: Color get() = onTertiaryContainerLight
+    val ThemeTertiaryDark: Color get() = tertiaryDark
+    val ThemeOnTertiaryDark: Color get() = onTertiaryDark
+    val ThemeTertiaryContainerDark: Color get() = tertiaryContainerDark
+    val ThemeOnTertiaryContainerDark: Color get() = onTertiaryContainerDark
     val NutritionTrack: Color @Composable get() = if (dark) nutritionTrackDark else nutritionTrackLight
 }

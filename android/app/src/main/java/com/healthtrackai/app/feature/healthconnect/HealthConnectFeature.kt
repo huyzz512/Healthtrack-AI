@@ -1,5 +1,9 @@
 package com.healthtrackai.app.feature.healthconnect
 
+import com.healthtrackai.app.core.presentation.UiStrings
+import com.healthtrackai.app.core.presentation.AndroidUiStrings
+import androidx.compose.ui.res.stringResource
+import com.healthtrackai.app.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +19,8 @@ import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -226,7 +232,7 @@ fun HealthConnectRoute(onBack: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun HealthConnectScreen(
     state: HealthSyncState,
@@ -240,8 +246,14 @@ private fun HealthConnectScreen(
     disconnect: (JsonObject) -> Unit,
     sync: (JsonObject) -> Unit,
 ) {
-    var consentChecked by remember { mutableStateOf(false) }
-    var selectedTypes by remember { mutableStateOf(setOf("WEIGHT", "HEIGHT", "STEPS")) }
+    val uiStrings = AndroidUiStrings(LocalContext.current)
+    var consentChecked by rememberSaveable { mutableStateOf(false) }
+    var selectedTypes by rememberSaveable(
+        stateSaver = listSaver(
+            save = { it.toList() },
+            restore = { it.toSet() },
+        ),
+    ) { mutableStateOf(setOf("WEIGHT", "HEIGHT", "STEPS")) }
     val availableTypes = HealthSyncRepository.TYPES_BY_PERMISSION.filterValues { it in state.permissions }.keys
     val busy = state.loading || state.syncing
     Scaffold(
@@ -411,7 +423,6 @@ private fun ConnectCard(icon: @Composable () -> Unit, title: String, content: @C
 }
 
 private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
-
 internal fun healthTypeLabel(type: String): String = when (type) {
     "WEIGHT" -> "Cân nặng"
     "HEIGHT" -> "Chiều cao"

@@ -25,6 +25,10 @@ fun FoundationFeature.availability(): FeatureAvailability? = when (this) {
     FoundationFeature.MedicalRecords,
     FoundationFeature.Account,
     FoundationFeature.SmartAlerts,
+    FoundationFeature.Activity,
+    FoundationFeature.Analytics,
+    FoundationFeature.Reports,
+    FoundationFeature.AiAssistant,
+    FoundationFeature.HealthConnect,
     -> null
-    else -> null
 }

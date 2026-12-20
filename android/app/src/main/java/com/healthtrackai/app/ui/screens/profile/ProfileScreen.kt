@@ -1,7 +1,14 @@
 package com.healthtrackai.app.ui.screens.profile
 
+import com.healthtrackai.app.core.presentation.formatHealthDate
+
+import androidx.compose.material.icons.rounded.ManageAccounts
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +44,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.pluralStringResource
+import com.healthtrackai.app.feature.dashboard.OverviewSummaryStatus
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +70,7 @@ import com.healthtrackai.app.feature.healthprofile.HealthProfileDto
 import com.healthtrackai.app.feature.healthprofile.HealthSex
 import com.healthtrackai.app.ui.components.FeatureAvailabilityCard
 import com.healthtrackai.app.ui.components.HealthScreenHeader
+import com.healthtrackai.app.ui.components.MedicalIdCard
 import java.util.Locale
 
 private val Teal: Color
@@ -83,6 +94,8 @@ fun ProfileScreen(
     isLoadingHealthProfile: Boolean = false,
     healthProfileError: String? = null,
     waterTargetMl: Int? = null,
+    activeGoalCount: Int? = null,
+    activityStatus: OverviewSummaryStatus = OverviewSummaryStatus.LOADING,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.5f
     LazyColumn(
@@ -91,7 +104,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            HealthScreenHeader("Hồ sơ", "Thông tin cá nhân và cài đặt")
+            HealthScreenHeader(stringResource(R.string.ui_profile_title), stringResource(R.string.ui_profile_description))
         }
         item {
             Card(
@@ -116,7 +129,7 @@ fun ProfileScreen(
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(accountName ?: "Chưa đăng nhập", fontWeight = FontWeight.Bold, color = Ink)
+                                    Text(accountName ?: stringResource(R.string.overview_sign_in), fontWeight = FontWeight.Bold, color = Ink)
                                     Text(
                                         when {
                                             bodyMetric != null -> "Số đo bạn nhập"
@@ -127,20 +140,20 @@ fun ProfileScreen(
                                         color = Teal,
                                     )
                                     Text(
-                                        if (accountName == null) "Đăng nhập để đồng bộ hồ sơ" else "Tài khoản được đồng bộ từ máy chủ",
+                                        if (accountName == null) stringResource(R.string.ui_profile_sign_in_description) else stringResource(R.string.ui_profile_synced_description),
                                         color = Muted,
                                     )
                                 }
                             }
                             Button(
-                                onClick = { onNavigate(FoundationFeature.Auth) },
+                                onClick = { onNavigate(profileAccountDestination(accountName)) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = Teal),
                             ) {
-                                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Text("Đăng nhập", Modifier.padding(start = 8.dp))
+                                Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Text(stringResource(if (accountName != null) R.string.profile_account_action else R.string.profile_sign_in_action), Modifier.padding(start = 8.dp))
                             }
                         }
                     } else Row(
@@ -161,7 +174,7 @@ fun ProfileScreen(
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
-                                accountName ?: "Chưa đăng nhập",
+                                accountName ?: stringResource(R.string.overview_sign_in),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Ink,
@@ -188,8 +201,8 @@ fun ProfileScreen(
                                 )
                             }
                             Text(
-                                if (accountName == null) "Đăng nhập để đồng bộ hồ sơ"
-                                else "Tài khoản được đồng bộ từ máy chủ",
+                                if (accountName == null) stringResource(R.string.ui_profile_sign_in_description)
+                                else stringResource(R.string.ui_profile_synced_description),
                                 fontSize = 11.sp,
                                 color = Muted,
                                 maxLines = 2,
@@ -197,8 +210,8 @@ fun ProfileScreen(
                             )
                         }
                         Button(
-                            onClick = { onNavigate(FoundationFeature.Auth) },
-                            modifier = Modifier.width(92.dp),
+                            onClick = { onNavigate(profileAccountDestination(accountName)) },
+                            modifier = Modifier.width(104.dp).heightIn(min = 56.dp),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 7.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -210,33 +223,33 @@ fun ProfileScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Text("Đăng nhập", fontSize = 9.sp, lineHeight = 11.sp, textAlign = TextAlign.Center)
+                                Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Text(stringResource(if (accountName != null) R.string.profile_account_action else R.string.profile_sign_in_action), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                             }
                         }
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProfileMetricColumn(bodyMetric?.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: "Chưa ghi nhận", "Chiều cao", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(bodyMetric?.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.analysis_height), Modifier.fillMaxWidth())
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ProfileMetricColumn(bodyMetric?.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: "Chưa ghi nhận", "Cân nặng", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(bodyMetric?.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.analysis_weight), Modifier.fillMaxWidth())
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ProfileMetricColumn(bodyMetric?.bmi?.let(::formatBodyMetric) ?: "Chưa ghi nhận", "BMI", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(bodyMetric?.bmi?.let(::formatBodyMetric) ?: stringResource(R.string.ui_profile_metric_missing), "BMI", Modifier.fillMaxWidth())
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         ProfileMetricColumn(
-                            bodyMetric?.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: "Chưa ghi nhận",
-                            "Chiều cao",
+                            bodyMetric?.heightCm?.let { "${formatBodyMetric(it)} cm" } ?: stringResource(R.string.ui_profile_metric_missing),
+                            stringResource(R.string.analysis_height),
                             Modifier.weight(1f),
                         )
                         Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         ProfileMetricColumn(
-                            bodyMetric?.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: "Chưa ghi nhận",
-                            "Cân nặng",
+                            bodyMetric?.weightKg?.let { "${formatBodyMetric(it)} kg" } ?: stringResource(R.string.ui_profile_metric_missing),
+                            stringResource(R.string.analysis_weight),
                             Modifier.weight(1f),
                         )
                         Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         ProfileMetricColumn(
-                            bodyMetric?.bmi?.let(::formatBodyMetric) ?: "Chưa ghi nhận",
+                            bodyMetric?.bmi?.let(::formatBodyMetric) ?: stringResource(R.string.ui_profile_metric_missing),
                             "BMI",
                             Modifier.weight(1f),
                         )
@@ -245,34 +258,42 @@ fun ProfileScreen(
                     androidx.compose.material3.TextButton(onClick = { onNavigate(FoundationFeature.BodyMetrics) }) { Text("Nhập số đo") }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProfileMetricColumn(healthProfile?.birthDate ?: "Chưa ghi nhận", "Ngày sinh", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(formatHealthDate(healthProfile?.birthDate) ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.ui_profile_birthday), Modifier.fillMaxWidth())
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ProfileMetricColumn(healthProfile?.sex?.let(::healthSexLabel) ?: "Chưa ghi nhận", "Giới tính", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(healthProfile?.sex?.let { healthSexLabel(it) } ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.ui_profile_sex), Modifier.fillMaxWidth())
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        ProfileMetricColumn(healthProfile?.bloodType ?: "Chưa ghi nhận", "Nhóm máu", Modifier.fillMaxWidth())
+                        ProfileMetricColumn(healthProfile?.bloodType ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.ui_profile_blood), Modifier.fillMaxWidth())
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         ProfileMetricColumn(
-                            healthProfile?.birthDate ?: "Chưa ghi nhận",
-                            "Ngày sinh",
+                            formatHealthDate(healthProfile?.birthDate) ?: stringResource(R.string.ui_profile_metric_missing),
+                            stringResource(R.string.ui_profile_birthday),
                             Modifier.weight(1f),
                         )
                         Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         ProfileMetricColumn(
-                            healthProfile?.sex?.let(::healthSexLabel) ?: "Chưa ghi nhận",
-                            "Giới tính",
+                            healthProfile?.sex?.let { healthSexLabel(it) } ?: stringResource(R.string.ui_profile_metric_missing),
+                            stringResource(R.string.ui_profile_sex),
                             Modifier.weight(1f),
                         )
                         Box(Modifier.width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         ProfileMetricColumn(
-                            healthProfile?.bloodType ?: "Chưa ghi nhận",
-                            "Nhóm máu",
+                            healthProfile?.bloodType ?: stringResource(R.string.ui_profile_metric_missing),
+                            stringResource(R.string.ui_profile_blood),
                             Modifier.weight(1f),
                         )
                     }
                 }
             }
         }
-        item { SectionTitle("Quản lý sức khỏe", "Mở màn hình để xem trạng thái từng chức năng") }
+        item(key = "medical-id-card") {
+            MedicalIdCard(
+                healthProfile = healthProfile,
+                isSignedIn = accountName != null,
+                onEditProfile = { onNavigate(FoundationFeature.HealthProfile) },
+                onExportReport = { onNavigate(FoundationFeature.Reports) },
+            )
+        }
+        item { SectionTitle(stringResource(R.string.ui_profile_management), stringResource(R.string.ui_profile_management_description)) }
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -281,7 +302,7 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.fillMaxWidth()) {
                     ProfileAccessRow(
-                        "Chỉ số cơ thể",
+                        stringResource(R.string.ui_overview_body_metrics),
                         when {
                             isLoadingBodyMetric -> "Đang tải từ máy chủ…"
                             bodyMetricError != null -> "Không tải được số đo máy chủ"
@@ -294,13 +315,13 @@ fun ProfileScreen(
                     }
                     InsetDivider()
                     ProfileAccessRow(
-                        "Hồ sơ sức khỏe",
+                        stringResource(R.string.ui_profile_health_profile),
                         when {
-                            isLoadingHealthProfile -> "Đang tải từ máy chủ…"
-                            healthProfileError != null -> "Không tải được hồ sơ sức khỏe"
-                            healthProfile != null && healthProfile.version > 0 -> "Đã đồng bộ, phiên bản ${healthProfile.version}"
-                            healthProfile != null -> "Chưa có thông tin khai báo"
-                            else -> "Chưa tải được hồ sơ sức khỏe"
+                            isLoadingHealthProfile -> stringResource(R.string.ui_profile_server_loading)
+                            healthProfileError != null -> stringResource(R.string.ui_profile_health_profile_error)
+                            healthProfile != null && healthProfile.version > 0 -> stringResource(R.string.ui_profile_version, healthProfile.version)
+                            healthProfile != null -> stringResource(R.string.ui_profile_profile_empty)
+                            else -> stringResource(R.string.ui_profile_profile_not_loaded)
                         },
                         Icons.Rounded.HealthAndSafety,
                     ) {
@@ -308,32 +329,32 @@ fun ProfileScreen(
                     }
                     InsetDivider()
                     ProfileAccessRow(
-                        "Hồ sơ y tế",
-                        FoundationFeature.MedicalRecords.availability()?.status?.label.orEmpty(),
+                        stringResource(R.string.ui_overview_medical_records),
+                        stringResource(R.string.overview_medical_subtitle),
                         Icons.Rounded.MedicalInformation,
                     ) {
                         onNavigate(FoundationFeature.MedicalRecords)
                     }
                     InsetDivider()
                     ProfileAccessRow(
-                        "Nhắc lịch",
-                        "Nhắc nước được đồng bộ với máy chủ",
+                        stringResource(R.string.ui_overview_quick_reminders),
+                        stringResource(R.string.ui_profile_reminders_description),
                         Icons.Rounded.NotificationsActive,
                     ) {
                         onNavigate(FoundationFeature.Reminders)
                     }
                     InsetDivider()
                     ProfileAccessRow(
-                        "Cảnh báo theo dõi",
-                        "Ngưỡng do bạn tự cấu hình · thông tin tham khảo",
+                        stringResource(R.string.smart_alerts_title),
+                        stringResource(R.string.ui_profile_alerts_description),
                         Icons.Rounded.NotificationsActive,
                     ) {
                         onNavigate(FoundationFeature.SmartAlerts)
                     }
                     InsetDivider()
                     ProfileAccessRow(
-                        "Báo cáo sức khỏe",
-                        FoundationFeature.Reports.availability()?.status?.label.orEmpty(),
+                        stringResource(R.string.report_title),
+                        stringResource(R.string.profile_reports_subtitle),
                         Icons.Rounded.Assessment,
                     ) {
                         onNavigate(FoundationFeature.Reports)
@@ -341,7 +362,7 @@ fun ProfileScreen(
                 }
             }
         }
-        item { SectionTitle("Mục tiêu cá nhân", "Mục tiêu nước lấy từ nhắc uống nước trên máy chủ") }
+        item { SectionTitle(stringResource(R.string.ui_profile_goals), stringResource(R.string.ui_profile_goals_description)) }
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -355,14 +376,22 @@ fun ProfileScreen(
                             ?: stringResource(R.string.water_goal_missing),
                         color = Muted,
                     )
-                    Text(stringResource(R.string.steps_goal_unavailable), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    val goalsText = when {
+                        accountName == null -> stringResource(R.string.profile_goals_sign_in)
+                        activeGoalCount == 0 -> stringResource(R.string.profile_no_active_goals)
+                        activeGoalCount != null -> pluralStringResource(R.plurals.profile_active_goals, activeGoalCount, activeGoalCount)
+                        activityStatus == OverviewSummaryStatus.LOADING -> stringResource(R.string.overview_loading)
+                        else -> stringResource(R.string.profile_goals_not_loaded)
+                    }
+                    Text(goalsText, color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { onNavigate(FoundationFeature.Activity) }) { Text(stringResource(R.string.profile_activity_action)) }
                 }
             }
         }
         FoundationFeature.Activity.availability()?.let { availability ->
             item { FeatureAvailabilityCard(availability) }
         }
-        item { SectionTitle("Cài đặt ứng dụng", "Tùy chọn được áp dụng trực tiếp trên giao diện") }
+        item { SectionTitle(stringResource(R.string.ui_profile_settings), stringResource(R.string.ui_profile_settings_description)) }
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -374,7 +403,7 @@ fun ProfileScreen(
         }
         item {
             Text(
-                "Chiều cao, cân nặng và BMI chỉ hiển thị khi có số đo trên máy chủ.",
+                stringResource(R.string.ui_profile_measurements_hint),
                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 fontSize = 12.sp,
                 color = Muted,
@@ -384,15 +413,19 @@ fun ProfileScreen(
     }
 }
 
+internal fun profileAccountDestination(accountName: String?): FoundationFeature =
+    if (accountName != null) FoundationFeature.Account else FoundationFeature.Auth
+
 private fun formatBodyMetric(value: Double): String =
     bodyMeasurementNumber(value)
 
+@Composable
 private fun healthSexLabel(value: String): String = when (HealthSex.fromWire(value)) {
-    HealthSex.FEMALE -> "Nữ"
-    HealthSex.MALE -> "Nam"
-    HealthSex.OTHER -> "Khác"
-    HealthSex.UNSPECIFIED -> "Chưa xác định"
-    HealthSex.UNKNOWN -> "Không rõ"
+    HealthSex.FEMALE -> stringResource(R.string.ui_profile_sex_female)
+    HealthSex.MALE -> stringResource(R.string.ui_profile_sex_male)
+    HealthSex.OTHER -> stringResource(R.string.activity_other)
+    HealthSex.UNSPECIFIED -> stringResource(R.string.ui_profile_sex_unspecified)
+    HealthSex.UNKNOWN -> stringResource(R.string.ui_profile_sex_unknown)
 }
 
 @Composable
@@ -444,7 +477,7 @@ private fun ProfileAccessRow(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
-            Text("Xem", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Teal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ui_action_view), Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Teal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -468,13 +501,17 @@ private fun ThemeModeSettingRow(mode: ThemeMode, onModeChange: (ThemeMode) -> Un
             Text(stringResource(R.string.theme_label), fontWeight = FontWeight.SemiBold, color = Ink)
             Text(stringResource(R.string.theme_description), fontSize = 12.sp, color = Muted)
             if (fontScale >= 1.5f) {
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().selectableGroup()) {
                     ThemeMode.entries.forEach { option ->
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onModeChange(option) },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                                selected = mode == option,
+                                role = Role.RadioButton,
+                                onClick = { onModeChange(option) },
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = mode == option, onClick = { onModeChange(option) })
+                            RadioButton(selected = mode == option, onClick = null)
                             Text(stringResource(when (option) {
                                 ThemeMode.SYSTEM -> R.string.theme_system
                                 ThemeMode.LIGHT -> R.string.theme_light

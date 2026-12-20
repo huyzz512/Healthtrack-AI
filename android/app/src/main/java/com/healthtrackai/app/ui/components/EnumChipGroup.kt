@@ -16,11 +16,13 @@ fun EnumChipGroup(
     selectedValue: String,
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (value, label) ->
             FilterChip(
                 selected = selectedValue == value,
+                enabled = enabled,
                 onClick = { onSelected(value) },
                 label = { Text(label) },
             )

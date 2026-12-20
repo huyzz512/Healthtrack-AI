@@ -143,13 +143,105 @@ class AiAssistantViewModel(
             insight = null,
             preview = null,
             answer = null,
+            statusMessage = null,
             briefingText = null,
             briefingAsOf = null,
             messages = emptyList(),
             error = null,
+            includePriorMessages = false,
             savedConversationId = null,
             savedConversationVersion = null
         )
+    }
+
+    fun setContextDays(days: Long) {
+        val clamped = days.coerceIn(1L, 31L)
+        if (clamped == mutable.value.contextDays) return
+        clearPreview()
+        mutable.value = mutable.value.copy(contextDays = clamped)
+    }
+
+    fun loadConversations() = viewModelScope.launch {
+        if (mutable.value.loadingConversations) return@launch
+        mutable.value = mutable.value.copy(loadingConversations = true, error = null)
+        try {
+            val response = ownedRequest { api.conversations(page = 1, pageSize = 20) }
+            if (!response.isSuccessful) {
+                throw parseApiFailure(response.code(), response.errorBody()?.string(), Json { ignoreUnknownKeys = true }, response.headers()["Retry-After"])
+            }
+            val list = response.body()?.data.orEmpty()
+            mutable.value = mutable.value.copy(loadingConversations = false, conversations = list)
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Throwable) {
+            mutable.value = mutable.value.copy(loadingConversations = false, error = failure.message ?: "Không tải được danh sách hội thoại.")
+        }
+    }
+
+    fun openConversation(conversation: JsonObject) = viewModelScope.launch {
+        val id = conversation.str("id") ?: return@launch
+        val mode = conversation.str("mode") ?: mutable.value.mode
+        val version = conversation.int("version")
+        clearPendingTurn()
+        mutable.value = mutable.value.copy(loading = true, error = null, statusMessage = null)
+        try {
+            val response = ownedRequest { api.aiMessages(id, page = 1, pageSize = 50) }
+            if (!response.isSuccessful) {
+                throw parseApiFailure(response.code(), response.errorBody()?.string(), Json { ignoreUnknownKeys = true }, response.headers()["Retry-After"])
+            }
+            val loaded = response.body()?.data.orEmpty().mapNotNull { row ->
+                val text = row.str("content") ?: return@mapNotNull null
+                val msgId = row.str("id") ?: UUID.randomUUID().toString()
+                val role = row.str("role").orEmpty()
+                AiChatMessage(id = msgId, text = text, fromUser = role.equals("USER", ignoreCase = true))
+            }
+            mutable.value = mutable.value.copy(
+                loading = false,
+                mode = mode,
+                useSavedHistory = true,
+                savedConversationId = id,
+                savedConversationVersion = version,
+                messages = loaded.takeLast(20),
+                answer = loaded.lastOrNull { !it.fromUser }?.text,
+            )
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Throwable) {
+            mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không mở được hội thoại.")
+        }
+    }
+
+    fun deleteConversation(conversation: JsonObject) = viewModelScope.launch {
+        val id = conversation.str("id") ?: return@launch
+        val version = conversation.int("version") ?: 1
+        mutable.value = mutable.value.copy(sending = true, error = null, statusMessage = null)
+        try {
+            val response = ownedRequest {
+                api.deleteConversation(
+                    id = id,
+                    key = UUID.randomUUID().toString(),
+                    body = buildJsonObject { put("expectedVersion", version) },
+                )
+            }
+            if (!response.isSuccessful) {
+                throw parseApiFailure(response.code(), response.errorBody()?.string(), Json { ignoreUnknownKeys = true }, response.headers()["Retry-After"])
+            }
+            val remaining = mutable.value.conversations.filterNot { it.str("id") == id }
+            val clearedCurrent = mutable.value.savedConversationId == id
+            mutable.value = mutable.value.copy(
+                sending = false,
+                conversations = remaining,
+                savedConversationId = if (clearedCurrent) null else mutable.value.savedConversationId,
+                savedConversationVersion = if (clearedCurrent) null else mutable.value.savedConversationVersion,
+                messages = if (clearedCurrent) emptyList() else mutable.value.messages,
+                answer = if (clearedCurrent) null else mutable.value.answer,
+                statusMessage = "Đã xóa cuộc hội thoại.",
+            )
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Throwable) {
+            mutable.value = mutable.value.copy(sending = false, error = failure.message ?: "Không xóa được cuộc hội thoại.")
+        }
     }
 
     fun setPrompt(prompt: String) {
@@ -224,10 +316,14 @@ class AiAssistantViewModel(
             val selection = health?.context?.load()
             if (health != null && selection != null)health.validate(selection, state.sections)
             val context = selection?.analyticsBody(state.sections, state.goalIds, maxDays = 31) ?: buildJsonObject {
-                put("startDate", now.minusDays(6).toString())
+                put("startDate", now.minusDays((state.contextDays - 1).coerceAtLeast(0L)).toString())
                 put("endDate", now.toString())
                 put("timezone", ZoneId.systemDefault().id)
                 put("sections", JsonArray(state.sections.map(::JsonPrimitive)))
+                val userInputSource = buildJsonObject { put("sourceType", "USER_INPUT") }
+                if ("VITAL_SIGNS" in state.sections) put("vitalsSource", userInputSource)
+                if ("BODY_METRICS" in state.sections) put("bodySource", userInputSource)
+                if ("ACTIVITY" in state.sections) put("activitySource", userInputSource)
             }
             val result = request(
                 ownedRequest {
@@ -277,6 +373,7 @@ class AiAssistantViewModel(
             try {
                 var conversationId = if (state.useSavedHistory) state.savedConversationId else null
                 var version = if (state.useSavedHistory) state.savedConversationVersion else null
+                var createdThisCall = false
                 if (state.useSavedHistory && conversationId == null) {
                     val historyPolicy = options.obj("policies")?.obj("history")?.str("version") ?: ""
                     val signature = "${state.mode}:$historyPolicy:$providerVersion"
@@ -299,11 +396,12 @@ class AiAssistantViewModel(
                     ).data
                     conversationId = created.str("id")
                     version = created.int("version")
+                    createdThisCall = true
                     pendingConversationKey = null
                     pendingConversationSignature = null
                     mutable.value = mutable.value.copy(savedConversationId = conversationId, savedConversationVersion = version)
                 }
-                if (conversationId != null && pendingTurnKey == null) {
+                if (conversationId != null && !createdThisCall && pendingTurnKey == null) {
                     version = request(ownedRequest { api.conversation(conversationId) }).data.int("version")
                         ?: error("Không đọc được phiên bản cuộc trò chuyện.")
                 }
@@ -371,8 +469,17 @@ class AiAssistantViewModel(
                     error = turn.str("errorCode")?.let(::apiFailureMessage) ?: if (!terminal) "Yêu cầu vẫn đang xử lý. Bấm gửi lại để tiếp tục kiểm tra cùng lượt, tránh tạo yêu cầu tính phí trùng." else if (turn.str("answer").isNullOrBlank()) "Lượt đã kết thúc nhưng chưa có nội dung trả lời." else null
                 )
                 if (conversationId != null) {
-                    val current = request(ownedRequest { api.conversation(conversationId) }).data
-                    mutable.value = mutable.value.copy(savedConversationVersion = current.int("version"))
+                    try {
+                        val current = request(ownedRequest { api.conversation(conversationId) }).data
+                        mutable.value = mutable.value.copy(savedConversationVersion = current.int("version"))
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (_: Throwable) {
+                        mutable.value = mutable.value.copy(
+                            savedConversationVersion = null,
+                            error = "Đã nhận câu trả lời nhưng chưa đồng bộ được phiên bản hội thoại. Lượt gửi tiếp theo sẽ tự tải lại.",
+                        )
+                    }
                 }
             } catch (failure: CancellationException) {
                 throw failure
@@ -395,10 +502,10 @@ class AiAssistantViewModel(
     }
 
     private suspend fun mutate(block: suspend () -> String) {
-        mutable.value = mutable.value.copy(sending = true, error = null)
+        mutable.value = mutable.value.copy(sending = true, error = null, statusMessage = null)
         try {
             val message = block()
-            mutable.value = mutable.value.copy(sending = false, answer = message)
+            mutable.value = mutable.value.copy(sending = false, statusMessage = message)
             refresh()
         }
         catch (failure: CancellationException) { throw failure } catch (failure: Throwable) {

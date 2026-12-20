@@ -50,7 +50,7 @@ class ReminderScheduler @Inject constructor(
     }
 
     override suspend fun scheduleAllCached() {
-        val activeAccountId = authRepository.currentAccountId()
+        val activeAccountId = authRepository.cachedAccountId()
         ReminderSchedulingPolicy.accountPlans(localStore.cachedAccountIds(), activeAccountId).forEach { plan ->
             val reminders = localStore.cachedReminders(plan.accountId)
             if (plan.schedule) {
@@ -62,7 +62,7 @@ class ReminderScheduler @Inject constructor(
     }
 
     suspend fun onAlarm(accountId: String, reminderId: String, scheduledAt: Instant?, reminderVersion: Int?) {
-        if (authRepository.currentAccountId() != accountId) {
+        if (authRepository.cachedAccountId() != accountId) {
             cancel(accountId, reminderId)
             return
         }
@@ -194,13 +194,16 @@ class ReminderScheduler @Inject constructor(
     }
 
     private fun ensureNotificationChannel(vibrate: Boolean) {
+        val nameRes = if (vibrate) R.string.notification_channel_name else R.string.notification_channel_silent_name
+        val importance = if (vibrate) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW
         val channel = NotificationChannel(
             channelId(vibrate),
-            context.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT,
+            context.getString(nameRes),
+            importance,
         ).apply {
             description = context.getString(R.string.notification_channel_description)
             enableVibration(vibrate)
+            if (!vibrate) setSound(null, null)
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

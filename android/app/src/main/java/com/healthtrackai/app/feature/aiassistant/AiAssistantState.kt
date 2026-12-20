@@ -15,9 +15,13 @@ data class AiUiState(
     val prompt: String = "",
     val preview: JsonObject? = null,
     val answer: String? = null,
+    val statusMessage: String? = null,
     val error: String? = null,
     val savedConversationId: String? = null,
     val savedConversationVersion: Int? = null,
+    val conversations: List<JsonObject> = emptyList(),
+    val loadingConversations: Boolean = false,
+    val contextDays: Long = 7L,
     val useSavedHistory: Boolean = false,
     val includePriorMessages: Boolean = false,
     val sections: Set<String> = setOf("NUTRITION", "MOOD"),
@@ -51,4 +55,23 @@ internal fun AiUiState.hasContextConsent(): Boolean {
 internal fun AiUiState.canSend(): Boolean {
     if (loading || sending || options == null || prompt.isBlank()) return false
     return mode == "GENERAL" || (preview != null && hasContextConsent())
+}
+
+internal data class AiProviderState(
+    val provider: String,
+    val model: String?,
+    val ready: Boolean,
+)
+
+internal fun aiProviderState(options: JsonObject?): AiProviderState {
+    val capabilities = options?.get("capabilities")?.let { runCatching { it as? JsonObject }.getOrNull() }
+    val provider = capabilities?.get("provider")?.jsonPrimitive?.contentOrNull?.lowercase() ?: "unknown"
+    val model = capabilities?.get("model")?.jsonPrimitive?.contentOrNull
+    val realConfigured = capabilities?.get("realProviderConfigured")?.jsonPrimitive?.booleanOrNull == true
+    val ready = when (provider) {
+        "mock" -> true
+        "openai", "gemini", "anthropic" -> realConfigured
+        else -> false
+    }
+    return AiProviderState(provider = provider, model = model, ready = ready)
 }

@@ -1,4 +1,25 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.healthtrackai.app.ui.screens.overview
+
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Spacer
+
+import com.healthtrackai.app.feature.analytics.analyticsUnit
+
+import com.healthtrackai.app.core.presentation.formatHealthNumber
+
+import androidx.compose.material.icons.rounded.Sync
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.layout.navigationBarsPadding
+
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.healthtrackai.app.ui.components.HealthSkeletonCard
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -85,9 +106,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.healthtrackai.app.R
 import com.healthtrackai.app.core.presentation.FoundationFeature
-import com.healthtrackai.app.core.presentation.availability
 import com.healthtrackai.app.core.presentation.AnimatedCounter
 import com.healthtrackai.app.core.presentation.animateFromZeroFloatAsState
 import com.healthtrackai.app.core.presentation.bouncyClick
@@ -100,6 +125,9 @@ import com.healthtrackai.app.feature.dashboard.DashboardUiState
 import com.healthtrackai.app.feature.dashboard.BackendStatus
 import com.healthtrackai.app.feature.bodymetrics.bodyMeasurementInput
 import com.healthtrackai.app.feature.bodymetrics.bodyMeasurementNumber
+import com.healthtrackai.app.feature.dashboard.OverviewSummaryStatus
+import com.healthtrackai.app.feature.dashboard.cardValue
+import com.healthtrackai.app.feature.dashboard.cardSubtitle
 import com.healthtrackai.app.feature.mood.moodTypeLabel
 import com.healthtrackai.app.feature.nutrition.formatFoodDecimal
 import com.healthtrackai.app.feature.reminders.RemindersUiEvent
@@ -165,22 +193,26 @@ fun OverviewScreen(
     onOpenBriefing: () -> Unit = { },
 ) {
     var quickAddVisible by remember { mutableStateOf(false) }
+    var sleepSourceDialogVisible by remember { mutableStateOf(false) }
     var weightDialogVisible by remember { mutableStateOf(false) }
     var heightInput by remember { mutableStateOf("") }
     var weightInput by remember { mutableStateOf("") }
     var weightInputError by remember { mutableStateOf(false) }
     var celebrationActive by remember { mutableStateOf(false) }
     var previousServerWaterTotal by remember { mutableStateOf<Long?>(null) }
+    val waterGoalCelebration = stringResource(R.string.ui_overview_water_goal_celebration)
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
     val largeText = LocalDensity.current.fontScale >= 1.5f
+    val windowSize = LocalWindowInfo.current.containerSize
+    val singleColumnMetrics = largeText || with(LocalDensity.current) { windowSize.width.toDp() < 360.dp }
     LaunchedEffect(reminderState?.waterSummary?.totalAmountMl, reminderState?.waterSummary?.targetAmountMl) {
         val total = reminderState?.waterSummary?.totalAmountMl
         val target = reminderState?.waterSummary?.targetAmountMl
         val previous = previousServerWaterTotal
         if (previous != null && target != null && previous < target && total != null && total >= target) {
             celebrationActive = true
-            snackbarHostState.showSnackbar("Chúc mừng! Bạn đã đạt mục tiêu nước đã thiết lập.")
+            snackbarHostState.showSnackbar(waterGoalCelebration)
         }
         previousServerWaterTotal = total
     }
@@ -192,33 +224,34 @@ fun OverviewScreen(
         }
     }
     val quickActions = listOfNotNull(
-        QuickAction("Nhắc lịch", Icons.Rounded.Alarm, Teal) {
+        QuickAction(stringResource(R.string.ui_overview_quick_reminders), Icons.Rounded.Alarm, Teal) {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
             onNavigate(FoundationFeature.Reminders)
         },
         if (onReminderEvent != null) {
-            QuickAction("+ Uống nước", Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
+            QuickAction(stringResource(R.string.ui_overview_quick_water), Icons.Rounded.WaterDrop, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                 onReminderEvent(RemindersUiEvent.AddWater(250, LocalDate.now()))
             }
         } else {
             null
         },
-        QuickAction("+ Ghi cân nặng", Icons.Rounded.MonitorWeight, Teal) {
+        QuickAction(stringResource(R.string.ui_overview_quick_weight), Icons.Rounded.MonitorWeight, Teal) {
             heightInput = bodyMeasurementInput(state.latestBodyMetric?.heightCm)
             weightInput = bodyMeasurementInput(state.latestBodyMetric?.weightKg)
             weightInputError = false
             weightDialogVisible = true
         },
-        QuickAction("+ Ghi bữa ăn", Icons.Rounded.Restaurant, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
+        QuickAction(stringResource(R.string.ui_overview_quick_food), Icons.Rounded.Restaurant, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent) {
             onNavigate(FoundationFeature.Nutrition)
         },
-        QuickAction("+ Ghi tâm trạng", Icons.Rounded.Mood, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent) {
+        QuickAction(stringResource(R.string.ui_overview_quick_mood), Icons.Rounded.Mood, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent) {
             onNavigate(FoundationFeature.Mood)
         },
     )
 
     Box(modifier.fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = state.backendStatus == BackendStatus.CHECKING || state.activityOverview.status == OverviewSummaryStatus.LOADING || state.sleepOverview.status == OverviewSummaryStatus.LOADING, onRefresh = { onEvent(DashboardUiEvent.Retry); onReminderEvent?.invoke(RemindersUiEvent.Refresh(LocalDate.now())) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 20.dp),
@@ -227,9 +260,26 @@ fun OverviewScreen(
             item {
                 Header(
                     backendStatus = state.backendStatus,
+                    accountName = state.accountName,
                     onQuickAdd = { quickAddVisible = true },
                     onRetry = { onEvent(DashboardUiEvent.Retry) },
                 )
+            }
+            val dailyBriefItems = buildDailyActionBrief(state, reminderState)
+            if (dailyBriefItems.isNotEmpty()) {
+                item(key = "daily-action-brief") {
+                    DailyActionBriefCard(
+                        items = dailyBriefItems,
+                        isWaterSaving = reminderState?.isSaving == true,
+                        onAddWater = onReminderEvent?.let { sendReminder ->
+                            {
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                                sendReminder(RemindersUiEvent.AddWater(250, LocalDate.now()))
+                            }
+                        },
+                        onNavigate = onNavigate,
+                    )
+                }
             }
             item {
                 LatestMeasurementsSummary(healthState, state.latestBodyMetric, state.isLoadingBodyMetric, state.bodyMetricError) { onNavigate(FoundationFeature.BodyMetrics) }
@@ -238,46 +288,44 @@ fun OverviewScreen(
                 com.healthtrackai.app.feature.aiassistant.HealthBriefingCard(briefingState, onBriefing, onOpenBriefing)
             }
             item {
+                if (state.activityOverview.status == OverviewSummaryStatus.LOADING && state.sleepOverview.status == OverviewSummaryStatus.LOADING && state.foodSummary == null && state.todayMood == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { HealthSkeletonCard(); HealthSkeletonCard() }
+                } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (singleColumnMetrics) 1 else 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricCard(
-                            title = "Hoạt động",
-                            value = overviewMetric(healthState, "ACTIVITY", "steps")?.let { "$it bước" } ?: overviewEmpty(healthState, "ACTIVITY", "steps"),
-                            subtitle = overviewPeriod(healthState, "ACTIVITY", "steps"),
+                            title = stringResource(R.string.ui_overview_activity),
+                            value = state.activityOverview.cardValue(),
+                            subtitle = state.activityOverview.cardSubtitle(),
                             icon = Icons.AutoMirrored.Rounded.DirectionsRun,
-                            background = metricCardColor(
-                                com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground,
-                                com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground
-                            ),
-                            accent = metricAccentColor(
-                                com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent,
-                                com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent
-                            ),
-                            progress = null,
+                            background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground),
+                            accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent),
+                            progress = state.activityOverview.goalProgress?.fraction,
+                            badge = state.activityOverview.goalProgress?.let { stringResource(R.string.polish_goal_badge, analyticsUnit(it.unit), formatHealthNumber(it.percent)) },
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Activity) }
                         val moodValue = when {
-                            state.isAuthenticated == false -> "Chưa đăng nhập"
+                            state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
                             state.todayMood != null -> {
                                 if (state.todayMood.entryCount > 0) {
-                                    state.todayMood.latestMood?.let(::moodTypeLabel) ?: "Không xác định"
+                                    state.todayMood.latestMood?.let(::moodTypeLabel) ?: stringResource(R.string.ui_overview_unknown)
                                 } else {
-                                    "Chưa ghi"
+                                    stringResource(R.string.ui_overview_not_logged)
                                 }
                             }
-                            state.isLoadingMood -> "Đang tải…"
-                            state.moodError != null -> "Chưa tải được"
-                            else -> "Chưa ghi"
+                            state.isLoadingMood -> stringResource(R.string.overview_loading)
+                            state.moodError != null -> stringResource(R.string.overview_load_failed)
+                            else -> stringResource(R.string.ui_overview_not_logged)
                         }
                         val moodSubtitle = when {
-                            state.isAuthenticated == false -> "Đăng nhập để ghi tâm trạng"
+                            state.isAuthenticated == false -> stringResource(R.string.ui_overview_mood_sign_in)
                             state.todayMood != null && state.todayMood.entryCount > 0 ->
-                            "${state.todayMood.entryCount} lần hôm nay"
-                            state.todayMood != null -> "Chạm để ghi nhận"
+                                pluralStringResource(R.plurals.ui_overview_mood_entries, state.todayMood.entryCount, state.todayMood.entryCount)
+                            state.todayMood != null -> stringResource(R.string.ui_overview_mood_log)
                             else -> state.moodError
                         }
                         MetricCard(
-                            title = "Tâm trạng",
+                            title = stringResource(R.string.analysis_mood),
                             value = moodValue,
                             subtitle = moodSubtitle,
                             icon = Icons.Rounded.Mood,
@@ -290,7 +338,7 @@ fun OverviewScreen(
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Mood) }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (singleColumnMetrics) 1 else 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val waterSummary = reminderState?.waterSummary
                         val waterProgress = waterSummary?.let { summary ->
                             val goal = summary.targetAmountMl
@@ -299,24 +347,24 @@ fun OverviewScreen(
                         val waterSubtitle = waterSummary?.let { summary ->
                             val goal = summary.targetAmountMl
                             if (goal != null) {
-                                "Nước: ${formatVietnameseInteger(summary.totalAmountMl.toInt())}/${formatVietnameseInteger(goal)} ml"
+                                stringResource(R.string.ui_overview_water_goal, formatVietnameseInteger(summary.totalAmountMl.toInt()), formatVietnameseInteger(goal))
                             } else {
-                                "Nước: ${formatVietnameseInteger(summary.totalAmountMl.toInt())} ml"
+                                stringResource(R.string.ui_overview_water_total, formatVietnameseInteger(summary.totalAmountMl.toInt()))
                             }
                         }
                         val nutritionValue = when {
-                            state.isAuthenticated == false -> "Chưa đăng nhập"
-                            state.foodSummary != null -> "${formatFoodDecimal(state.foodSummary.totalCaloriesKcal)} kcal"
-                            state.isLoadingFoodSummary -> "Đang tải…"
-                            state.foodSummaryError != null -> "Chưa tải được"
-                            else -> "Chưa có dữ liệu"
+                            state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
+                            state.foodSummary != null -> "${formatHealthNumber(state.foodSummary.totalCaloriesKcal)} kcal"
+                            state.isLoadingFoodSummary -> stringResource(R.string.overview_loading)
+                            state.foodSummaryError != null -> stringResource(R.string.overview_load_failed)
+                            else -> stringResource(R.string.analysis_no_data)
                         }
-                        val mealPart = state.foodSummary?.let { "${it.entryCount} bữa" }
+                        val mealPart = state.foodSummary?.let { pluralStringResource(R.plurals.ui_overview_meals, it.entryCount, it.entryCount) }
                         val nutritionSubtitle = listOfNotNull(mealPart, waterSubtitle)
                         .joinToString(" · ")
                         .ifBlank { state.foodSummaryError }
                         MetricCard(
-                            title = "Dinh dưỡng",
+                            title = stringResource(R.string.analysis_nutrition),
                             value = nutritionValue,
                             subtitle = nutritionSubtitle,
                             icon = Icons.Rounded.Restaurant,
@@ -332,9 +380,9 @@ fun OverviewScreen(
                             modifier = Modifier.weight(1f),
                         ) { onNavigate(FoundationFeature.Nutrition) }
                         MetricCard(
-                            title = "Giấc ngủ",
-                            value = overviewMetric(healthState, "SLEEP", "elapsedMinutes")?.toDoubleOrNull()?.let { "${java.math.BigDecimal.valueOf(it/60).stripTrailingZeros().toPlainString()} giờ" } ?: overviewEmpty(healthState, "SLEEP", "elapsedMinutes"),
-                            subtitle = overviewPeriod(healthState, "SLEEP", "elapsedMinutes"),
+                            title = stringResource(R.string.analysis_sleep),
+                            value = state.sleepOverview.cardValue(),
+                            subtitle = state.sleepOverview.cardSubtitle(state.selectedSleepSource),
                             icon = Icons.Rounded.Bedtime,
                             background = metricCardColor(
                                 com.healthtrackai.app.ui.theme.HealthPalette.SleepBackground,
@@ -343,17 +391,26 @@ fun OverviewScreen(
                             accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent, com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent),
                             progress = null,
                             modifier = Modifier.weight(1f),
-                        ) { onNavigate(FoundationFeature.Sleep) }
+                            onChooseSource = if (state.sleepSources.isNotEmpty()) ({ sleepSourceDialogVisible = true }) else null,
+                        ) {
+                            when (state.sleepOverview.status) {
+                                OverviewSummaryStatus.SIGN_IN_REQUIRED -> onNavigate(FoundationFeature.Auth)
+                                OverviewSummaryStatus.NOT_SYNCED -> onNavigate(FoundationFeature.HealthConnect)
+                                OverviewSummaryStatus.CHOOSE_SOURCE -> sleepSourceDialogVisible = true
+                                else -> onNavigate(FoundationFeature.Sleep)
+                            }
+                        }
                     }
+                }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Truy cập nhanh", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text("Thao tác và danh mục sức khỏe", fontSize = 12.sp, color = Muted)
+                        Text(stringResource(R.string.ui_overview_quick_access), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text(stringResource(R.string.ui_overview_quick_access_description), fontSize = 12.sp, color = Muted)
                     }
-                    TextButton(onClick = { onNavigate(FoundationFeature.Analytics) }) { Text("Phân tích") }
+                    TextButton(onClick = { onNavigate(FoundationFeature.Analytics) }) { Text(stringResource(R.string.ui_overview_analytics)) }
                 }
             }
             item {
@@ -383,63 +440,34 @@ fun OverviewScreen(
                         val bodyMetricSubtitle = state.latestBodyMetric?.let { metric ->
                             val weight = metric.weightKg?.let { "${bodyMeasurementNumber(it)} kg" }
                             val bmi = metric.bmi?.let { "BMI ${bodyMeasurementNumber(it)}" }
-                            listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { "Số đo bạn nhập gần nhất" }
+                            listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { stringResource(R.string.ui_overview_measurements_synced) }
                         } ?: if (state.isLoadingBodyMetric) {
-                            "Đang tải số đo từ máy chủ..."
+                            stringResource(R.string.ui_overview_measurements_loading)
                         } else if (state.bodyMetricError != null) {
-                            "Không tải được số đo từ máy chủ"
+                            stringResource(R.string.ui_overview_measurements_error)
                         } else {
-                            "Bạn chưa nhập số đo"
+                            stringResource(R.string.ui_overview_measurements_empty)
                         }
-                        QuickAccessRow(
-                            "Chỉ số cơ thể",
-                            bodyMetricSubtitle,
-                            Icons.Rounded.Straighten,
-                            com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
-                            com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground,
-                            "Xem"
-                        ) { onNavigate(FoundationFeature.BodyMetrics) }
+                        QuickAccessRow(stringResource(R.string.ui_overview_body_metrics), bodyMetricSubtitle, Icons.Rounded.Straighten, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.BodyMetrics) }
                         DividerInset()
-                        QuickAccessRow(
-                            "Dấu hiệu sinh tồn",
-                            FoundationFeature.Vitals.availability()?.status?.label.orEmpty(),
-                            Icons.Rounded.FavoriteBorder,
-                            com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent,
-                            com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground,
-                            "Xem"
-                        ) { onNavigate(FoundationFeature.Vitals) }
+                        QuickAccessRow(stringResource(R.string.analysis_vitals), stringResource(R.string.overview_vitals_subtitle), Icons.Rounded.FavoriteBorder, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.Vitals) }
                         DividerInset()
-                        QuickAccessRow(
-                            "Hồ sơ y tế",
-                            FoundationFeature.MedicalRecords.availability()?.status?.label.orEmpty(),
-                            Icons.Rounded.MedicalInformation,
-                            com.healthtrackai.app.ui.theme.HealthPalette.Primary,
-                            com.healthtrackai.app.ui.theme.HealthPalette.ThemePrimaryContainerLight,
-                            "Xem"
-                        ) { onNavigate(FoundationFeature.MedicalRecords) }
+                        QuickAccessRow(stringResource(R.string.ui_overview_medical_records), stringResource(R.string.overview_medical_subtitle), Icons.Rounded.MedicalInformation, com.healthtrackai.app.ui.theme.HealthPalette.Primary, MaterialTheme.colorScheme.primaryContainer, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.MedicalRecords) }
                         DividerInset()
-                        QuickAccessRow(
-                            "Health Connect",
-                            FoundationFeature.HealthConnect.availability()?.status?.label.orEmpty(),
-                            Icons.Rounded.HealthAndSafety,
-                            com.healthtrackai.app.ui.theme.HealthPalette.Primary,
-                            com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground,
-                            "Xem"
-                        ) { onNavigate(FoundationFeature.HealthConnect) }
+                        QuickAccessRow("Health Connect", stringResource(R.string.overview_connect_subtitle), Icons.Rounded.HealthAndSafety, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.HealthConnect) }
                     }
                 }
             }
             item {
                 Text(
-                    "Dinh dưỡng, tâm trạng, nước uống và số đo cơ thể được đồng bộ từ máy chủ. Các mục chưa có API hiển thị trạng thái chưa khả dụng.",
+                    stringResource(R.string.overview_confirmation_note),
                     Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     fontSize = 11.sp,
                     color = Muted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
         }
         if (celebrationActive) {
             ConfettiCelebration(active = true, onFinished = { celebrationActive = false })
@@ -447,18 +475,32 @@ fun OverviewScreen(
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
     }
 
+    if (sleepSourceDialogVisible) {
+        AlertDialog(
+            onDismissRequest = { sleepSourceDialogVisible = false },
+            title = { Text(stringResource(R.string.overview_sleep_sources)) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.overview_sleep_range))
+                state.sleepSources.forEach { source ->
+                    TextButton(onClick = {
+                        onEvent(DashboardUiEvent.SelectSleepSource(source))
+                        sleepSourceDialogVisible = false
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(source.sourceApp)
+                            Text(stringResource(if (source.connectionStatus == "ACTIVE") R.string.overview_sleep_source_connected else R.string.overview_sleep_source_history), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            } },
+            confirmButton = { TextButton(onClick = { sleepSourceDialogVisible = false }) { Text(stringResource(R.string.close)) } },
+        )
+    }
     if (quickAddVisible) {
-        ModalBottomSheet(
-            onDismissRequest = { quickAddVisible = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Ghi nhanh sức khỏe", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Các thao tác bên dưới lưu dữ liệu lên máy chủ.", color = Muted)
+        ModalBottomSheet(onDismissRequest = { quickAddVisible = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.ui_overview_quick_add), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(stringResource(R.string.ui_overview_quick_add_description), color = Muted)
                 if (onReminderEvent != null) {
                     Button(
                         onClick = {
@@ -466,13 +508,13 @@ fun OverviewScreen(
                             onReminderEvent(RemindersUiEvent.AddWater(250, LocalDate.now()))
                             quickAddVisible = false
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Teal,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
-                        Text("+250 ml nước")
+                        Text(stringResource(R.string.ui_overview_add_water))
                     }
                 }
                 Button(
@@ -489,7 +531,18 @@ fun OverviewScreen(
                         contentColor = Ink,
                     ),
                 ) {
-                    Text("Ghi cân nặng")
+                    Text(stringResource(R.string.ui_overview_log_weight))
+                }
+                listOf(
+                    Triple(R.string.polish_quick_food, Icons.Rounded.Restaurant, FoundationFeature.Nutrition),
+                    Triple(R.string.polish_quick_mood, Icons.Rounded.Mood, FoundationFeature.Mood),
+                    Triple(R.string.polish_quick_vitals, Icons.Rounded.FavoriteBorder, FoundationFeature.Vitals),
+                    Triple(R.string.ui_overview_activity, Icons.AutoMirrored.Rounded.DirectionsRun, FoundationFeature.Activity),
+                    Triple(R.string.smart_alerts_title, Icons.Rounded.NotificationsActive, FoundationFeature.SmartAlerts),
+                ).forEach { (label, icon, feature) ->
+                    OutlinedButton(onClick = { quickAddVisible = false; onNavigate(feature) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Icon(icon, null); Spacer(Modifier.width(8.dp)); Text(stringResource(label))
+                    }
                 }
             }
         }
@@ -498,10 +551,10 @@ fun OverviewScreen(
     if (weightDialogVisible) {
         AlertDialog(
             onDismissRequest = { weightDialogVisible = false },
-            title = { Text("Ghi cân nặng") },
+            title = { Text(stringResource(R.string.ui_overview_log_weight)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Nhập chiều cao và cân nặng để lưu số đo lên máy chủ.", color = Muted)
+                    Text(stringResource(R.string.ui_overview_weight_description), color = Muted)
                     OutlinedTextField(
                         value = heightInput,
                         onValueChange = {
@@ -510,7 +563,7 @@ fun OverviewScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Chiều cao") },
+                        label = { Text(stringResource(R.string.analysis_height)) },
                         suffix = { Text("cm") },
                         isError = weightInputError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -523,12 +576,12 @@ fun OverviewScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Cân nặng") },
+                        label = { Text(stringResource(R.string.analysis_weight)) },
                         suffix = { Text("kg") },
                         isError = weightInputError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
-                    if (weightInputError) Text("Nhập chiều cao 80–250 cm và cân nặng 5–300 kg.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    if (weightInputError) Text(stringResource(R.string.ui_overview_weight_invalid), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             },
             confirmButton = {
@@ -546,214 +599,62 @@ fun OverviewScreen(
                             weightInputError = true
                         }
                     }
-                ) { Text(if (state.isSavingBodyMetric) "Đang lưu…" else "Lưu") }
+                ) { Text(if (state.isSavingBodyMetric) stringResource(R.string.ui_overview_saving) else stringResource(R.string.ui_overview_save)) }
             },
-            dismissButton = { TextButton(onClick = { weightDialogVisible = false }) { Text("Hủy") } },
+            dismissButton = { TextButton(onClick = { weightDialogVisible = false }) { Text(stringResource(R.string.smart_alerts_cancel)) } },
         )
     }
 
 }
 
 @Composable
-private fun Header(
-    backendStatus: BackendStatus,
-    onQuickAdd: () -> Unit,
-    onRetry: () -> Unit,
-) {
-    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-    val connected = backendStatus == BackendStatus.CONNECTED
-    val statusColor = if (connected) com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent else com.healthtrackai.app.ui.theme.HealthPalette.Warning
+private fun Header(backendStatus: BackendStatus, accountName: String?, onQuickAdd: () -> Unit, onRetry: () -> Unit) {
     val statusLabel = when (backendStatus) {
-        BackendStatus.CONNECTED -> "Máy chủ OK"
-        BackendStatus.CHECKING -> "Đang kiểm tra"
-        BackendStatus.UNAVAILABLE -> "Ngoại tuyến"
+        BackendStatus.CONNECTED -> stringResource(R.string.ui_overview_server_ready)
+        BackendStatus.CHECKING -> stringResource(R.string.ui_overview_server_checking)
+        BackendStatus.UNAVAILABLE -> stringResource(R.string.ui_overview_offline)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(if (largeText) 8.dp else 3.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            if (!largeText) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Teal),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal, modifier = Modifier.size(20.dp)) }
-                }
-                Text("Chào bạn,", Modifier.weight(1f), fontSize = 12.sp, color = Muted, maxLines = 1)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal) }
             }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Rounded.CalendarToday, null, tint = Teal, modifier = Modifier.size(15.dp))
-                    Text(
-                        LocalDate.now().format(DateTimeFormatter.ofPattern("d 'thg' M", Locale.forLanguageTag("vi"))),
-                        fontSize = 11.sp,
-                        color = Ink,
-                        maxLines = 1
-                    )
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (accountName.isNullOrBlank()) stringResource(R.string.ui_overview_greeting) else stringResource(R.string.polish_greeting_name, accountName),
+                    style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("vi"))), style = MaterialTheme.typography.labelSmall, color = Muted)
             }
             Surface(shape = CircleShape, color = Teal, modifier = Modifier.size(48.dp).bouncyClick(onClick = onQuickAdd)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Ghi nhanh", tint = MaterialTheme.colorScheme.onPrimary) }
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, stringResource(R.string.ui_overview_quick_add_action), tint = MaterialTheme.colorScheme.onPrimary) }
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                "Sức khỏe mỗi ngày",
-                Modifier.weight(1f),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Ink,
-                maxLines = if (largeText) 3 else 1,
-                overflow = if (largeText) TextOverflow.Clip else TextOverflow.Ellipsis,
-            )
-            if (!largeText) Surface(
-                modifier = Modifier
-                .clickable(onClick = onRetry)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = statusLabel
-                },
-                shape = CircleShape,
-                color = if (connected) com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground else com.healthtrackai.app.ui.theme.HealthPalette.WarningContainer,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
-                    Text(
-                        statusLabel,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = statusColor,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        if (largeText) {
-            Text(statusLabel, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.ui_overview_title), style = MaterialTheme.typography.headlineSmall, color = Ink)
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            Text(statusLabel, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
 private fun AiInsightCard(largeText: Boolean, onAskAi: () -> Unit) {
-    if (largeText) {
-        Column(
-            Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)))
-            .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(.85f),
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Trợ lý HealthTrack AI",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Text(
-                        "Đã kết nối API",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Teal,
-                    )
-                }
-            }
-            Text(
-                "Trợ lý AI trả lời theo chính sách và consent bạn chọn. Câu trả lời có thể chưa sẵn sàng khi dịch vụ AI bị giới hạn.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-            )
-            TextButton(onClick = onAskAi, modifier = Modifier.align(Alignment.End)) {
-                Text("Chi tiết")
-            }
-        }
-        return
-    }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant))).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant))).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(.85f),
-                    modifier = Modifier.size(34.dp)
-                ) { Box(contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) } }
-                Text(
-                    "Trợ lý HealthTrack AI",
-                    Modifier.weight(1f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { PulsingIcon(Icons.Rounded.AutoAwesome, Teal) }
             }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(.85f)) {
-                Text(
-                    "Đã kết nối API",
-                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    color = Teal,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.ui_overview_ai_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(stringResource(R.string.ui_overview_ai_status), style = MaterialTheme.typography.labelMedium, color = Teal)
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Trợ lý AI trả lời theo chính sách và consent bạn chọn. Câu trả lời có thể chưa sẵn sàng khi dịch vụ AI bị giới hạn.",
-                Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            TextButton(onClick = onAskAi) { Text("Chi tiết", maxLines = 1) }
+        Text(stringResource(R.string.ui_overview_ai_description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = onAskAi, modifier = (if (largeText) Modifier.fillMaxWidth() else Modifier.align(Alignment.End)).heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.ui_overview_details))
         }
     }
 }
@@ -770,28 +671,15 @@ private fun MetricCard(
     modifier: Modifier,
     badge: String? = null,
     animatedValue: Int? = null,
+    onChooseSource: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = modifier.heightIn(min = 138.dp).bouncyClick(onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = background),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .16f))
-    ) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    Card(modifier = modifier.heightIn(min = 138.dp).bouncyClick(onClick), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = background), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .16f))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = .12f), modifier = Modifier.size(29.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp)) }
-                }
-                Text(
-                    title,
-                    Modifier.weight(1f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = .12f), modifier = Modifier.size(29.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp)) } }
+                Text(title, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = if (largeText) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             }
             if (animatedValue != null) {
                 AnimatedCounter(
@@ -801,38 +689,19 @@ private fun MetricCard(
                         fontWeight = FontWeight.Bold,
                         color = accent,
                     ),
-                    maxLines = 1,
+                    maxLines = if (largeText) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Text(
-                    value,
-                    fontSize = if (value.length > 7) 18.sp else 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(value, fontSize = if (value.length > 7) 18.sp else 21.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = if (largeText) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             }
             if (badge != null) {
                 Surface(shape = CircleShape, color = accent.copy(alpha = .12f)) {
-                    Text(
-                        badge,
-                        Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accent,
-                        maxLines = 1
-                    )
+                    Text(badge, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accent)
                 }
             }
-            if (subtitle != null) Text(
-                subtitle,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (subtitle != null) Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (largeText) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+            if (onChooseSource != null) TextButton(onClick = onChooseSource, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.overview_sleep_sources), style = MaterialTheme.typography.labelSmall) }
             if (progress != null) {
                 val animatedProgress by animateFromZeroFloatAsState(progress, label = "metric-progress-$title")
                 LinearProgressIndicator(
@@ -847,40 +716,32 @@ private fun MetricCard(
 }
 
 @Composable
-private fun QuickAccessRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    accent: Color,
-    pastel: Color,
-    actionLabel: String,
-    onClick: () -> Unit
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, accent: Color, pastel: Color, actionLabel: String, onClick: () -> Unit) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(38.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+            if (!largeText) QuickAccessAction(actionLabel, onClick)
+        }
+        if (largeText) QuickAccessAction(actionLabel, onClick, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun QuickAccessAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clickable(onClick = onClick),
     ) {
-        Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(38.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, fontSize = 11.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
-        ) {
-            Text(
-                actionLabel,
-                Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                color = Teal,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
+        Box(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = Teal, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -904,7 +765,7 @@ private fun QuickActionPill(action: QuickAction) {
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.bouncyClick {
+        modifier = Modifier.heightIn(min = 48.dp).bouncyClick {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.KeyboardTap)
             action.onClick()
         },

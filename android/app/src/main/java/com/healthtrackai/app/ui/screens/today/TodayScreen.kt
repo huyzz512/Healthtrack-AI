@@ -1,4 +1,15 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.healthtrackai.app.ui.screens.today
+
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -157,6 +168,7 @@ fun TodayScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = reminderState.isLoading || nutritionState.isLoading, onRefresh = { onReminderEvent(RemindersUiEvent.Refresh(selectedDate)); onNutritionEvent(NutritionUiEvent.Refresh(selectedDate)) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, top = 20.dp, end = 18.dp, bottom = 88.dp),
@@ -250,10 +262,9 @@ fun TodayScreen(
                 )
             }
             item {
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         "Nhật ký trong ngày",
@@ -270,17 +281,24 @@ fun TodayScreen(
             }
             if (timelineItems.isEmpty()) {
                 item {
-                    Text(
-                        when {
-                            reminderState.isLoading || nutritionState.isLoading ->
-                            "Đang tải nhật ký từ máy chủ…"
-                            reminderState.isOffline || nutritionState.isOffline ->
-                            "Ngoại tuyến; chưa thể xác nhận nhật ký của ngày này."
-                            else -> "Chưa có bản ghi nước hoặc bữa ăn trong ngày này."
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    when {
+                        reminderState.isLoading || nutritionState.isLoading ->
+                            com.healthtrackai.app.ui.components.HealthSkeletonCard()
+                        reminderState.isOffline || nutritionState.isOffline ->
+                            com.healthtrackai.app.ui.components.HealthEmptyState(
+                                title = "Chế độ ngoại tuyến",
+                                description = "Chưa thể xác nhận nhật ký của ngày này. Các thao tác mới sẽ được xếp hàng đồng bộ khi có mạng.",
+                                icon = Icons.Rounded.WaterDrop,
+                            )
+                        else ->
+                            com.healthtrackai.app.ui.components.HealthEmptyState(
+                                title = "Chưa có nhật ký trong ngày này",
+                                description = "Thêm ly nước hoặc bữa ăn để bắt đầu theo dõi dòng thời gian hôm nay.",
+                                icon = Icons.Rounded.Restaurant,
+                                actionLabel = if (!selectedDate.isAfter(today)) "Ghi bữa ăn" else null,
+                                onAction = if (!selectedDate.isAfter(today)) ({ onOpenNutrition(selectedDate) }) else null,
+                            )
+                    }
                 }
             } else {
                 items(
@@ -325,6 +343,7 @@ fun TodayScreen(
                     }
                 }
             }
+        }
         }
         if (celebrationActive) {
             ConfettiCelebration(active = true, onFinished = { celebrationActive = false })
@@ -384,6 +403,7 @@ private fun NutritionAndWaterSummaryCard(
                 androidx.compose.material3.TextButton(
                     onClick = onAddWater,
                     enabled = !reminderState.isSaving && canAddWater,
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text("Ghi 250 ml")
                 }
@@ -450,7 +470,11 @@ private fun NutritionAndWaterSummaryCard(
                         )
                     }
                 }
-                androidx.compose.material3.TextButton(onClick = onOpenNutrition, enabled = canAddFood) {
+                androidx.compose.material3.TextButton(
+                    onClick = onOpenNutrition,
+                    enabled = canAddFood,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text("Ghi bữa ăn")
                 }
             }
@@ -492,10 +516,11 @@ private fun TimelineRow(
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
     }
 }
 

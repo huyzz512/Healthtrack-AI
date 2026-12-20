@@ -56,6 +56,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.healthtrackai.app.ui.components.HealthEmptyState
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -218,8 +221,8 @@ fun MedicalRecordsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = {
+            TopAppBar(expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+                title = { androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleMedium) {
                     Text(
                         when {
                             state.draft != null -> if (state.isEditing) "Sửa hồ sơ y tế" else "Thêm hồ sơ y tế"
@@ -227,7 +230,7 @@ fun MedicalRecordsScreen(
                             else -> "Hồ sơ y tế"
                         },
                     )
-                },
+                 } },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
@@ -329,7 +332,7 @@ private fun MedicalRecordList(
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 92.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -415,24 +418,7 @@ private fun MedicalRecordList(
             }
         } else if (state.records.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("Chưa có hồ sơ phù hợp", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Thêm đơn thuốc, kết quả xét nghiệm hoặc tài liệu y tế của bạn.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
+                HealthEmptyState(Icons.Rounded.FolderOpen, "Chưa có hồ sơ phù hợp", "Thêm đơn thuốc, kết quả xét nghiệm hoặc tài liệu y tế của bạn.")
             }
         } else {
             item {

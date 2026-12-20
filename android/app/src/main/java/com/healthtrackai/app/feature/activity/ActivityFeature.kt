@@ -1,19 +1,32 @@
 package com.healthtrackai.app.feature.activity
 
+import com.healthtrackai.app.core.presentation.formatHealthNumber
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import com.healthtrackai.app.ui.components.HealthEmptyState
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -30,7 +43,14 @@ import com.healthtrackai.app.feature.healthdata.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import com.healthtrackai.app.R
+import com.healthtrackai.app.ui.components.EnumChipGroup
+import com.healthtrackai.app.feature.analytics.analyticsLabel
+import com.healthtrackai.app.feature.analytics.analyticsUnit
+import com.healthtrackai.app.feature.analytics.analyticsFailure
+import com.healthtrackai.app.feature.analytics.analyticsMessage
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -54,6 +74,13 @@ data class ActivityUiState(
     val message: String? = null,
     val progressDate: String = LocalDate.now().toString(),
     val defaultSource: JsonObject? = null,
+    val pages: Map<String, Int> = emptyMap(),
+    val totals: Map<String, Int> = emptyMap(),
+    val loadingMore: Boolean = false,
+    val loadingProgress: Set<String> = emptySet(),
+    val summary: JsonObject? = null,
+    val goalRevisionsGoalTitle: String? = null,
+    val goalRevisions: List<JsonObject> = emptyList(),
 )
 
 class ActivityViewModel(private val api: PhaseApi, private val auth: AuthRepository, private val health: HealthDataRepository? = null) : ViewModel() {
@@ -61,76 +88,197 @@ class ActivityViewModel(private val api: PhaseApi, private val auth: AuthReposit
     val state = mutable.asStateFlow()
     private var refreshJob: Job? = null
     private var activeOwner: String? = null
+    private var historyRange = Instant.now().let { it.minus(365, java.time.temporal.ChronoUnit.DAYS).toString() to it.toString() }
     init { refresh() }
     init {
-        if (health != null)viewModelScope.launch {
+        if (health != null) viewModelScope.launch {
             health.context.restoreOrNull()
-            health.context.state.collectLatest {selection ->
+            health.context.state.collectLatest { selection ->
                 refreshJob?.cancel()
                 if (activeOwner != selection.accountId) {
                     activeOwner = selection.accountId
                     mutable.value = ActivityUiState(loading = selection.accountId != null)
                 }
-                if (selection.accountId == null)mutable.value = ActivityUiState(loading = false) else {
+                if (selection.accountId == null) mutable.value = ActivityUiState(loading = false) else {
                     mutable.value = mutable.value.copy(progress = emptyMap(), defaultSource = selection.sources["ACTIVITY"], progressDate = selection.endDate)
                     refresh()
                 }
             }
         }
     }
-    private suspend fun <T> ownedRequest(block: suspend() -> Response<T>): Response<T> {
+    private suspend fun <T> ownedRequest(block: suspend () -> Response<T>): Response<T> {
         val fence = health?.context?.fence()
         val response = auth.authorizedRequest(block)
-        if (fence != null && !health.context.isCurrent(fence))throw CancellationException("Account changed")
+        if (fence != null && !health.context.isCurrent(fence)) throw CancellationException("Account changed")
         return response
     }
 
     fun refresh(): Job {
+        if (mutable.value.loadingMore) return refreshJob ?: Job().apply { complete() }
         refreshJob?.cancel()
         return viewModelScope.launch {
             mutable.value = mutable.value.copy(loading = true, error = null)
             try {
                 val fence = health?.context?.fence()
-                val workouts = async { page(ownedRequest { api.workouts() }) }
-                val historyFrom = Instant.now().minus(365, java.time.temporal.ChronoUnit.DAYS).toString()
-                val historyTo = Instant.now().toString()
-                val history = async { page(ownedRequest { api.activityHistory(from = historyFrom, to = historyTo) }) }
-                val goals = async { page(ownedRequest { api.goals() }) }
-                val recommendations = async { page(ownedRequest { api.recommendations() }) }
-                val sources = async { data(ownedRequest { api.activitySources() }) }
-                val goalRows = goals.await().data
-                val progress = goalRows.filter { it.str("status") == "ACTIVE" }.take(10).mapNotNull { goal ->
-                    val id = goal.str("id") ?: return@mapNotNull null
-                    id to try {
-                        data(ownedRequest { api.goalProgress(id, health?.context?.state?.value?.endDate ?: LocalDate.now().toString()) })
-                    } catch(e: CancellationException) { throw e } catch(e: Exception) { null }
-                }.filter { it.second != null }.associate { it.first to it.second!! }
-                if (fence != null && !health.context.isCurrent(fence))throw CancellationException("Account changed")
-                mutable.value = mutable.value.copy(
-                    loading = false,
-                    workouts = workouts.await().data,
-                    history = history.await().data,
-                    goals = goalRows,
-                    progress = progress,
-                    recommendations = recommendations.await().data,
-                    sources = sources.await(),
-                    error = null,
-                )
-            } catch(failure: CancellationException) { throw failure } catch (failure: Throwable) {
-                mutable.value = mutable.value.copy(loading = false, error = failure.message ?: "Không tải được dữ liệu hoạt động.")
+                coroutineScope {
+                    val workouts = async { page(ownedRequest { api.workouts() }) }
+                    historyRange = Instant.now().let { it.minus(365, java.time.temporal.ChronoUnit.DAYS).toString() to it.toString() }
+                    val (historyFrom, historyTo) = historyRange
+                    val history = async { page(ownedRequest { api.activityHistory(from = historyFrom, to = historyTo) }) }
+                    val goals = async { page(ownedRequest { api.goals() }) }
+                    val recommendations = async { page(ownedRequest { api.recommendations() }) }
+                    val sources = async { data(ownedRequest { api.activitySources() }) }
+                    val goalsPage = goals.await()
+                    val goalRows = goalsPage.data
+                    val progress = goalRows.filter { it.str("status") == "ACTIVE" }.take(10).mapNotNull { goal ->
+                        val id = goal.str("id") ?: return@mapNotNull null
+                        val date = health?.context?.state?.value?.endDate
+                            ?: goal.str("timezone")?.let { tz -> runCatching { LocalDate.now(ZoneId.of(tz)).toString() }.getOrNull() }
+                            ?: LocalDate.now().toString()
+                        id to try {
+                            data(ownedRequest { api.goalProgress(id, date) })
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                    }.filter { it.second != null }.associate { it.first to it.second!! }
+                    if (fence != null && !health.context.isCurrent(fence)) throw CancellationException("Account changed")
+                    val workoutPage = workouts.await()
+                    val historyPage = history.await()
+                    val recommendationPage = recommendations.await()
+                    mutable.value = mutable.value.copy(
+                        loading = false,
+                        workouts = workoutPage.data,
+                        history = historyPage.data,
+                        goals = goalRows,
+                        progress = progress,
+                        recommendations = recommendationPage.data,
+                        sources = sources.await(),
+                        error = null,
+                        pages = listOf("workouts", "history", "goals", "recommendations").associateWith { 1 },
+                        totals = mapOf("workouts" to workoutPage.meta.total, "history" to historyPage.meta.total, "goals" to goalsPage.meta.total, "recommendations" to recommendationPage.meta.total),
+                    )
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                mutable.value = mutable.value.copy(loading = false, error = failure.analyticsMessage("Không tải được dữ liệu hoạt động."))
             }
         }.also { refreshJob = it }
     }
 
-    fun createWorkout(type: String, start: String, durationMinutes: Int, note: String) = mutate {
+    fun loadMore(kind: String) = viewModelScope.launch {
+        val current = mutable.value
+        if (current.loading || current.loadingMore || current.saving) return@launch
+        val next = (current.pages[kind] ?: 1) + 1
+        mutable.value = current.copy(loadingMore = true, error = null)
+        try {
+            val response = when (kind) {
+                "workouts" -> auth.authorizedRequest { api.workouts(page = next) }
+                "history" -> auth.authorizedRequest { api.activityHistory(page = next, from = historyRange.first, to = historyRange.second) }
+                "goals" -> auth.authorizedRequest { api.goals(page = next) }
+                "recommendations" -> auth.authorizedRequest { api.recommendations(page = next) }
+                else -> error("Nhóm dữ liệu chưa được hỗ trợ.")
+            }
+            val result = page(response)
+            fun merge(rows: List<JsonObject>) = (rows + result.data).distinctBy { it.str("id") }
+            val latest = mutable.value
+            mutable.value = latest.copy(loadingMore = false, pages = latest.pages + (kind to next), totals = latest.totals + (kind to result.meta.total),
+                workouts = if (kind == "workouts") merge(latest.workouts) else latest.workouts,
+                history = if (kind == "history") merge(latest.history) else latest.history,
+                goals = if (kind == "goals") merge(latest.goals) else latest.goals,
+                recommendations = if (kind == "recommendations") merge(latest.recommendations) else latest.recommendations)
+        } catch (failure: Exception) { mutable.value = mutable.value.copy(loadingMore = false, error = failure.analyticsMessage("Không tải thêm được dữ liệu.")) }
+    }
+
+    fun createWorkout(
+        type: String,
+        start: String,
+        durationMinutes: Int,
+        note: String,
+        steps: Int? = null,
+        distanceMeters: Double? = null,
+        caloriesBurnedKcal: Double? = null,
+    ) = mutate {
         val body = buildJsonObject {
             put("activityType", type)
             put("startedAt", start)
             put("durationSeconds", durationMinutes * 60)
             put("note", note.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+            steps?.let { put("steps", it) }
+            distanceMeters?.let { put("distanceMeters", it) }
+            caloriesBurnedKcal?.let { put("caloriesBurnedKcal", it) }
         }
         data(ownedRequest { api.createWorkout(UUID.randomUUID().toString(), body) })
         "Đã lưu buổi tập."
+    }
+
+    fun updateWorkout(
+        workout: JsonObject,
+        type: String,
+        durationMinutes: Int,
+        note: String,
+        steps: Int?,
+        distanceMeters: Double?,
+        caloriesBurnedKcal: Double?,
+    ) = mutate {
+        val id = workout.str("id") ?: error("Thiếu mã buổi tập.")
+        val version = workout.int("version") ?: error("Thiếu phiên bản buổi tập.")
+        val body = buildJsonObject {
+            put("expectedVersion", version)
+            put("activityType", type)
+            put("durationSeconds", durationMinutes * 60)
+            put("note", note.takeIf(String::isNotBlank)?.let(::JsonPrimitive) ?: JsonNull)
+            put("steps", steps?.let(::JsonPrimitive) ?: JsonNull)
+            put("distanceMeters", distanceMeters?.let(::JsonPrimitive) ?: JsonNull)
+            put("caloriesBurnedKcal", caloriesBurnedKcal?.let(::JsonPrimitive) ?: JsonNull)
+        }
+        data(auth.authorizedRequest { api.updateWorkout(id, body) })
+        "Đã cập nhật buổi tập."
+    }
+
+    fun deleteWorkout(workout: JsonObject) = mutate {
+        val id = workout.str("id") ?: error("Thiếu mã buổi tập.")
+        val version = workout.int("version") ?: error("Thiếu phiên bản buổi tập.")
+        val response = auth.authorizedRequest {
+            api.deleteWorkout(id, buildJsonObject { put("expectedVersion", version) })
+        }
+        if (!response.isSuccessful) throw response.analyticsFailure()
+        "Đã xóa buổi tập."
+    }
+
+    fun loadSummary() = viewModelScope.launch {
+        try {
+            val now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+            val from = now.minus(7, java.time.temporal.ChronoUnit.DAYS).toString()
+            val summary = data(auth.authorizedRequest { api.activitySummary(from = from, to = now.toString(), sourceType = "USER_INPUT") })
+            mutable.value = mutable.value.copy(summary = summary)
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+        }
+    }
+
+    fun loadGoalRevisions(goal: JsonObject, title: String) = viewModelScope.launch {
+        val id = goal.str("id") ?: return@launch
+        try {
+            val revisions = page(auth.authorizedRequest { api.goalRevisions(id) }).data
+            mutable.value = mutable.value.copy(goalRevisionsGoalTitle = title, goalRevisions = revisions)
+        } catch (failure: Exception) {
+            mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải được lịch sử điều chỉnh mục tiêu."))
+        }
+    }
+
+    fun closeGoalRevisions() {
+        mutable.value = mutable.value.copy(goalRevisionsGoalTitle = null, goalRevisions = emptyList())
+    }
+
+    fun loadProgress(goal: JsonObject) = viewModelScope.launch {
+        val id = goal.str("id") ?: return@launch
+        if (id in mutable.value.loadingProgress) return@launch
+        mutable.value = mutable.value.copy(loadingProgress = mutable.value.loadingProgress + id, error = null)
+        try {
+            val timezone = requireNotNull(goal.str("timezone")) { "Mục tiêu cũ chưa có múi giờ hợp lệ." }
+            val progress = data(auth.authorizedRequest { api.goalProgress(id, LocalDate.now(ZoneId.of(timezone)).toString()) })
+            mutable.value = mutable.value.copy(progress = mutable.value.progress + (id to progress))
+        } catch (failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải được tiến độ mục tiêu.")) }
+        finally { mutable.value = mutable.value.copy(loadingProgress = mutable.value.loadingProgress - id) }
     }
 
     fun createGoal(type: String, target: Double, period: String, source: JsonObject) = mutate {
@@ -143,15 +291,9 @@ class ActivityViewModel(private val api: PhaseApi, private val auth: AuthReposit
         }
         val today = LocalDate.now()
         val body = buildJsonObject {
-            put("type", type)
-            put("targetValue", target)
-            put("unit", unit)
-            put("period", period)
-            put("timezone", ZoneId.systemDefault().id)
-            put("startDate", today.toString())
-            put("endDate", JsonNull)
-            put("source", source)
-            put("allowOverlap", false)
+            put("type", type); put("targetValue", target); put("unit", unit); put("period", period)
+            put("timezone", ZoneId.systemDefault().id); put("startDate", today.toString()); put("endDate", JsonNull)
+            put("source", activitySourceRequest(source)); put("allowOverlap", false)
         }
         data(ownedRequest { api.createGoal(UUID.randomUUID().toString(), body) })
         "Đã lưu mục tiêu."
@@ -180,19 +322,9 @@ class ActivityViewModel(private val api: PhaseApi, private val auth: AuthReposit
     }
 
     fun setRecommendationVersioned(recommendation: JsonObject, status: String) = mutate {
-        val id = recommendation.str("id") ?: error("Missing recommendation id")
-        val version = recommendation.int("version") ?: error("Missing recommendation version")
-        data(
-            ownedRequest {
-                api.updateRecommendation(
-                    id,
-                    buildJsonObject {
-                        put("expectedVersion", version)
-                        put("status", status)
-                    }
-                )
-            }
-        )
+        val id = recommendation.str("id") ?: error("Thiếu mã gợi ý.")
+        val version = recommendation.int("version") ?: error("Thiếu phiên bản gợi ý.")
+        data(ownedRequest { api.updateRecommendation(id, buildJsonObject { put("expectedVersion", version); put("status", status) }) })
         "Đã cập nhật trạng thái gợi ý."
     }
 
@@ -204,27 +336,25 @@ class ActivityViewModel(private val api: PhaseApi, private val auth: AuthReposit
             put("needsProfessionalGuidance", needsGuidance)
         }
         data(ownedRequest { api.createRecommendation(UUID.randomUUID().toString(), request) })
-        "Đã tạo mẫu MOCK theo lựa chọn của bạn; đây không phải lời khuyên y tế."
+        "Đã tạo gợi ý mẫu theo lựa chọn của bạn; đây không phải lời khuyên y tế."
     }
 
-    private fun mutate(block: suspend () -> String) = viewModelScope.launch {
+    private fun mutate(block: suspend () -> String): kotlinx.coroutines.Job? {
+        if (mutable.value.saving) return null
         mutable.value = mutable.value.copy(saving = true, error = null, message = null)
-        try {
-            val message = block()
-            mutable.value = mutable.value.copy(saving = false, message = message)
-            refresh()
-        }
-        catch (failure: Throwable) {
-            mutable.value = mutable.value.copy(saving = false, error = failure.message ?: "Không lưu được thay đổi.")
+        return viewModelScope.launch {
+            try { val message = block(); mutable.value = mutable.value.copy(saving = false, message = message); refresh() }
+            catch (failure: CancellationException) { throw failure }
+            catch (failure: Exception) { mutable.value = mutable.value.copy(saving = false, error = failure.analyticsMessage("Không lưu được thay đổi.")) }
         }
     }
 
     private suspend fun <T> data(response: Response<com.healthtrackai.app.core.network.contract.ApiDataEnvelope<T>>): T {
-        if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code())
+        if (!response.isSuccessful) throw response.analyticsFailure()
         return response.body()?.data ?: error("Phản hồi máy chủ không hợp lệ.")
     }
     private suspend fun <T> page(response: Response<ApiPageEnvelope<T>>): ApiPageEnvelope<T> {
-        if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code())
+        if (!response.isSuccessful) throw response.analyticsFailure()
         return response.body() ?: error("Phản hồi máy chủ không hợp lệ.")
     }
 }
@@ -240,279 +370,391 @@ fun ActivityRoute(onBack: () -> Unit) {
     }
     val vm: ActivityViewModel = viewModel(key = "activity", factory = factory)
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.loadSummary() }
     ActivityScreen(
-        state,
-        onBack,
-        vm::refresh,
-        vm::createWorkout,
-        vm::createGoal,
-        vm::updateGoalStatus,
-        vm::setRecommendationVersioned,
-        vm::createRecommendationChoice
+        state = state,
+        onBack = onBack,
+        refresh = { vm.refresh(); vm.loadSummary() },
+        createWorkout = vm::createWorkout,
+        updateWorkout = vm::updateWorkout,
+        deleteWorkout = vm::deleteWorkout,
+        createGoal = vm::createGoal,
+        updateGoal = vm::updateGoalStatus,
+        loadGoalRevisions = vm::loadGoalRevisions,
+        closeGoalRevisions = vm::closeGoalRevisions,
+        updateRecommendation = vm::setRecommendationVersioned,
+        createRecommendation = vm::createRecommendationChoice,
+        loadMore = vm::loadMore,
+        loadProgress = vm::loadProgress,
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ActivityScreen(
-    state: ActivityUiState,
-    onBack: () -> Unit,
-    refresh: () -> Unit,
-    createWorkout: (String, String, Int, String) -> Unit,
+    state: ActivityUiState, onBack: () -> Unit, refresh: () -> Unit,
+    createWorkout: (String, String, Int, String, Int?, Double?, Double?) -> Unit,
+    updateWorkout: (JsonObject, String, Int, String, Int?, Double?, Double?) -> Unit,
+    deleteWorkout: (JsonObject) -> Unit,
     createGoal: (String, Double, String, JsonObject) -> Unit,
     updateGoal: (JsonObject, String) -> Unit,
+    loadGoalRevisions: (JsonObject, String) -> Unit,
+    closeGoalRevisions: () -> Unit,
     updateRecommendation: (JsonObject, String) -> Unit,
     createRecommendation: (String, Int, String, Boolean) -> Unit,
+    loadMore: (String) -> Unit, loadProgress: (JsonObject) -> Unit,
 ) {
     var workoutDialog by remember { mutableStateOf(false) }
+    var editingWorkout by remember { mutableStateOf<JsonObject?>(null) }
+    var deletingWorkout by remember { mutableStateOf<JsonObject?>(null) }
+    var endingGoal by remember { mutableStateOf<JsonObject?>(null) }
     var goalDialog by remember { mutableStateOf(false) }
     var recommendationDialog by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it) } }
+    LaunchedEffect(state.message) { state.message?.let { workoutDialog = false; editingWorkout = null; deletingWorkout = null; endingGoal = null; goalDialog = false; recommendationDialog = false; snackbar.showSnackbar(it) } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Hoạt động & mục tiêu") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quay lại") } },
-                actions = { IconButton(onClick = refresh) { Icon(Icons.Rounded.Refresh, "Tải lại") } }
-            )
-        },
-        floatingActionButton = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
-                SmallFloatingActionButton(onClick = { recommendationDialog = true }) { Text("Gợi ý +") }
-                SmallFloatingActionButton(onClick = { goalDialog = true }) { Text("Mục tiêu +") }
-                FloatingActionButton(onClick = { workoutDialog = true }) { Icon(Icons.Rounded.Add, "Ghi buổi tập") }
+        topBar = { TopAppBar(expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+            title = { Text(stringResource(R.string.polish_activity_title), style = MaterialTheme.typography.titleMedium) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+            actions = { IconButton(onClick = refresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) } }) },
+        bottomBar = {
+            Surface(shadowElevation = 3.dp) {
+                Button(onClick = { workoutDialog = true }, enabled = !state.saving,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp)) {
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.polish_workout_add))
+                }
             }
         },
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 128.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { HealthSelectionPanel(listOf("ACTIVITY"), "activity", "ACTIVITY", refreshKey = state.message) }
-            item {
-                Text("Tiến độ mục tiêu tại ${state.progressDate}; mỗi mục tiêu giữ nguyên nguồn đã xác nhận.")
+            item { Text(stringResource(R.string.polish_activity_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            state.summary?.let { summary ->
+                item(key = "activity-7d-summary") {
+                    ActivitySummaryCard(summary = summary)
+                }
             }
-            item {
-                Text(
-                    "Dữ liệu lấy trực tiếp từ hồ sơ hoạt động của máy chủ. Tiến độ luôn theo một nguồn đã chọn.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (state.loading && state.goals.isEmpty() && state.workouts.isEmpty()) item { com.healthtrackai.app.ui.components.HealthSkeletonCard() }
+            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            item { ActivitySectionAction(stringResource(R.string.polish_goals_title), stringResource(R.string.polish_goal_add), !state.saving) { goalDialog = true } }
+            if (state.goals.isEmpty() && !state.loading) item { HealthEmptyState(Icons.AutoMirrored.Rounded.DirectionsWalk, stringResource(R.string.polish_goals_empty), stringResource(R.string.polish_goals_hint)) }
+            items(state.goals, key = { it.str("id") ?: it.hashCode().toString() }) { goal ->
+                val unit = analyticsUnit(goal.str("unit").orEmpty())
+                val title = listOfNotNull(analyticsLabel(goal.str("type").orEmpty()), activityLabel(goal.str("period").orEmpty()), goal.number("targetValue")?.let { formatHealthNumber(it) + " " + unit }).joinToString(" · ")
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(activityLabel(goal.str("status").orEmpty()) + " · " + analyticsLabel(goal.obj("source")?.str("sourceType") ?: goal.str("sourceType").orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        state.progress[goal.str("id")]?.let { progress ->
+                            val actual = progress.number("actualValue")
+                            val target = progress.number("targetValue") ?: goal.number("targetValue")
+                            Text(stringResource(R.string.polish_goal_values, actual?.let(::formatHealthNumber) ?: stringResource(R.string.polish_no_measurement),
+                                target?.let(::formatHealthNumber) ?: "—", analyticsUnit(progress.str("unit") ?: goal.str("unit").orEmpty())))
+                            if (progress.str("state") != "AVAILABLE") Text(analyticsLabel(progress.str("state").orEmpty()), style = MaterialTheme.typography.bodySmall)
+                            progress.number("completionPercent")?.takeIf { actual != null && target != null && target > 0 }?.let { percent ->
+                                Text(stringResource(R.string.polish_goal_percent, formatHealthNumber(percent)), style = MaterialTheme.typography.labelLarge)
+                                LinearProgressIndicator(progress = { (percent / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                        val id = goal.str("id"); val status = goal.str("status")
+                        if (id != null && status == "ACTIVE" && state.progress[id] == null) TextButton(onClick = { loadProgress(goal) }, enabled = id !in state.loadingProgress, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.polish_goal_progress)) }
+                        if (id != null && status in setOf("ACTIVE", "PAUSED")) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(enabled = !state.saving,
+                                    onClick = { updateGoal(goal, if (status == "ACTIVE") "PAUSED" else "ACTIVE") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(if (status == "ACTIVE") R.string.polish_pause else R.string.polish_resume))
+                                }
+                                TextButton(enabled = !state.saving, onClick = { endingGoal = goal }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text("Kết thúc")
+                                }
+                                TextButton(onClick = { loadGoalRevisions(goal, title) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Lịch sử")
+                                }
+                            }
+                        } else if (id != null) {
+                            TextButton(onClick = { loadGoalRevisions(goal, title) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Xem lịch sử điều chỉnh")
+                            }
+                        }
+                    }
+                }
+            }
+            if (state.goals.size < (state.totals["goals"] ?: 0)) item { TextButton(onClick = { loadMore("goals") }, enabled = !state.loadingMore) { Text(stringResource(R.string.polish_more_goals)) } }
+            item { ActivitySectionAction(stringResource(R.string.polish_workouts_title), stringResource(R.string.polish_workout_add), !state.saving) { workoutDialog = true } }
+            if (state.workouts.isEmpty() && !state.loading) item { HealthEmptyState(Icons.AutoMirrored.Rounded.DirectionsWalk, stringResource(R.string.polish_workouts_empty), stringResource(R.string.polish_workouts_hint)) }
+            items(state.workouts, key = { it.str("id") ?: it.hashCode().toString() }) { workout ->
+                ActivityRow(
+                    value = workout,
+                    subtitle = workout.str("sourceType") ?: "USER_INPUT",
+                    onEdit = if ((workout.str("sourceType") ?: "USER_INPUT") == "USER_INPUT") ({ editingWorkout = workout }) else null,
+                    onDelete = if ((workout.str("sourceType") ?: "USER_INPUT") == "USER_INPUT") ({ deletingWorkout = workout }) else null,
+                    actionsEnabled = !state.saving,
                 )
             }
-            if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            item { Text("Mục tiêu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            if (state.goals.isEmpty() && !state.loading) item { Text("Chưa có mục tiêu đã lưu.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(state.goals, key = { it.str("id") ?: it.hashCode().toString() }) { goal ->
-                val title = listOfNotNull(goal.str("type"), goal.str("period"), goal.number("targetValue")?.let { "$it ${goal.str("unit").orEmpty()}" }).joinToString(" · ")
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(title.ifBlank { "Mục tiêu hoạt động" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${goal.str("status").orEmpty()} · nguồn ${goal.obj("source")?.str("sourceType") ?: goal.str("sourceType").orEmpty()}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        state.progress[goal.str("id")].let { progress ->
-                            if (progress != null) {
-                                val progressState = progress.str("state").orEmpty()
-                                val actual = progress.number("actualValue")
-                                val target = progress.number("targetValue") ?: goal.number("targetValue")
-                                Text(
-                                    "Tiến độ: ${actual?.let { "%.2f".format(it) } ?: "Chưa có số liệu"} / ${target ?: "—"} ${progress.str("unit") ?: goal.str("unit").orEmpty()} · $progressState"
-                                )
-                                if (actual != null && target != null && target > 0) LinearProgressIndicator(progress = { (actual / target).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                        val id = goal.str("id")
-                        val status = goal.str("status")
-                        if (id != null && status in setOf("ACTIVE", "PAUSED")) TextButton(enabled = !state.saving, onClick = { updateGoal(goal, if (status == "ACTIVE") "PAUSED" else "ACTIVE") }) { Text(if (status == "ACTIVE") "Tạm dừng" else "Tiếp tục") }
-                    }
-                }
-            }
-            item {
-                Text("Buổi tập nhập tay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-            if (state.workouts.isEmpty() && !state.loading) item { Text("Chưa có buổi tập nhập tay.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(state.workouts, key = { it.str("id") ?: it.hashCode().toString() }) { workout ->
-                ActivityRow(workout, subtitle = "USER_INPUT")
-            }
-            item {
-                Text("Gợi ý vận động · MOCK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-            if (state.recommendations.isEmpty() && !state.loading) item { Text("Máy chủ hiện không có gợi ý phù hợp.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (state.workouts.size < (state.totals["workouts"] ?: 0)) item { TextButton(onClick = { loadMore("workouts") }, enabled = !state.loadingMore) { Text(stringResource(R.string.polish_more_workouts)) } }
+            item { Text(stringResource(R.string.polish_source_history), style = MaterialTheme.typography.titleLarge) }
+            items(state.history, key = { it.str("id") ?: it.hashCode().toString() }) { ActivityRow(it, it.str("sourceType").orEmpty()) }
+            if (state.history.size < (state.totals["history"] ?: 0)) item { TextButton(onClick = { loadMore("history") }, enabled = !state.loadingMore) { Text(stringResource(R.string.polish_more_history)) } }
+            item { ActivitySectionAction(stringResource(R.string.polish_recommendations_title), stringResource(R.string.polish_recommendation_add), !state.saving) { recommendationDialog = true } }
+            if (state.recommendations.isEmpty() && !state.loading) item { HealthEmptyState(Icons.AutoMirrored.Rounded.DirectionsWalk, stringResource(R.string.polish_recommendations_empty), stringResource(R.string.polish_recommendations_hint)) }
             items(state.recommendations, key = { it.str("id") ?: it.hashCode().toString() }) { recommendation ->
                 Card(shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(recommendation.str("title") ?: recommendation.str("activityType") ?: "Gợi ý vận động", fontWeight = FontWeight.Bold)
-                        Text(recommendation.str("label") ?: "Gợi ý tham khảo · không phải lời khuyên y tế")
-                        Row {
-                            val id = recommendation.str("id")
-                            if (id != null) {
-                                TextButton(onClick = { updateRecommendation(recommendation, "ACCEPTED") }) { Text("Lưu quan tâm") }
-                                TextButton(onClick = { updateRecommendation(recommendation, "DISMISSED") }) { Text("Bỏ qua") }
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(recommendation.str("title") ?: activityLabel(recommendation.str("activityType").orEmpty()), style = MaterialTheme.typography.titleMedium)
+                        Text(recommendation.str("label") ?: stringResource(R.string.polish_recommendation_disclaimer))
+                        if (recommendation.str("id") != null) {
+                            TextButton(onClick = { updateRecommendation(recommendation, "ACCEPTED") }, enabled = !state.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.polish_recommendation_save)) }
+                            TextButton(onClick = { updateRecommendation(recommendation, "DISMISSED") }, enabled = !state.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.polish_dismiss)) }
+                        }
+                    }
+                }
+            }
+            if (state.recommendations.size < (state.totals["recommendations"] ?: 0)) item { TextButton(onClick = { loadMore("recommendations") }, enabled = !state.loadingMore) { Text(stringResource(R.string.polish_more_recommendations)) } }
+            if (state.loadingMore) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        }
+    }
+    if (workoutDialog) WorkoutEditorDialog(
+        existing = null,
+        saving = state.saving,
+        error = state.error,
+        dismiss = { workoutDialog = false },
+        onSaveCreate = createWorkout,
+        onSaveEdit = updateWorkout,
+    )
+    editingWorkout?.let { workout ->
+        WorkoutEditorDialog(
+            existing = workout,
+            saving = state.saving,
+            error = state.error,
+            dismiss = { editingWorkout = null },
+            onSaveCreate = createWorkout,
+            onSaveEdit = updateWorkout,
+        )
+    }
+    deletingWorkout?.let { workout ->
+        AlertDialog(
+            onDismissRequest = { if (!state.saving) deletingWorkout = null },
+            title = { Text("Xóa buổi tập?") },
+            text = { Text("Buổi tập tự nhập này sẽ bị xóa khỏi nhật ký vận động của bạn.") },
+            confirmButton = { TextButton(enabled = !state.saving, onClick = { deleteWorkout(workout) }) { Text("Xóa", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(enabled = !state.saving, onClick = { deletingWorkout = null }) { Text("Hủy") } },
+        )
+    }
+    endingGoal?.let { goal ->
+        AlertDialog(
+            onDismissRequest = { if (!state.saving) endingGoal = null },
+            title = { Text("Kết thúc mục tiêu?") },
+            text = { Text("Mục tiêu đã kết thúc vẫn được giữ lại trong lịch sử để đối chiếu tiến độ trước đó.") },
+            confirmButton = { TextButton(enabled = !state.saving, onClick = { updateGoal(goal, "ENDED") }) { Text("Kết thúc") } },
+            dismissButton = { TextButton(enabled = !state.saving, onClick = { endingGoal = null }) { Text("Hủy") } },
+        )
+    }
+    state.goalRevisionsGoalTitle?.let { goalTitle ->
+        AlertDialog(
+            onDismissRequest = closeGoalRevisions,
+            title = { Text("Lịch sử điều chỉnh") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(goalTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (state.goalRevisions.isEmpty()) {
+                        Text("Chưa có phiên bản điều chỉnh nào.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        state.goalRevisions.forEach { rev ->
+                            val target = rev.number("targetValue")?.let(::formatHealthNumber) ?: "—"
+                            val unit = analyticsUnit(rev.str("unit").orEmpty())
+                            val status = activityLabel(rev.str("status").orEmpty())
+                            val at = rev.str("effectiveFrom") ?: rev.str("createdAt") ?: ""
+                            Text("· v${rev.int("version") ?: "?"} · $target $unit · $status\n  $at", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = closeGoalRevisions) { Text("Đóng") } },
+        )
+    }
+    if (goalDialog) GoalCreateDialog(state.saving, state.error, state.sources, { goalDialog = false }, createGoal, state.defaultSource)
+    if (recommendationDialog) RecommendationDialog(state.saving, state.error, { recommendationDialog = false }, createRecommendation)
+}
+
+@Composable
+private fun ActivitySummaryCard(summary: JsonObject) {
+    val sessions = summary.int("sessionCount") ?: summary.int("workoutSessions")
+    val minutes = summary.number("totalDurationMinutes") ?: summary.int("totalDurationSeconds")?.let { it / 60.0 }
+    val steps = summary.number("totalSteps")
+    val kcal = summary.number("totalCaloriesBurnedKcal")
+    val metrics = listOfNotNull(
+        sessions?.let { "$it buổi" },
+        minutes?.let { "${formatHealthNumber(it)} phút" },
+        steps?.let { "${formatHealthNumber(it)} bước" },
+        kcal?.let { "${formatHealthNumber(it)} kcal" },
+    )
+    if (metrics.isEmpty()) return
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Tổng kết vận động 7 ngày (Nhập tay)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(metrics.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun ActivitySectionAction(title: String, action: String, enabled: Boolean, onAction: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick = onAction, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(action)
+        }
+    }
+}
+
+@Composable private fun ActivityRow(
+    value: JsonObject,
+    subtitle: String,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    actionsEnabled: Boolean = true,
+) {
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(activityLabel(value.str("activityType") ?: value.str("recordType") ?: value.str("type").orEmpty()), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (onEdit != null || onDelete != null) {
+                    Row {
+                        if (onEdit != null) {
+                            IconButton(onClick = onEdit, enabled = actionsEnabled) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "Chỉnh sửa buổi tập")
+                            }
+                        }
+                        if (onDelete != null) {
+                            IconButton(onClick = onDelete, enabled = actionsEnabled) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Xóa buổi tập", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
                 }
             }
-        }
-    }
-    if (workoutDialog) WorkoutCreateDialog(state.saving, { workoutDialog = false }, createWorkout)
-    if (goalDialog) GoalCreateDialog(state.saving, state.sources, { goalDialog = false }, createGoal, state.defaultSource)
-    if (recommendationDialog) RecommendationDialog(state.saving, { recommendationDialog = false }, createRecommendation)
-}
-
-@Composable private fun ActivityRow(value: JsonObject, subtitle: String) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                value.str("activityType") ?: value.str("recordType") ?: value.str("type") ?: "Hoạt động",
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                "${value.str("startedAt") ?: value.str("startTime") ?: value.str("time").orEmpty()} · ${value.int("durationSeconds")?.let { "${it / 60} phút" } ?: "Nguồn $subtitle"}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                listOfNotNull(
-                    value.int("steps")?.let { "$it bước" },
-                    value.number("distanceMeters")?.let { "$it m" },
-                    value.number("caloriesBurnedKcal")?.let { "$it kcal vận động" }
-                ).joinToString(" · ").ifBlank { subtitle },
-                style = MaterialTheme.typography.bodySmall
-            )
+            val recordedAt = value.str("startedAt") ?: value.str("startTime") ?: value.str("time")
+            val displayTime = runCatching { Instant.parse(recordedAt).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) }.getOrDefault("Chưa ghi nhận")
+            Text("$displayTime · ${value.int("durationSeconds")?.let { "${it / 60} phút" }.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(analyticsLabel(subtitle), value.str("sourceApp")).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+            val details = listOfNotNull(
+                value.int("steps")?.let { stringResource(R.string.polish_steps, formatHealthNumber(it)) },
+                value.number("distanceMeters")?.let { formatHealthNumber(it) + " m" },
+                value.number("caloriesBurnedKcal")?.let { stringResource(R.string.polish_active_kcal, formatHealthNumber(it)) },
+            ).joinToString(" · ")
+            if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
+            value.str("note")?.takeIf { it.isNotBlank() }?.let { note ->
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
-@Composable private fun WorkoutCreateDialog(saving: Boolean, dismiss: () -> Unit, create: (String, String, Int, String) -> Unit) {
-    var type by remember { mutableStateOf("WALKING") }
-    var duration by remember { mutableStateOf("30") }
-    var note by remember { mutableStateOf("") }
+@Composable private fun WorkoutEditorDialog(
+    existing: JsonObject?,
+    saving: Boolean,
+    error: String?,
+    dismiss: () -> Unit,
+    onSaveCreate: (String, String, Int, String, Int?, Double?, Double?) -> Unit,
+    onSaveEdit: (JsonObject, String, Int, String, Int?, Double?, Double?) -> Unit,
+) {
+    var type by remember(existing) { mutableStateOf(existing?.str("activityType")?.takeIf { it in workoutTypes } ?: "WALKING") }
+    var duration by remember(existing) { mutableStateOf(existing?.int("durationSeconds")?.let { (it / 60).coerceAtLeast(1).toString() } ?: "30") }
+    var stepsInput by remember(existing) { mutableStateOf(existing?.int("steps")?.toString().orEmpty()) }
+    var distanceInput by remember(existing) { mutableStateOf(existing?.number("distanceMeters")?.toString().orEmpty()) }
+    var kcalInput by remember(existing) { mutableStateOf(existing?.number("caloriesBurnedKcal")?.toString().orEmpty()) }
+    var note by remember(existing) { mutableStateOf(existing?.str("note").orEmpty()) }
+    val stepsValid = stepsInput.isBlank() || stepsInput.toIntOrNull()?.let { it >= 0 } == true
+    val distanceValid = distanceInput.isBlank() || validNonNegativeDecimal(distanceInput)
+    val kcalValid = kcalInput.isBlank() || validNonNegativeDecimal(kcalInput)
     AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text("Ghi buổi tập") },
+        onDismissRequest = { if (!saving) dismiss() },
+        title = { Text(if (existing == null) "Ghi buổi tập" else "Chỉnh sửa buổi tập") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Buổi tập được ghi là USER_INPUT; giờ kết thúc phải ở hiện tại hoặc quá khứ.")
-                OutlinedTextField(type, { type = it.uppercase() }, label = { Text("Loại: WALKING, RUNNING…") }, singleLine = true)
-                OutlinedTextField(duration, { duration = it }, label = { Text("Thời lượng (phút)") }, singleLine = true)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (existing == null) "Ghi lại buổi tập vừa kết thúc bằng thông tin bạn tự nhập." else "Cập nhật thông tin buổi tập tự nhập.")
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                EnumChipGroup(workoutTypes.map { it to activityLabel(it) }, type, { type = it }, enabled = !saving)
+                OutlinedTextField(duration, { duration = it }, label = { Text("Thời lượng (phút)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(stepsInput, { stepsInput = it }, label = { Text("Số bước (tùy chọn)") }, singleLine = true, isError = !stepsValid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(distanceInput, { distanceInput = it }, label = { Text("Quãng đường (mét, tùy chọn)") }, singleLine = true, isError = !distanceValid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(kcalInput, { kcalInput = it }, label = { Text("Calo tiêu thụ (kcal, tùy chọn)") }, singleLine = true, isError = !kcalValid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(note, { note = it.take(1000) }, label = { Text("Ghi chú (tùy chọn)") })
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !saving && type in setOf("WALKING", "RUNNING", "CYCLING", "SWIMMING", "STRENGTH_TRAINING", "YOGA", "OTHER") && duration.toIntOrNull() in 1..10080,
+                enabled = !saving && type in workoutTypes && duration.toIntOrNull() in 1..10080 && stepsValid && distanceValid && kcalValid,
                 onClick = {
-                    val start = Instant.now().minusSeconds((duration.toLongOrNull() ?: 30) * 60).toString().replace(Regex("\\.\\d+Z$"), "Z")
-                    create(type, start, duration.toInt(), note)
-                    dismiss()
-                }
+                    val mins = duration.toInt()
+                    val steps = stepsInput.toIntOrNull()
+                    val distance = distanceInput.toDoubleOrNull()
+                    val kcal = kcalInput.toDoubleOrNull()
+                    if (existing == null) {
+                        val start = Instant.now().minusSeconds(mins.toLong() * 60).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
+                        onSaveCreate(type, start, mins, note, steps, distance, kcal)
+                    } else {
+                        onSaveEdit(existing, type, mins, note, steps, distance, kcal)
+                    }
+                },
             ) { Text("Lưu") }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Hủy") } }
+        dismissButton = { TextButton(onClick = dismiss, enabled = !saving) { Text("Hủy") } },
     )
 }
 
-@Composable private fun RecommendationDialog(saving: Boolean, dismiss: () -> Unit, create: (String, Int, String, Boolean) -> Unit) {
+private fun validNonNegativeDecimal(value: String): Boolean =
+    value.toBigDecimalOrNull()?.let { it >= java.math.BigDecimal.ZERO && it <= java.math.BigDecimal("9999999999.99") && it.stripTrailingZeros().scale() <= 2 } == true
+
+@Composable private fun RecommendationDialog(saving: Boolean, error: String?, dismiss: () -> Unit, create: (String, Int, String, Boolean) -> Unit) {
     var type by remember { mutableStateOf("WALKING") }
     var duration by remember { mutableStateOf("20") }
     var intensity by remember { mutableStateOf("LOW") }
     var guidance by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text("Gợi ý vận động · MOCK") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Đây là gợi ý mẫu theo lựa chọn, không phải lời khuyên y tế.")
-                OutlinedTextField(type, { type = it.uppercase() }, label = { Text("WALKING / CYCLING / YOGA") }, singleLine = true)
-                OutlinedTextField(duration, { duration = it }, label = { Text("Thời lượng (phút)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("LOW", "MODERATE", "HIGH").forEach { FilterChip(selected = intensity == it, onClick = { intensity = it }, label = { Text(it) }) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(guidance, { guidance = it })
-                    Text("Tôi cần hướng dẫn chuyên môn")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !saving && type in setOf("WALKING", "CYCLING", "YOGA") && duration.toIntOrNull() in 1..1440,
-                onClick = {
-                    create(type, duration.toInt(), intensity, guidance)
-                    dismiss()
-                }
-            ) { Text("Tạo gợi ý mẫu") }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Hủy") } }
-    )
+    AlertDialog(onDismissRequest = { if (!saving) dismiss() }, title = { Text("Gợi ý vận động · dữ liệu mẫu") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Đây là gợi ý mẫu theo lựa chọn, không phải lời khuyên y tế.")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        EnumChipGroup(listOf("WALKING", "CYCLING", "YOGA").map { it to activityLabel(it) }, type, { type = it }, enabled = !saving)
+        OutlinedTextField(duration, { duration = it }, label = { Text("Thời lượng (phút)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        EnumChipGroup(listOf("LOW", "MODERATE").map { it to activityLabel(it) }, intensity, { intensity = it }, enabled = !saving)
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(guidance, { guidance = it }); Text("Tôi cần hướng dẫn chuyên môn") }
+    } }, confirmButton = { TextButton(enabled = !saving && type in setOf("WALKING", "CYCLING", "YOGA") && duration.toIntOrNull() in 1..1440, onClick = { create(type, duration.toInt(), intensity, guidance) }) { Text("Tạo gợi ý mẫu") } }, dismissButton = { TextButton(onClick = dismiss, enabled = !saving) { Text("Hủy") } })
 }
 
-@Composable private fun GoalCreateDialog(
-    saving: Boolean,
-    sourceResponse: JsonObject?,
-    dismiss: () -> Unit,
-    create: (String, Double, String, JsonObject) -> Unit,
-    defaultSource: JsonObject?
-) {
+@Composable private fun GoalCreateDialog(saving: Boolean, error: String?, sourceResponse: JsonObject?, dismiss: () -> Unit, create: (String, Double, String, JsonObject) -> Unit, defaultSource: JsonObject? = null) {
     var type by remember { mutableStateOf("STEPS") }
     var target by remember { mutableStateOf("8000") }
     var period by remember { mutableStateOf("DAILY") }
-    val sources = sourceResponse?.get("sources")?.let {
-        runCatching { it.jsonArray.mapNotNull { item -> runCatching { item.jsonObject }.getOrNull() } }.getOrNull()
-    }.orEmpty()
-    var selectedSource by remember(sources) { mutableStateOf(sources.firstOrNull { sameSource(it, defaultSource) }) }
-    val supported = sources.filter {source ->
-        (source.str("sourceType") == "USER_INPUT" || source.str("connectionStatus") == "ACTIVE") && (source.str("sourceType") == "USER_INPUT" || source.array("supportedGoalTypes").any { it.jsonPrimitive.content == type })
-    }
+    val sources = sourceResponse?.get("sources")?.let { runCatching { it.jsonArray.mapNotNull { item -> runCatching { item.jsonObject }.getOrNull() } }.getOrNull() }.orEmpty()
+    val compatible = sources.filter { source -> source.str("sourceType") == "USER_INPUT" || (source.str("connectionStatus") == "ACTIVE" && source["supportedGoalTypes"]?.let { supported -> runCatching { supported.jsonArray.any { it.jsonPrimitive.contentOrNull == type } }.getOrDefault(false) } == true) }
+    var selectedSource by remember(type, sources, defaultSource) { mutableStateOf(compatible.firstOrNull { sameSource(it, defaultSource) }) }
     AlertDialog(
-        onDismissRequest = dismiss,
+        onDismissRequest = { if (!saving) dismiss() },
         title = { Text("Tạo mục tiêu") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    type,
-                    { type = it.uppercase() },
-                    label = { Text("STEPS / ACTIVE_MINUTES / WORKOUT_SESSIONS / DISTANCE / CALORIES_BURNED") }
-                )
-                OutlinedTextField(target, { target = it }, label = { Text("Mục tiêu") }, singleLine = true)
-                Row {
-                    listOf("DAILY", "WEEKLY").forEach {
-                        FilterChip(period == it, { period = it }, label = { Text(it) }, modifier = Modifier.padding(end = 6.dp))
-                    }
-                }
-                Text("Nguồn dữ liệu")
-                Row(
-                    Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    supported.forEach { source ->
-                        val label = if (source.str("sourceType") == "USER_INPUT") "Nhập tay" else "Health Connect · ${source.str("sourceApp").orEmpty()}"
-                        FilterChip(selected = selectedSource == source, onClick = { selectedSource = source }, label = { Text(label) })
-                    }
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            EnumChipGroup(goalTypes.map { it to analyticsLabel(it) }, type, { type = it }, enabled = !saving)
+            OutlinedTextField(target, { target = it }, label = { Text("Mục tiêu") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            EnumChipGroup(listOf("DAILY", "WEEKLY").map { it to activityLabel(it) }, period, { period = it }, enabled = !saving)
+            Text("Nguồn dữ liệu")
+            if (compatible.isEmpty()) Text("Chưa có nguồn phù hợp. Hãy tải lại dữ liệu hoặc kết nối Health Connect.")
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                compatible.forEach { source ->
+                    val label = if (source.str("sourceType") == "USER_INPUT") "Nhập tay" else "Health Connect · ${source.str("sourceApp").orEmpty()}"
+                    FilterChip(selected = selectedSource == source, onClick = { selectedSource = source }, enabled = !saving, label = { Text(label) })
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !saving && selectedSource != null && selectedSource in supported && type in setOf("STEPS", "ACTIVE_MINUTES", "WORKOUT_SESSIONS", "DISTANCE", "CALORIES_BURNED") && (target.toDoubleOrNull() ?: 0.0) > 0,
-                onClick = {
-                    selectedSource?.let { create(type, target.toDouble(), period, it.sourcePolicy()) }
-                    dismiss()
-                }
-            ) { Text("Lưu") }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Hủy") } },
+        } },
+        confirmButton = { TextButton(enabled = !saving && type in goalTypes && selectedSource in compatible && selectedSource != null && validGoalTarget(target), onClick = { selectedSource?.let { create(type, target.toDouble(), period, it) } }) { Text("Lưu") } },
+        dismissButton = { TextButton(onClick = dismiss, enabled = !saving) { Text("Hủy") } },
     )
 }
 
@@ -521,3 +763,26 @@ private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrN
 private fun JsonObject.number(key: String): Double? = this[key]?.jsonPrimitive?.doubleOrNull
 private fun JsonObject.obj(key: String): JsonObject? = this[key]?.jsonObjectOrNull
 private val JsonElement.jsonObjectOrNull get() = runCatching { jsonObject }.getOrNull()
+
+private val workoutTypes = listOf("WALKING", "RUNNING", "CYCLING", "SWIMMING", "STRENGTH_TRAINING", "YOGA", "OTHER")
+private val goalTypes = listOf("STEPS", "ACTIVE_MINUTES", "WORKOUT_SESSIONS", "DISTANCE", "CALORIES_BURNED")
+fun validGoalTarget(value: String): Boolean = value.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= java.math.BigDecimal("9999999999.99") && it.stripTrailingZeros().scale() <= 2 } == true
+fun activitySourceRequest(source: JsonObject): JsonObject = buildJsonObject {
+    val type = source.str("sourceType")
+    require(type in setOf("USER_INPUT", "HEALTH_CONNECT")) { "Hãy chọn nguồn được hỗ trợ." }
+    put("sourceType", type)
+    if (type == "HEALTH_CONNECT") {
+        require(!source.str("connectionId").isNullOrBlank() && !source.str("sourceApp").isNullOrBlank()) { "Thiếu thông tin kết nối Health Connect." }
+        put("connectionId", source.getValue("connectionId")); put("sourceApp", source.getValue("sourceApp"))
+    }
+}
+
+@Composable
+private fun activityLabel(value: String): String = stringResource(when (value) {
+    "WALKING" -> R.string.activity_walking; "RUNNING" -> R.string.activity_running; "CYCLING" -> R.string.activity_cycling
+    "SWIMMING" -> R.string.activity_swimming; "STRENGTH_TRAINING" -> R.string.activity_strength; "YOGA" -> R.string.activity_yoga
+    "OTHER" -> R.string.activity_other; "DAILY" -> R.string.activity_daily; "WEEKLY" -> R.string.activity_weekly
+    "LOW" -> R.string.activity_low; "MODERATE" -> R.string.activity_moderate; "HIGH" -> R.string.activity_high
+    "ACTIVE" -> R.string.activity_active; "PAUSED" -> R.string.activity_paused; "ENDED", "COMPLETED" -> R.string.activity_completed
+    "CANCELLED" -> R.string.activity_cancelled; else -> R.string.analysis_unknown
+})

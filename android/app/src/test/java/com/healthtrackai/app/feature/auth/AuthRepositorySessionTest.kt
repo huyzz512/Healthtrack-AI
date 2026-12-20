@@ -14,9 +14,51 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.io.IOException
 import retrofit2.Response
 
 class AuthRepositorySessionTest {
+    @Test
+    fun cancelledNetworkRequestDoesNotBecomeAnAuthErrorOrClearTheSession() = runTest {
+        val store = FakeSessionStore(validSession("test-access"))
+        val eventBus = AuthSessionEventBus()
+        val repository = repository(FakeAuthApi(), store, eventBus)
+        var observed: Exception? = null
+        val request = launch {
+            try {
+                repository.authorizedRequest<String> {
+                    currentCoroutineContext().cancel()
+                    throw IOException("socket closed by cancellation")
+                }
+            } catch (failure: Exception) { observed = failure }
+        }
+        request.join()
+        assertTrue(observed is CancellationException)
+        assertEquals(0, store.clearCount)
+        assertEquals("test-access", store.session?.accessToken)
+        assertNull(eventBus.latestEvent.value)
+    }
+
+    @Test
+    fun activeNetworkFailureKeepsTheExistingErrorContract() = runTest {
+        val store = FakeSessionStore(validSession("test-access"))
+        val repository = repository(FakeAuthApi(), store)
+        val io = IOException("offline")
+        try {
+            repository.authorizedRequest<String> { throw io }
+            fail("Expected network error")
+        } catch (failure: AuthFailure) {
+            assertEquals("NETWORK_UNAVAILABLE", failure.code)
+            assertSame(io, failure.cause)
+        }
+        assertEquals(0, store.clearCount)
+    }
     @Test
     fun `authorized request refreshes once and retries with the persisted session`() = runTest {
         val store = FakeSessionStore(validSession("old-access"))
@@ -78,6 +120,69 @@ class AuthRepositorySessionTest {
         assertEquals(AuthSessionEvent.NeedsSignIn, eventBus.latestEvent.value)
     }
 
+    @Test
+    fun `sign in clears stale cached account id so account switch cannot leak previous user`() = runTest {
+        val store = FakeSessionStore(validSession("user-a-access")).apply {
+            accountId = "user-a-id"
+        }
+        val api = FakeAuthApi().apply {
+            loginSession = sessionDto("user-b-access")
+            meUser = AuthUserDto(
+                id = "user-b-id",
+                fullName = "User B",
+                email = "userb@example.test",
+                phone = null,
+                emailVerifiedAt = null,
+                phoneVerifiedAt = null,
+                createdAt = "2026-12-20T00:00:00Z",
+                updatedAt = "2026-12-20T00:00:00Z",
+            )
+        }
+        val repository = repository(api, store)
+
+        repository.signIn("userb@example.test", "Secret123!")
+
+        assertNull(store.accountId)
+        assertNull(repository.cachedAccountId())
+        assertEquals("user-b-id", repository.currentAccountId())
+        assertEquals("user-b-id", repository.cachedAccountId())
+    }
+
+    @Test
+    fun `cachedAccountId reads locally without network and returns null when signed out`() = runTest {
+        val store = FakeSessionStore(validSession("access-1")).apply {
+            accountId = "cached-user-id"
+        }
+        val api = FakeAuthApi()
+        val repository = repository(api, store)
+
+        assertEquals("cached-user-id", repository.cachedAccountId())
+        assertEquals(0, api.getMeCount)
+
+        store.clear()
+        assertNull(repository.cachedAccountId())
+    }
+
+    @Test
+    fun `event bus delivers consecutive identical events without conflation`() = runTest {
+        val eventBus = AuthSessionEventBus()
+        val collected = mutableListOf<AuthSessionEvent>()
+        val collector = launch {
+            eventBus.events.collect { collected += it }
+        }
+        kotlinx.coroutines.yield()
+
+        eventBus.publish(AuthSessionEvent.NeedsSignIn)
+        eventBus.publish(AuthSessionEvent.NeedsSignIn)
+        kotlinx.coroutines.yield()
+        collector.cancel()
+
+        assertEquals(
+            listOf(AuthSessionEvent.NeedsSignIn, AuthSessionEvent.NeedsSignIn),
+            collected,
+        )
+    }
+
     private fun repository(
         api: AuthApi,
         store: FakeSessionStore,
@@ -87,6 +192,7 @@ class AuthRepositorySessionTest {
 
 private class FakeSessionStore(initialSession: StoredSession?) : SessionStore {
     var session: StoredSession? = initialSession
+    var accountId: String? = null
     var failReads = false
     var clearCount = 0
 
@@ -99,19 +205,29 @@ private class FakeSessionStore(initialSession: StoredSession?) : SessionStore {
         this.session = session
     }
 
-    override suspend fun readAccountId(): String? = null
+    override suspend fun readAccountId(): String? = accountId
 
-    override suspend fun writeAccountId(accountId: String) = Unit
+    override suspend fun writeAccountId(accountId: String) {
+        this.accountId = accountId
+    }
+
+    override suspend fun clearAccountId() {
+        accountId = null
+    }
 
     override suspend fun clear() {
         clearCount += 1
         session = null
+        accountId = null
     }
 }
 
 private class FakeAuthApi : AuthApi {
     var refreshCount = 0
+    var getMeCount = 0
     var refreshedSession = sessionDto("refreshed")
+    var loginSession = sessionDto("logged-in")
+    var meUser: AuthUserDto? = null
 
     override suspend fun register(request: RegisterRequest): Response<ApiDataEnvelope<RegistrationResultDto>> =
         unusedResponse()
@@ -132,7 +248,7 @@ private class FakeAuthApi : AuthApi {
         unusedResponse()
 
     override suspend fun login(request: LoginRequest): Response<ApiDataEnvelope<AuthSessionDto>> =
-        unusedResponse()
+        Response.success(ApiDataEnvelope(loginSession))
 
     override suspend fun refresh(request: RefreshRequest): Response<ApiDataEnvelope<AuthSessionDto>> {
         refreshCount += 1
@@ -146,7 +262,10 @@ private class FakeAuthApi : AuthApi {
 
     override suspend fun resetPassword(request: ResetPasswordRequest): Response<Unit> = unusedResponse()
 
-    override suspend fun getMe(): Response<ApiDataEnvelope<AuthUserDto>> = unusedResponse()
+    override suspend fun getMe(): Response<ApiDataEnvelope<AuthUserDto>> {
+        getMeCount += 1
+        return meUser?.let { Response.success(ApiDataEnvelope(it)) } ?: unusedResponse()
+    }
 
     override suspend fun updateMe(request: UpdateMeRequest): Response<ApiDataEnvelope<AuthUserDto>> =
         unusedResponse()
