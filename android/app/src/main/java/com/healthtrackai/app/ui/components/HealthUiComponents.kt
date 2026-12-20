@@ -22,14 +22,14 @@ fun HealthScreenHeader(title: String, subtitle: String, modifier: Modifier = Mod
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             title,
-            fontSize = 26.sp,
+            style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = HealthPalette.TextPrimary,
             maxLines = if (largeText) Int.MAX_VALUE else 1,
         )
         Text(
             subtitle,
-            fontSize = 14.sp,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = HealthPalette.TextSecondary,
             maxLines = if (largeText) Int.MAX_VALUE else 2,
         )

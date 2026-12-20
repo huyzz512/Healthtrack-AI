@@ -17,7 +17,7 @@ class FeatureAvailabilityTest {
     }
 
     @Test
-    fun unapprovedOrUnsupportedFeaturesAreUnavailable() {
+    fun approvedIntegratedFeaturesDoNotShowFoundationPlaceholders() {
         listOf(
             FoundationFeature.Activity,
             FoundationFeature.Sleep,
@@ -26,10 +26,7 @@ class FeatureAvailabilityTest {
             FoundationFeature.AiAssistant,
             FoundationFeature.HealthConnect,
         ).forEach { feature ->
-            assertEquals(
-                FeatureAvailabilityStatus.UNAVAILABLE,
-                feature.availability()?.status,
-            )
+            assertNull("${feature.name} has an integrated route under CCR-008 through CCR-012", feature.availability())
         }
     }
 }

@@ -42,7 +42,7 @@ npm run openapi:check
 npm run start:dev
 ```
 
-The process reads configuration from `../.env` when run from the repository root or from `backend/.env` when run inside this directory. Never commit real credentials.
+When run from `backend/`, the process reads `backend/.env` first and falls back to the repository `.env`; exported shell variables take precedence over both. Run `node scripts/setup-local-env.mjs` from the repository root to prepare matching local env files and generate missing internal keys, then fill `OPENAI_API_KEY` in `backend/.env`. See [local env setup](../scripts/README.md). Restart the backend after editing env files. Never commit real credentials.
 
 Swagger is exposed at `/api/docs`; the Foundation health endpoint is `GET /api/v1/health`.
 

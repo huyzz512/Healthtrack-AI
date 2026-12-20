@@ -1,0 +1,14 @@
+{
+  "integration_state_schema": 1,
+  "integration": "agy",
+  "default_integration": "agy",
+  "installed_integrations": [
+    "agy"
+  ],
+  "integration_settings": {
+    "agy": {
+      "script": "ps",
+      "invoke_separator": "-"
+    }
+  }
+}

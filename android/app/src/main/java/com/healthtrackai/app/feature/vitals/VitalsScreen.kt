@@ -97,6 +97,8 @@ fun VitalsScreen(
     onRequestDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onOpenSmartAlerts: (() -> Unit)? = null,
+    onDismissAlertBanner: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -158,6 +160,46 @@ fun VitalsScreen(
             }
             if (state.statusMessage != null) {
                 item { VitalMessageCard(state.statusMessage, isError = false) }
+            }
+            state.triggeredAlert?.let { alert ->
+                item(key = "vital-triggered-alert") {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Cảnh báo ngưỡng cá nhân: ${alert.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Text(
+                                text = alert.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TextButton(onClick = onDismissAlertBanner) { Text("Để sau") }
+                                if (onOpenSmartAlerts != null) {
+                                    FilledTonalButton(onClick = {
+                                        onDismissAlertBanner()
+                                        onOpenSmartAlerts()
+                                    }) {
+                                        Text("Xem cảnh báo")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             item {
                 VitalTrendCard(
@@ -635,10 +677,10 @@ private fun VitalInput(
     value: String,
     error: String?,
     keyboardType: KeyboardType,
-    modifier: Modifier = Modifier.fillMaxWidth(),
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,

@@ -14,12 +14,6 @@ data class FeatureAvailability(
 
 fun FoundationFeature.availability(): FeatureAvailability? = when (this) {
     FoundationFeature.Sleep,
-    -> FeatureAvailability(
-        status = FeatureAvailabilityStatus.UNAVAILABLE,
-        state = LoadableState.Unavailable(
-            "Chức năng Android chưa được tích hợp đầy đủ. Không có dữ liệu để hiển thị.",
-        ),
-    )
     FoundationFeature.Auth,
     FoundationFeature.Dashboard,
     FoundationFeature.BodyMetrics,
@@ -31,6 +25,10 @@ fun FoundationFeature.availability(): FeatureAvailability? = when (this) {
     FoundationFeature.MedicalRecords,
     FoundationFeature.Account,
     FoundationFeature.SmartAlerts,
+    FoundationFeature.Activity,
+    FoundationFeature.Analytics,
+    FoundationFeature.Reports,
+    FoundationFeature.AiAssistant,
+    FoundationFeature.HealthConnect,
     -> null
-    else -> null
 }

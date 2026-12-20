@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.healthtrackai.app.core.network.ServerTimeProvider
 import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
+import com.healthtrackai.app.feature.smartalerts.SmartAlertDto
+import com.healthtrackai.app.feature.smartalerts.SmartAlertsRepository
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -73,6 +75,7 @@ data class VitalSignsUiState(
     val errorMessage: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
     val statusMessage: String? = null,
+    val triggeredAlert: SmartAlertDto? = null,
 ) {
     val hasMore: Boolean
         get() = records.size < total
@@ -82,6 +85,7 @@ class VitalSignsViewModel(
     private val repository: VitalSignsRepository,
     private val serverTimeProvider: ServerTimeProvider,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
+    private val smartAlertsRepository: SmartAlertsRepository? = null,
 ) : ViewModel() {
     private val today = serverTimeProvider.now().atZone(zoneId).toLocalDate()
     private val _uiState = MutableStateFlow(
@@ -316,6 +320,26 @@ class VitalSignsViewModel(
         }
     }
 
+    fun dismissAlertBanner() {
+        _uiState.value = _uiState.value.copy(triggeredAlert = null)
+    }
+
+    private fun checkTriggeredAlert(vitalId: String) {
+        val alertsRepo = smartAlertsRepository ?: return
+        viewModelScope.launch {
+            try {
+                val active = alertsRepo.alerts().data.firstOrNull { alert ->
+                    alert.validity == "VALID" &&
+                        alert.status == "ACTIVE" &&
+                        alert.evidence?.sourceId == vitalId
+                }
+                _uiState.value = _uiState.value.copy(triggeredAlert = active)
+            } catch (failure: Exception) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+            }
+        }
+    }
+
     private fun saveCreate(draft: VitalSignsDraft, pending: PendingVitalSignsCreate?) {
         val request = pending?.request ?: parseCreate(draft) ?: return
         val operation = pending ?: PendingVitalSignsCreate(UUID.randomUUID().toString(), request)
@@ -339,6 +363,7 @@ class VitalSignsViewModel(
                     statusMessage = "Đã lưu dấu hiệu sinh tồn lên máy chủ.",
                 )
                 refresh()
+                checkTriggeredAlert(created.id)
             } catch (failure: ApiFailure) {
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
@@ -373,6 +398,7 @@ class VitalSignsViewModel(
                     statusMessage = "Đã cập nhật dấu hiệu sinh tồn trên máy chủ.",
                 )
                 refresh()
+                checkTriggeredAlert(updated.id)
             } catch (failure: VitalSignsFailure) {
                 if (failure.code == "VERSION_CONFLICT") {
                     reloadAfterConflict(record.id)

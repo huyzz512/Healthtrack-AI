@@ -61,8 +61,9 @@ object NetworkModule {
     ): OkHttpClient =
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .callTimeout(20, TimeUnit.SECONDS)
+            // AI may legitimately use the contract's full 30-second server deadline.
+            .readTimeout(35, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
             .addInterceptor(authorizationHeaderInterceptor)
             .addNetworkInterceptor { chain ->
                 val requestStartedAtMillis = System.currentTimeMillis()

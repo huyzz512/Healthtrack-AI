@@ -46,9 +46,13 @@ class MainActivity : ComponentActivity() {
                 insetsController.isAppearanceLightNavigationBars = !darkModeEnabled
             }
             HealthTrackTheme(darkTheme = darkModeEnabled) {
-                HealthTrackNavHost(themeMode = themeMode, onThemeModeChange = { mode ->
-                    scope.launch { appContext.setThemeMode(mode) }
-                }, smartAlertId = alertId)
+                HealthTrackNavHost(
+                    themeMode = themeMode,
+                    onThemeModeChange = { mode ->
+                        scope.launch { appContext.setThemeMode(mode) }
+                    },
+                    smartAlertId = alertId,
+                )
             }
         }
     }

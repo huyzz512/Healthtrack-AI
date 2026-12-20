@@ -7,20 +7,25 @@
 - JDK 17 for the approved Android/CI toolchain.
 - Android SDK 36 and accepted SDK licenses.
 
-Use only the committed npm lockfile, Gradle Wrapper, and version catalog. Do not put real credentials in `.env` or Android resources.
+Use only the committed npm lockfile, Gradle Wrapper, and version catalog. Keep real credentials in ignored local env files; never commit them or put them in Android resources.
 
 ## Local configuration and infrastructure
 
 From the repository root:
 
 ```powershell
-Copy-Item .env.example .env
-docker compose config
+node scripts/setup-local-env.mjs
+# Fill OPENAI_API_KEY in backend/.env before starting the backend.
+docker compose config --quiet
 docker compose up -d postgres minio
 docker compose ps
 ```
 
-The example configuration is local-only. PostgreSQL binds to `127.0.0.1:5432`; Silo's S3-compatible API and console bind to `127.0.0.1:9000` and `127.0.0.1:9001`. `docker compose down` preserves volumes; volume deletion is intentionally not a Foundation command.
+The example configuration is local-only. The helper creates matching `.env` and `backend/.env`, generates missing internal keys and preserves existing keys. Do not overwrite an existing env file with the template: replacing the history key makes existing AI history unreadable. See [local env setup](../../scripts/README.md) for conflicts and reruns.
+
+PostgreSQL binds to `127.0.0.1:5434` to avoid a native PostgreSQL on port 5432; Silo's S3-compatible API and console bind to `127.0.0.1:9000` and `127.0.0.1:9001`. Existing connection settings are preserved. `docker compose down` preserves volumes; volume deletion is intentionally not a Foundation command.
+
+Local setup enables OpenAI and PDF (`pdfkit`); OpenAI requires a valid key with quota/access to the pinned model. OTP delivery remains mock, with optional verification for local registration. The helper does not start services or migrate the database.
 
 ## Backend
 
@@ -58,10 +63,10 @@ Debug builds default to `http://127.0.0.1:3001/api/v1/` for local LDPlayer devel
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb -s 127.0.0.1:5555 reverse tcp:3001 tcp:3001
+& $adb -s 127.0.0.1:5555 reverse tcp:3001 tcp:3000
 ```
 
-Run the backend on port `3001` when the default port `3000` is already occupied:
+When port `3000` is already occupied, use `3001` for the backend and change the mapping to `reverse tcp:3001 tcp:3001`:
 
 ```powershell
 $env:APP_HOST = "0.0.0.0"

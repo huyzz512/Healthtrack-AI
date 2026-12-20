@@ -1,127 +1,419 @@
 package com.healthtrackai.app.feature.reports
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material.icons.rounded.Assessment
+import com.healthtrackai.app.ui.components.HealthEmptyState
+import com.healthtrackai.app.ui.components.HealthSkeletonCard
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MedicalInformation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.core.content.FileProvider
+import androidx.lifecycle.*
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.healthtrackai.app.R
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
-import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
-import com.healthtrackai.app.core.network.contract.ApiFailure
-import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
 import com.healthtrackai.app.core.network.contract.PhaseApi
+import com.healthtrackai.app.feature.analytics.*
 import com.healthtrackai.app.feature.auth.AuthRepository
+import com.healthtrackai.app.feature.medicalrecords.CachedMedicalFile
+import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsCache
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
-import okhttp3.ResponseBody
-import retrofit2.Response
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 
-data class ReportsUiState(val loading: Boolean = true, val saving: Boolean = false, val reports: List<JsonObject> = emptyList(), val error: String? = null, val message: String? = null)
+data class ReportsUiState(
+    val loading: Boolean = true, val saving: Boolean = false, val downloading: Boolean = false,
+    val reports: List<JsonObject> = emptyList(), val hasMore: Boolean = false, val page: Int = 0,
+    val selection: AnalyticsSelection = AnalyticsSelection(), val options: JsonObject? = null,
+    val goals: List<JsonObject> = emptyList(), val error: String? = null, val message: String? = null,
+)
 
-class ReportsViewModel(private val api: PhaseApi, private val auth: AuthRepository) : ViewModel() {
+class ReportsViewModel(private val api: PhaseApi, private val auth: AuthRepository, private val cache: MedicalRecordsCache) : ViewModel() {
+    private val analytics = AnalyticsRepository(api, auth)
     private val mutable = MutableStateFlow(ReportsUiState())
     val state = mutable.asStateFlow()
-    init { refresh() }
-    fun refresh() = viewModelScope.launch {
-        mutable.value = mutable.value.copy(loading = true, error = null)
-        try { val r = auth.authorizedRequest { api.reports() }; check(r.isSuccessful) { "Không tải được báo cáo (${r.code()})." }; mutable.value = mutable.value.copy(loading = false, reports = r.body()?.data.orEmpty()) }
-        catch (t: Throwable) { mutable.value = mutable.value.copy(loading = false, error = t.message ?: "Không tải được báo cáo.") }
-    }
-    fun create() = viewModelScope.launch {
-        mutable.value = mutable.value.copy(saving = true, error = null)
+    var pendingSave: CachedMedicalFile? = null
+        private set
+    private var createAttempt: Pair<JsonObject, String>? = null
+    private val retryAttempts = mutableMapOf<String, Pair<Int, String>>()
+    private var pendingAccount: String? = null
+    init { loadOptions(); refresh() }
+    fun change(selection: AnalyticsSelection) { if (!mutable.value.saving) mutable.value = mutable.value.copy(selection = selection, error = null) }
+    fun loadOptions() = viewModelScope.launch {
         try {
-            val today = LocalDate.now(ZoneId.systemDefault())
-            val body = buildJsonObject { put("startDate", today.minusDays(6).toString()); put("endDate", today.toString()); put("timezone", ZoneId.systemDefault().id); put("sections", buildJsonArray { add("NUTRITION"); add("MOOD") }); put("includeAiSummary", false) }
-            val response = auth.authorizedRequest { api.createReport(UUID.randomUUID().toString(), body) }
-            if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code())
-            mutable.value = mutable.value.copy(saving = false, message = "Đã gửi yêu cầu. Báo cáo sẽ hiện khi máy chủ xử lý xong.")
-            refresh()
-        } catch (t: Throwable) { mutable.value = mutable.value.copy(saving = false, error = t.message ?: "Không tạo được báo cáo.") }
+            mutable.value = mutable.value.copy(options = analytics.options())
+            mutable.value = mutable.value.copy(goals = analytics.goals())
+        }
+        catch (failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải được lựa chọn báo cáo.")) }
     }
-    fun retry(report: JsonObject) = viewModelScope.launch {
-        val id = report.str("id") ?: return@launch
-        val version = report.int("version") ?: return@launch
-        mutable.value = mutable.value.copy(saving = true, error = null)
-        try { val response = auth.authorizedRequest { api.retryReport(id, UUID.randomUUID().toString(), buildJsonObject { put("expectedVersion", version) }) }; if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code()); mutable.value = mutable.value.copy(saving = false, message = "Đã gửi yêu cầu thử lại."); refresh() }
-        catch (t: Throwable) { mutable.value = mutable.value.copy(saving = false, error = t.message ?: "Không thử lại được.") }
+    fun refresh(more: Boolean = false) = viewModelScope.launch {
+        if (more && (mutable.value.loading || !mutable.value.hasMore)) return@launch
+        val page = if (more) mutable.value.page + 1 else 1
+        mutable.value = mutable.value.copy(loading = true, error = null)
+        try {
+            val response = auth.authorizedRequest { api.reports(page = page) }
+            if (!response.isSuccessful) throw response.analyticsFailure()
+            val body = response.body() ?: error("Phản hồi máy chủ không hợp lệ.")
+            mutable.value = mutable.value.copy(loading = false, reports = ((if (more) mutable.value.reports else emptyList()) + body.data).distinctBy { it.text("id") },
+                page = page, hasMore = page.toLong() * body.meta.pageSize < body.meta.total)
+        } catch (failure: Exception) { mutable.value = mutable.value.copy(loading = false, error = failure.analyticsMessage("Không tải được báo cáo.")) }
     }
-    suspend fun content(id: String): ByteArray {
-        val response = auth.authorizedRequest { api.reportContent(id) }
-        if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code())
-        return response.body()?.bytes() ?: error("Tệp báo cáo rỗng.")
+    fun create() {
+        if (mutable.value.saving) return
+        val selection = mutable.value.selection
+        mutate {
+            val body = selection.request(report = true)
+            val attempt = createAttempt?.takeIf { it.first == body } ?: (body to UUID.randomUUID().toString()).also { createAttempt = it }
+            auth.authorizedRequest { api.createReport(attempt.second, body) }.analyticsData()
+            createAttempt = null
+            "Đã gửi yêu cầu tạo báo cáo."
+        }
     }
+    fun retry(report: JsonObject) {
+        if (mutable.value.saving) return
+        mutate {
+            val id = requireNotNull(report.text("id"))
+            val version = (report["version"] as? JsonPrimitive)?.intOrNull ?: error("Thiếu phiên bản báo cáo.")
+            val attempt = retryAttempts[id]?.takeIf { it.first == version } ?: (version to UUID.randomUUID().toString()).also { retryAttempts[id] = it }
+            auth.authorizedRequest { api.retryReport(id, attempt.second, buildJsonObject { put("expectedVersion", version) }) }.analyticsData()
+            retryAttempts.remove(id)
+            "Đã gửi yêu cầu thử lại."
+        }
+    }
+    private fun mutate(block: suspend () -> String): Job {
+        mutable.value = mutable.value.copy(saving = true, error = null, message = null)
+        return viewModelScope.launch {
+            try { val message = block(); mutable.value = mutable.value.copy(saving = false, message = message); refresh() }
+            catch (failure: Exception) { mutable.value = mutable.value.copy(saving = false, error = failure.analyticsMessage("Không tạo được báo cáo.")) }
+        }
+    }
+    suspend fun poll(): Boolean {
+        val pending = mutable.value.reports.filter { it.text("status") in setOf("REQUESTED", "GENERATING") }
+        if (pending.isEmpty()) return false
+        if (mutable.value.loading || mutable.value.saving) return true
+        try {
+            val updates = pending.associate { report ->
+                val id = requireNotNull(report.text("id"))
+                id to auth.authorizedRequest { api.report(id) }.analyticsData()
+            }
+            mutable.value = mutable.value.copy(reports = mutable.value.reports.map { updates[it.text("id")] ?: it })
+            return true
+        } catch (failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không cập nhật được trạng thái báo cáo. Hãy tải lại.")); return false }
+    }
+    suspend fun download(id: String): CachedMedicalFile {
+        check(!mutable.value.downloading) { "Đang tải một báo cáo khác." }
+        mutable.value = mutable.value.copy(downloading = true, error = null)
+        try {
+            val account = auth.currentAccountId() ?: error("Hãy đăng nhập lại.")
+            val response = auth.authorizedRequest { api.reportContent(id) }
+            if (!response.isSuccessful) throw response.analyticsFailure()
+            val body = response.body() ?: error("Tệp báo cáo rỗng.")
+            val cached = withContext(Dispatchers.IO) {
+                body.use {
+                    val contentType = it.contentType()?.toString()?.substringBefore(';')
+                    require(contentType == "application/pdf") { "Máy chủ trả về tệp báo cáo không phải PDF. Hãy tải lại sau." }
+                    cache.cacheDownload(id, it.byteStream(), contentType, it.contentLength())
+                }
+            }
+            check(account == auth.currentAccountId()) { "Tài khoản đã thay đổi. Hãy tải lại báo cáo." }
+            pendingSave = cached
+            pendingAccount = account
+            return cached
+        } finally { mutable.value = mutable.value.copy(downloading = false) }
+    }
+    fun downloadError(failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải hoặc lưu được PDF.")) }
+    suspend fun fileForSave(): CachedMedicalFile {
+        check(pendingAccount != null && pendingAccount == auth.currentAccountId()) { "Tài khoản đã thay đổi. Hãy tải lại báo cáo." }
+        return pendingSave ?: error("Hãy tải lại báo cáo để lưu tệp.")
+    }
+    fun clearPendingSave() { pendingSave = null; pendingAccount = null }
+    fun saved() { mutable.value = mutable.value.copy(message = "Đã lưu PDF vào vị trí bạn chọn.") }
 }
 
 @Composable
 fun ReportsRoute(onBack: (() -> Unit)? = null) {
-    val context = LocalContext.current.applicationContext; val entry = remember(context) { healthTrackEntryPoint(context) }
-    val factory = remember(entry) { object : ViewModelProvider.Factory { @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T = ReportsViewModel(entry.phaseApi(), entry.authRepository()) as T } }
-    val vm: ReportsViewModel = viewModel(key = "reports", factory = factory); val state by vm.state.collectAsStateWithLifecycle()
-    var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        val bytes = pendingBytes; if (uri != null && bytes != null) runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }.onSuccess { }
-        pendingBytes = null
-    }
+    val context = LocalContext.current
+    val entry = remember(context) { healthTrackEntryPoint(context.applicationContext) }
+    val factory = remember(entry) { object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T = ReportsViewModel(entry.phaseApi(), entry.authRepository(), entry.medicalRecordsFileCache()) as T
+    } }
+    val vm: ReportsViewModel = viewModel(key = "reports", factory = factory)
+    val state by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var downloadError by remember { mutableStateOf<String?>(null) }
-    ReportsScreen(state, onBack, vm::refresh, vm::create, vm::retry, onDownload = { id ->
-        scope.launch {
-            try { pendingBytes = vm.content(id); createDocument.launch("healthtrack-report-$id.pdf"); downloadError = null }
-            catch (failure: Throwable) { downloadError = failure.message ?: "Không tải được tệp báo cáo." }
+    val missingPdfViewerMessage = stringResource(R.string.report_open_missing)
+    var fileError by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri == null) vm.clearPendingSave() else scope.launch {
+            try {
+                val file = vm.fileForSave()
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri) ?: error("Không mở được vị trí lưu tệp.")
+                    output.use { target -> file.file.inputStream().use { it.copyTo(target) } }
+                }
+                fileError = null
+                vm.saved()
+            } catch (failure: Exception) { vm.downloadError(failure) }
+            finally { vm.clearPendingSave() }
         }
-    }, downloadError = downloadError)
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val pendingIds = state.reports.filter { it.text("status") in setOf("REQUESTED", "GENERATING") }.map { it.text("id") }
+    LaunchedEffect(vm, lifecycle, pendingIds) {
+        if (pendingIds.isEmpty()) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // At most two minutes per visible session; manual refresh remains available.
+            repeat(24) { delay(5_000); if (!vm.poll()) return@repeatOnLifecycle }
+        }
+    }
+    ReportsScreen(state, onBack, { vm.refresh(); if (state.options == null) vm.loadOptions() }, vm::change, vm::create, vm::retry,
+        { vm.refresh(more = true) }, fileError, onFile = { id, open ->
+            scope.launch {
+                try {
+                    val file = vm.download(id)
+                    fileError = null
+                    if (open) {
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.medicalrecords.fileprovider", file.file)
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                        catch (_: ActivityNotFoundException) { fileError = missingPdfViewerMessage }
+                        vm.clearPendingSave()
+                    } else save.launch("healthtrack-report-$id.pdf")
+                } catch (failure: Exception) { vm.downloadError(failure) }
+            }
+        })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh: () -> Unit, create: () -> Unit, retry: (JsonObject) -> Unit, onDownload: (String) -> Unit, downloadError: String?) {
+private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh: () -> Unit, change: (AnalyticsSelection) -> Unit,
+    create: () -> Unit, retry: (JsonObject) -> Unit, more: () -> Unit, fileError: String?, onFile: (String, Boolean) -> Unit) {
+    var customizationExpanded by rememberSaveable { mutableStateOf(true) }
     val snackbar = remember { SnackbarHostState() }
+    val pdfEnabled = (((state.options?.get("capabilities") as? JsonObject)?.get("realPdfEnabled")) as? JsonPrimitive)?.booleanOrNull == true
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it) } }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = { TopAppBar(title = { Text("Báo cáo sức khỏe") }, navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quay lại") } }, actions = { IconButton(onClick = refresh) { Icon(Icons.Rounded.Refresh, "Tải lại") } }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Báo cáo dùng các nguồn và khoảng ngày đã chọn. Tóm tắt AI hiện không khả dụng trong hợp đồng báo cáo.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Button(onClick = create, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) { Text("Tạo báo cáo 7 ngày") } }
-            if (state.loading || state.saving) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = { TopAppBar(expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp, title = { Text(stringResource(R.string.report_title), style = MaterialTheme.typography.titleMedium) },
+        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+        actions = { IconButton(onClick = refresh, enabled = !state.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) } }) }) { padding ->
+        PullToRefreshBox(isRefreshing = state.loading, onRefresh = { if (!state.loading && !state.saving) refresh() }, modifier = Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text(stringResource(R.string.report_intro), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item(key = "doctor-visit-presets") {
+                DoctorVisitPresetsCard(
+                    selection = state.selection,
+                    options = state.options,
+                    enabled = !state.saving,
+                    onApplyPreset = { presetSelection ->
+                        change(presetSelection)
+                        customizationExpanded = true
+                    },
+                )
+            }
+            item {
+                TextButton(onClick = { customizationExpanded = !customizationExpanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(if (customizationExpanded) R.string.report_customize_hide else R.string.report_customize_show))
+                }
+                AnimatedVisibility(visible = customizationExpanded, enter = expandVertically(tween(300)) + fadeIn(tween(250)), exit = shrinkVertically(tween(250)) + fadeOut(tween(200))) {
+                    AnalyticsFilters(state.selection, state.options, state.goals, !state.saving, change)
+                }
+            }
+            if (state.options != null && !pdfEnabled) item { Text(stringResource(R.string.report_pdf_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Button(onClick = create, enabled = !state.saving && pdfEnabled && state.selection.sections.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.report_create)) } }
+            if (state.loading && state.reports.isEmpty()) item { HealthSkeletonCard() }
+            else if (state.saving || state.downloading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            downloadError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            if (state.reports.isEmpty() && !state.loading) item { Text("Chưa có báo cáo.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(state.reports, key = { it.str("id") ?: it.hashCode().toString() }) { report ->
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${report.str("status") ?: "Báo cáo"} · ${report.str("startDate").orEmpty()} – ${report.str("endDate").orEmpty()}", fontWeight = FontWeight.Bold)
-                        Text("${report.str("id").orEmpty()} · ${report.str("version").orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row {
-                            if (report.str("status") == "READY") TextButton(onClick = { report.str("id")?.let(onDownload) }) { Icon(Icons.Rounded.Download, null); Text("Tải PDF") }
-                            if (report.str("status") == "FAILED") TextButton(enabled = !state.saving, onClick = { retry(report) }) { Text("Thử lại") }
-                        }
+            fileError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            item { Text(stringResource(R.string.report_history), style = MaterialTheme.typography.titleMedium) }
+            if (state.reports.isEmpty() && !state.loading && state.error == null) item { HealthEmptyState(Icons.Rounded.Assessment, stringResource(R.string.report_empty), stringResource(R.string.health_empty_description)) }
+            items(state.reports, key = { it.text("id") ?: it.hashCode().toString() }) { report ->
+                val query = report["query"] as? JsonObject
+                val status = report.text("status").orEmpty()
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(analyticsLabel(status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        ReportStatusStepper(status = status)
                     }
+                    Text(if (query != null) "${query.text("startDate").orEmpty()} – ${query.text("endDate").orEmpty()} · ${query.text("timezone").orEmpty()}" else stringResource(R.string.report_query_missing))
+                    val sections = (query?.get("sections") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    Text(sections.map { analyticsLabel(it) }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    report.text("errorCode")?.let { Text(com.healthtrackai.app.core.network.contract.apiFailureMessage(it), color = MaterialTheme.colorScheme.error) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val id = report.text("id")
+                        if (id != null && status == "READY" && (report["contentAvailable"] as? JsonPrimitive)?.booleanOrNull == true) {
+                            FilledTonalButton(onClick = { onFile(id, true) }, enabled = !state.downloading) { Text(stringResource(R.string.report_open)) }
+                            OutlinedButton(onClick = { onFile(id, false) }, enabled = !state.downloading) { Text(stringResource(R.string.report_save)) }
+                        }
+                        if (status == "FAILED" && report.text("dataState") == "VALID") OutlinedButton(onClick = { retry(report) }, enabled = !state.saving) { Text(stringResource(R.string.report_retry)) }
+                    }
+                } }
+            }
+            if (state.hasMore) item { OutlinedButton(onClick = more, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.report_more)) } }
+        }
+        }
+    }
+}
+
+internal enum class DoctorVisitPreset(
+    val title: String,
+    val subtitle: String,
+    val days: Long,
+    val sections: Set<String>,
+) {
+    GENERAL_CHECKUP(
+        title = "Khám tổng quát (30 ngày)",
+        subtitle = "Thể chất · Sinh tồn · Dinh dưỡng · Tâm trạng",
+        days = 30L,
+        sections = setOf("BODY_METRICS", "VITAL_SIGNS", "NUTRITION", "MOOD"),
+    ),
+    CARDIO_VITALS(
+        title = "Theo dõi Sinh tồn (14 ngày)",
+        subtitle = "Huyết áp, nhịp tim, SpO2 & chỉ số cơ thể",
+        days = 14L,
+        sections = setOf("VITAL_SIGNS", "BODY_METRICS"),
+    ),
+    LIFESTYLE_NUTRITION(
+        title = "Dinh dưỡng & Vận động (30 ngày)",
+        subtitle = "Bữa ăn · Tâm trạng · Vận động nhập tay",
+        days = 30L,
+        sections = setOf("NUTRITION", "MOOD", "ACTIVITY"),
+    ),
+}
+
+internal fun applyDoctorVisitPreset(
+    current: AnalyticsSelection,
+    options: JsonObject?,
+    preset: DoctorVisitPreset,
+): AnalyticsSelection {
+    val updatedSources = current.sources.toMutableMap()
+    preset.sections.forEach { section ->
+        if (section !in updatedSources) {
+            supportedSources(options, section)
+                .firstOrNull { it.text("sourceType") == "USER_INPUT" }
+                ?.let { updatedSources[section] = it }
+        }
+    }
+    return current.range(preset.days).copy(
+        sections = preset.sections,
+        sources = updatedSources,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DoctorVisitPresetsCard(
+    selection: AnalyticsSelection,
+    options: JsonObject?,
+    enabled: Boolean,
+    onApplyPreset: (AnalyticsSelection) -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MedicalInformation,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Gói chuẩn bị đi khám bác sĩ (1 chạm)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = "Chọn nhanh bộ chỉ số phù hợp; nguồn nhập tay được gán sẵn khi khả dụng và tách biệt hoàn toàn với Health Connect.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DoctorVisitPreset.entries.forEach { preset ->
+                    val selected = selection.sections == preset.sections
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onApplyPreset(applyDoctorVisitPreset(selection, options, preset)) },
+                        enabled = enabled,
+                        label = { Text(preset.title) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
             }
         }
     }
 }
 
-private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
-private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull
+@Composable
+private fun ReportStatusStepper(status: String) {
+    val label = when (status) {
+        "REQUESTED" -> "1/3 · Đã tiếp nhận"
+        "GENERATING" -> "2/3 · Đang tạo PDF"
+        "READY" -> "3/3 · Sẵn sàng"
+        "FAILED" -> "Cần thử lại"
+        else -> status
+    }
+    val container = when (status) {
+        "READY" -> MaterialTheme.colorScheme.secondaryContainer
+        "FAILED" -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val content = when (status) {
+        "READY" -> MaterialTheme.colorScheme.onSecondaryContainer
+        "FAILED" -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    Surface(shape = RoundedCornerShape(999.dp), color = container) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}

@@ -10,6 +10,8 @@ import com.healthtrackai.app.core.network.contract.HealthStatusDto
 import com.healthtrackai.app.feature.auth.AuthSessionEvent
 import com.healthtrackai.app.feature.auth.AuthSessionEventBus
 import com.healthtrackai.app.feature.auth.FakeAuthRepository
+import com.healthtrackai.app.feature.auth.AuthRepository
+import com.healthtrackai.app.feature.auth.AuthUserDto
 import com.healthtrackai.app.feature.bodymetrics.*
 import com.healthtrackai.app.feature.healthprofile.HealthProfileDto
 import com.healthtrackai.app.feature.healthprofile.HealthProfilePatchRequest
@@ -27,6 +29,13 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import java.math.BigDecimal
+import java.io.IOException
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -66,13 +75,170 @@ class DashboardViewModelTest {
         assertEquals(null, viewModel.uiState.value.accountName)
     }
 
+    @Test
+    fun signedOutDoesNotQueryPrivateOverviewApis() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository = TestDashboardOverviewRepository()
+        val vm = createViewModel(overview = repository)
+        advanceUntilIdle()
+        assertEquals(0, repository.dailyCalls)
+        assertEquals(0, repository.sourceCalls)
+        assertEquals(OverviewSummaryStatus.SIGN_IN_REQUIRED, vm.uiState.value.activityOverview.status)
+        assertNull(vm.uiState.value.activeGoalCount)
+    }
+
+    @Test
+    fun authenticatedDashboardUsesServerSummaryAndConfirmedGoalCount() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository = TestDashboardOverviewRepository().apply {
+            dailyResult = DailyOverview(ActivityOverview(OverviewSummaryStatus.AVAILABLE, BigDecimal("42.50"), BigDecimal("2")), 37)
+        }
+        val vm = createViewModel(overview = repository, auth = signedInAuth())
+        advanceUntilIdle()
+        assertEquals(BigDecimal("42.50"), vm.uiState.value.activityOverview.minutes)
+        assertEquals(37, vm.uiState.value.activeGoalCount)
+        assertEquals(OverviewSummaryStatus.NOT_SYNCED, vm.uiState.value.sleepOverview.status)
+    }
+
+    @Test
+    fun sleepIsNeverQueriedUntilUserExplicitlyChoosesASource() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val source = OverviewSleepSource("connection-a", "example.sleep", "ACTIVE")
+        val repository = TestDashboardOverviewRepository().apply { sources = listOf(source) }
+        val vm = createViewModel(overview = repository, auth = signedInAuth())
+        advanceUntilIdle()
+        assertEquals(OverviewSummaryStatus.CHOOSE_SOURCE, vm.uiState.value.sleepOverview.status)
+        assertEquals(0, repository.sleepCalls)
+        vm.onEvent(DashboardUiEvent.SelectSleepSource(source)); advanceUntilIdle()
+        assertEquals(source, vm.uiState.value.selectedSleepSource)
+        assertEquals(1, repository.sleepCalls)
+        assertEquals(BigDecimal("360"), vm.uiState.value.sleepOverview.minutes)
+    }
+
+    @Test
+    fun summaryErrorDoesNotTurnIntoZeroAndSleepFailureIsIndependent() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repository = TestDashboardOverviewRepository().apply { dailyBlock = { throw IOException("offline") } }
+        val vm = createViewModel(overview = repository, auth = signedInAuth())
+        advanceUntilIdle()
+        assertEquals(OverviewSummaryStatus.UNAVAILABLE, vm.uiState.value.activityOverview.status)
+        assertNull(vm.uiState.value.activityOverview.minutes)
+        assertNull(vm.uiState.value.activeGoalCount)
+        assertEquals(OverviewSummaryStatus.NOT_SYNCED, vm.uiState.value.sleepOverview.status)
+    }
+
+    @Test
+    fun logoutClearsSummaryAndLateResponseCannotRestoreIt() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val pending = CompletableDeferred<DailyOverview>()
+        val repository = TestDashboardOverviewRepository().apply { dailyBlock = { withContext(NonCancellable) { pending.await() } } }
+        val bus = AuthSessionEventBus()
+        val vm = createViewModel(overview = repository, auth = signedInAuth(), eventBus = bus)
+        advanceUntilIdle()
+        bus.publish(AuthSessionEvent.SignedOut); advanceUntilIdle()
+        pending.complete(DailyOverview(ActivityOverview(OverviewSummaryStatus.AVAILABLE, BigDecimal.TEN), 9))
+        advanceUntilIdle()
+        assertEquals(OverviewSummaryStatus.SIGN_IN_REQUIRED, vm.uiState.value.activityOverview.status)
+        assertNull(vm.uiState.value.activityOverview.minutes)
+        assertNull(vm.uiState.value.activeGoalCount)
+        assertTrue(vm.uiState.value.sleepSources.isEmpty())
+    }
+
+    @Test
+    fun changingSleepSourceRejectsLateResponseFromPreviousSource() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val first = OverviewSleepSource("connection-a", "example.first", "ACTIVE")
+        val second = OverviewSleepSource("connection-b", "example.second", "ACTIVE")
+        val pending = CompletableDeferred<SleepOverview>()
+        val repository = TestDashboardOverviewRepository().apply {
+            sources = listOf(first, second)
+            sleepBlock = { source -> if (source == first) withContext(NonCancellable) { pending.await() }
+                else SleepOverview(OverviewSummaryStatus.AVAILABLE, BigDecimal("420"), "2026-12-12") }
+        }
+        val vm = createViewModel(overview = repository, auth = signedInAuth()); advanceUntilIdle()
+        vm.onEvent(DashboardUiEvent.SelectSleepSource(first)); advanceUntilIdle()
+        vm.onEvent(DashboardUiEvent.SelectSleepSource(second)); advanceUntilIdle()
+        pending.complete(SleepOverview(OverviewSummaryStatus.AVAILABLE, BigDecimal("60"), "2026-12-11")); advanceUntilIdle()
+        assertEquals(second, vm.uiState.value.selectedSleepSource)
+        assertEquals(BigDecimal("420"), vm.uiState.value.sleepOverview.minutes)
+    }
+
+    private fun signedInAuth(): AuthRepository = object : FakeAuthRepository() {
+        override suspend fun currentUser() = AuthUserDto("account-a", "UI test", null, null, null, null, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+    }
+
+    @Test
+    fun accountLookupOfflineShowsAnErrorInsteadOfLoadingForeverAndCanRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var offline = true
+        val repository = TestDashboardOverviewRepository()
+        val auth = object : FakeAuthRepository() {
+            override suspend fun currentUser(): AuthUserDto? {
+                if (offline) throw IOException("offline")
+                return AuthUserDto("account-a", "UI test", null, null, null, null, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+            }
+        }
+        val vm = createViewModel(overview = repository, auth = auth); advanceUntilIdle()
+        assertEquals(OverviewSummaryStatus.UNAVAILABLE, vm.uiState.value.activityOverview.status)
+        assertEquals(OverviewSummaryStatus.UNAVAILABLE, vm.uiState.value.sleepOverview.status)
+        assertNull(vm.uiState.value.activeGoalCount)
+        assertEquals(0, repository.dailyCalls)
+        offline = false
+        vm.onEvent(DashboardUiEvent.RefreshOverview); advanceUntilIdle()
+        assertEquals(1, repository.dailyCalls)
+        assertEquals(OverviewSummaryStatus.NO_DATA, vm.uiState.value.activityOverview.status)
+    }
+
+    @Test
+    fun returningToDashboardRechecksBackendAfterNetworkRecovery() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var available = false
+        val health = object : FoundationHealthApi {
+            override suspend fun health(): ApiDataEnvelope<HealthStatusDto> {
+                if (!available) throw IOException("offline")
+                return ApiDataEnvelope(HealthStatusDto("ok", "connected", "foundation-v0.1"))
+            }
+        }
+        val vm = createViewModel(health = health)
+        advanceUntilIdle()
+        assertEquals(BackendStatus.UNAVAILABLE, vm.uiState.value.backendStatus)
+        available = true
+        vm.onEvent(DashboardUiEvent.RefreshOverview)
+        advanceUntilIdle()
+        assertEquals(BackendStatus.CONNECTED, vm.uiState.value.backendStatus)
+    }
+
+    @Test
+    fun accountIdentityIsClearedBeforeAnotherAccountsNavigationCanBeRestored() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var current = AuthUserDto("account-a", "Account A", null, null, null, null, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+        val auth = object : FakeAuthRepository() {
+            override suspend fun currentUser(): AuthUserDto = current
+        }
+        val bus = AuthSessionEventBus()
+        val vm = createViewModel(auth = auth, eventBus = bus)
+        advanceUntilIdle()
+        assertEquals("account-a", vm.uiState.value.accountId)
+        bus.publish(AuthSessionEvent.SignedOut)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.accountId)
+        current = current.copy(id = "account-b", fullName = "Account B")
+        bus.publish(AuthSessionEvent.SignedIn)
+        advanceUntilIdle()
+        assertEquals("account-b", vm.uiState.value.accountId)
+        assertEquals("Account B", vm.uiState.value.accountName)
+    }
+
     private fun createViewModel(
         bodyMetrics: BodyMetricsRepository = TestBodyMetricsRepository(),
         eventBus: AuthSessionEventBus = AuthSessionEventBus(),
-    ) = DashboardViewModel(
-        healthApi = object : FoundationHealthApi {
+        overview: DashboardOverviewRepository = TestDashboardOverviewRepository(),
+        auth: AuthRepository = object : FakeAuthRepository() {},
+        health: FoundationHealthApi = object : FoundationHealthApi {
             override suspend fun health(): ApiDataEnvelope<HealthStatusDto> = throw IllegalStateException("offline")
         },
+    ) = DashboardViewModel(
+        healthApi = health,
         bodyMetricsRepository = bodyMetrics,
         healthProfileRepository = object : HealthProfileRepository {
             override suspend fun get(): HealthProfileDto = throw ApiFailure("TEST_UNAVAILABLE")
@@ -98,10 +264,27 @@ class DashboardViewModelTest {
             override suspend fun retryPendingCreates() = Unit
             override suspend fun pendingCreateCount() = 0
         },
-        authRepository = object : FakeAuthRepository() {},
+        authRepository = auth,
         authSessionEventBus = eventBus,
         serverTimeProvider = ServerTimeProvider(),
+        overviewRepository = overview,
     )
+}
+
+private class TestDashboardOverviewRepository : DashboardOverviewRepository {
+    var dailyCalls = 0
+    var sourceCalls = 0
+    var sleepCalls = 0
+    var dailyResult = DailyOverview(ActivityOverview(OverviewSummaryStatus.NO_DATA), null)
+    var sources = emptyList<OverviewSleepSource>()
+    var dailyBlock: (suspend () -> DailyOverview)? = null
+    var sleepBlock: (suspend (OverviewSleepSource) -> SleepOverview)? = null
+    override suspend fun daily(date: LocalDate, timezone: String): DailyOverview { dailyCalls++; return dailyBlock?.invoke() ?: dailyResult }
+    override suspend fun sleepSources(): List<OverviewSleepSource> { sourceCalls++; return sources }
+    override suspend fun sleep(date: LocalDate, timezone: String, source: OverviewSleepSource): SleepOverview {
+        sleepCalls++
+        return sleepBlock?.invoke(source) ?: SleepOverview(OverviewSummaryStatus.AVAILABLE, BigDecimal("360"), date.toString())
+    }
 }
 
 private class TestBodyMetricsRepository(

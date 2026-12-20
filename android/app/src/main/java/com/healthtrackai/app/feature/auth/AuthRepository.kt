@@ -13,6 +13,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +36,7 @@ interface AuthRepository {
     suspend fun <T> authorizedRequest(request: suspend () -> Response<T>): Response<T> =
         throw AuthFailure("AUTH_REQUIRED")
     suspend fun currentAccountId(): String?
+    suspend fun cachedAccountId(): String? = currentAccountId()
     suspend fun signIn(identifier: String, password: String)
     suspend fun register(fullName: String, identifier: String, password: String, confirmPassword: String): RegistrationResultDto
     suspend fun requestContactVerification(): AuthChallengeDto
@@ -46,6 +49,7 @@ interface AuthRepository {
     suspend fun currentUser(): AuthUserDto?
     suspend fun updateFullName(fullName: String): AuthUserDto
     suspend fun signOut()
+    suspend fun signOutAll() = signOut()
 }
 
 @Singleton
@@ -88,6 +92,7 @@ class DefaultAuthRepository @Inject constructor(
                 ),
             )
         }
+        clearAccountId()
         saveSession(session)
         authSessionEventBus.publish(AuthSessionEvent.SignedIn)
     }
@@ -187,11 +192,20 @@ class DefaultAuthRepository @Inject constructor(
         return user.id
     }
 
+    override suspend fun cachedAccountId(): String? {
+        readStoredSession() ?: return null
+        return readAccountId()
+    }
+
     override suspend fun updateFullName(fullName: String): AuthUserDto {
         return authenticatedData { api.updateMe(UpdateMeRequest(fullName)) }
     }
 
-    override suspend fun signOut() {
+    override suspend fun signOut() = signOutWithScope("CURRENT")
+
+    override suspend fun signOutAll() = signOutWithScope("ALL")
+
+    private suspend fun signOutWithScope(scope: String) {
         val storedSession = try {
             readStoredSession()
         } catch (failure: AuthFailure) {
@@ -205,7 +219,7 @@ class DefaultAuthRepository @Inject constructor(
         }
         var apiFailure: AuthFailure? = null
         try {
-            authenticatedUnit { api.logout(LogoutRequest("CURRENT")) }
+            authenticatedUnit { api.logout(LogoutRequest(scope)) }
         } catch (failure: AuthFailure) {
             apiFailure = failure
         } finally {
@@ -266,6 +280,7 @@ class DefaultAuthRepository @Inject constructor(
                 ),
             )
         } catch (failure: SessionStorageException) {
+            currentCoroutineContext().ensureActive()
             throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
         }
     }
@@ -273,6 +288,7 @@ class DefaultAuthRepository @Inject constructor(
     private suspend fun readStoredSession(): StoredSession? = try {
         sessionStore.read()
     } catch (failure: SessionStorageException) {
+        currentCoroutineContext().ensureActive()
         throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
     }
 
@@ -280,6 +296,7 @@ class DefaultAuthRepository @Inject constructor(
         try {
             sessionStore.clear()
         } catch (failure: SessionStorageException) {
+            currentCoroutineContext().ensureActive()
             throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
         }
     }
@@ -287,6 +304,7 @@ class DefaultAuthRepository @Inject constructor(
     private suspend fun readAccountId(): String? = try {
         sessionStore.readAccountId()
     } catch (failure: SessionStorageException) {
+        currentCoroutineContext().ensureActive()
         throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
     }
 
@@ -294,6 +312,16 @@ class DefaultAuthRepository @Inject constructor(
         try {
             sessionStore.writeAccountId(accountId)
         } catch (failure: SessionStorageException) {
+            currentCoroutineContext().ensureActive()
+            throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
+        }
+    }
+
+    private suspend fun clearAccountId() {
+        try {
+            sessionStore.clearAccountId()
+        } catch (failure: SessionStorageException) {
+            currentCoroutineContext().ensureActive()
             throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
         }
     }
@@ -329,10 +357,13 @@ class DefaultAuthRepository @Inject constructor(
     private suspend fun <T> execute(action: suspend () -> T): T = try {
         action()
     } catch (failure: SessionStorageIOException) {
+        currentCoroutineContext().ensureActive()
         throw AuthFailure("SESSION_STORAGE_ERROR", cause = failure)
     } catch (failure: IOException) {
+        currentCoroutineContext().ensureActive()
         throw AuthFailure("NETWORK_UNAVAILABLE", cause = failure)
     } catch (failure: SerializationException) {
+        currentCoroutineContext().ensureActive()
         throw AuthFailure("SERVER_RESPONSE_INVALID", cause = failure)
     }
 

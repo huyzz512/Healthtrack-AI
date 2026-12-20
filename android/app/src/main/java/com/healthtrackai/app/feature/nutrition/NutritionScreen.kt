@@ -1,5 +1,14 @@
 package com.healthtrackai.app.feature.nutrition
 
+import com.healthtrackai.app.R
+import com.healthtrackai.app.core.presentation.formatHealthNumber
+
+import androidx.compose.ui.res.stringResource
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +46,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -101,7 +111,8 @@ fun NutritionScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
-                title = { Text("Dinh dưỡng", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                expandedHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+                title = { Text(stringResource(R.string.analysis_nutrition), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
@@ -117,20 +128,23 @@ fun NutritionScreen(
                 },
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEvent(NutritionUiEvent.NewEntry) },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Ghi bữa ăn", maxLines = 1) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
+        bottomBar = {
+            Surface(shadowElevation = 3.dp) {
+                Button(
+                    onClick = { onEvent(NutritionUiEvent.NewEntry) },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.polish_food_add))
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -271,11 +285,13 @@ private fun NutritionWeekStrip(
     selectedDate: LocalDate,
     onSelect: (LocalDate) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    val weekScroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(today) { weekScroll.scrollTo(weekScroll.maxValue) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(weekScroll), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         (0L..6L).map { today.minusDays(6L - it) }.forEach { date ->
             val selected = date == selectedDate
             Surface(
-                modifier = Modifier.weight(1f).clickable { onSelect(date) },
+                modifier = Modifier.width(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 76.dp else 52.dp).heightIn(min = 64.dp).clickable { onSelect(date) },
                 shape = RoundedCornerShape(16.dp),
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -286,7 +302,7 @@ private fun NutritionWeekStrip(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("vi")).take(2),
+                        date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("vi")),
                         fontSize = 10.sp,
                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -303,6 +319,7 @@ private fun NutritionWeekStrip(
 
 @Composable
 private fun FoodSummaryCard(state: NutritionUiState) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -317,7 +334,7 @@ private fun FoodSummaryCard(state: NutritionUiState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Surface(
+                if (!largeText) Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.size(50.dp),
@@ -331,14 +348,14 @@ private fun FoodSummaryCard(state: NutritionUiState) {
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Tổng năng lượng đã ghi", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.polish_food_total), fontWeight = FontWeight.SemiBold)
                     Text(
-                        state.summary?.let { "${formatFoodDecimal(it.totalCaloriesKcal)} kcal" }
+                        state.summary?.let { stringResource(R.string.polish_food_energy, formatHealthNumber(it.totalCaloriesKcal)) }
                             ?: if (state.isLoading) "Đang tải từ máy chủ…" else "Chưa có tổng kết máy chủ",
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
+                        maxLines = if (largeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -346,7 +363,7 @@ private fun FoodSummaryCard(state: NutritionUiState) {
                             ?: "Không tự đặt mục tiêu hoặc ước tính năng lượng.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = if (largeText) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -354,7 +371,7 @@ private fun FoodSummaryCard(state: NutritionUiState) {
             state.summary?.let { summary ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    summary.meals.chunked(2).forEach { row ->
+                    summary.meals.chunked(if (largeText) 1 else 2).forEach { row ->
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -376,10 +393,10 @@ private fun FoodSummaryCard(state: NutritionUiState) {
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            "${formatFoodDecimal(meal.caloriesKcal)} kcal · ${meal.entryCount} món",
+                                            stringResource(R.string.polish_food_meal_summary, formatHealthNumber(meal.caloriesKcal), meal.entryCount),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
+                                            maxLines = if (largeText) Int.MAX_VALUE else 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
@@ -422,13 +439,20 @@ private fun FoodEntryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (largeText) {
+                Text(entry.foodName, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.polish_food_energy, formatHealthNumber(entry.caloriesKcal)),
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.polish_food_when, mealTypeLabel(entry.mealType), formatFoodTime(entry.consumedAt)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -446,20 +470,20 @@ private fun FoodEntryCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(entry.foodName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${mealTypeLabel(entry.mealType)} · ${formatFoodTime(entry.consumedAt)}",
+                        stringResource(R.string.polish_food_when, mealTypeLabel(entry.mealType), formatFoodTime(entry.consumedAt)),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    "${formatFoodDecimal(entry.caloriesKcal)} kcal",
+                    stringResource(R.string.polish_food_energy, formatHealthNumber(entry.caloriesKcal)),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                 )
             }
             Text(
-                "${formatFoodDecimal(entry.portion)} ${unitLabel(entry.portionUnit)}",
+                stringResource(R.string.polish_food_portion, formatHealthNumber(entry.portion), unitLabel(entry.portionUnit)),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -481,18 +505,7 @@ private fun FoodEntryCard(
 
 @Composable
 private fun EmptyNutritionCard(text: String) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Text(
-            text,
-            Modifier.fillMaxWidth().padding(22.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+    com.healthtrackai.app.ui.components.HealthEmptyState(Icons.Rounded.Restaurant, stringResource(R.string.polish_food_empty), text)
 }
 
 @Composable

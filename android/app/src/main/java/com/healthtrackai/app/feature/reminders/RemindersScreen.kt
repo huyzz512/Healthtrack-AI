@@ -215,7 +215,13 @@ fun RemindersScreen(
                 )
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ALL" to "Tất cả", "WATER" to "Uống nước", "SLEEP" to "Giấc ngủ", "MEDICATION" to "Thuốc").forEach { (key, label) ->
+                listOf(
+                    "ALL" to "Tất cả",
+                    "WATER" to "Uống nước",
+                    "SLEEP" to "Giấc ngủ",
+                    "MEDICATION" to "Thuốc",
+                    "APPOINTMENT" to "Lịch hẹn",
+                ).forEach { (key, label) ->
                     FilterChip(selected = selectedCategory == key, onClick = { selectedCategory = key }, label = { Text(label) })
                 }
             }

@@ -1,5 +1,6 @@
 package com.healthtrackai.app.feature.account
 
+import com.healthtrackai.app.TestUiStrings
 import com.healthtrackai.app.feature.auth.AuthChallengeDto
 import com.healthtrackai.app.feature.auth.AuthFailure
 import com.healthtrackai.app.feature.auth.AuthUserDto
@@ -8,6 +9,8 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -23,7 +26,7 @@ class AccountVerificationTest {
     @Test
     fun `verification is voluntary and cancellation clears the code while retaining the user`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         assertEquals(0, repository.requests)
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
@@ -38,7 +41,7 @@ class AccountVerificationTest {
     @Test
     fun `confirmation refetches user status and clears code`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         vm.onEvent(AccountUiEvent.VerificationCodeChanged("123456"))
@@ -53,7 +56,7 @@ class AccountVerificationTest {
     @Test
     fun `cooldown and new-request wait cannot be bypassed by UI events`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         vm.onEvent(AccountUiEvent.ResendVerification); advanceUntilIdle()
@@ -73,7 +76,7 @@ class AccountVerificationTest {
     @Test
     fun `provider failure is retryable and does not sign the user out`() = accountTest {
         val repository = AccountRepositoryFake().apply { requestFailure = AuthFailure("AUTH_OTP_UNAVAILABLE", 503) }
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         assertNotNull(vm.uiState.value.user)
@@ -87,7 +90,7 @@ class AccountVerificationTest {
     @Test
     fun `invalid code keeps the dialog open and already-verified recovers after a lost response`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         repository.confirmFailure = AuthFailure("AUTH_OTP_INVALID", 422)
@@ -105,7 +108,7 @@ class AccountVerificationTest {
     @Test
     fun `cancelled in-flight request cannot reopen the dialog`() = accountTest {
         val repository = AccountRepositoryFake().apply { pending = CompletableDeferred() }
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); runCurrent()
         vm.onEvent(AccountUiEvent.CancelVerification)
@@ -117,7 +120,7 @@ class AccountVerificationTest {
     @Test
     fun `session expiration clears user and OTP state`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         repository.confirmFailure = AuthFailure("AUTH_REFRESH_INVALID", 401)
@@ -130,7 +133,7 @@ class AccountVerificationTest {
     @Test
     fun `successful confirmation clears OTP even when profile reload is offline`() = accountTest {
         val repository = AccountRepositoryFake()
-        val vm = AccountViewModel(repository) { repository.now }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
         advanceUntilIdle()
         vm.onEvent(AccountUiEvent.RequestVerification); advanceUntilIdle()
         repository.reloadFailure = AuthFailure("NETWORK_UNAVAILABLE")
@@ -142,6 +145,25 @@ class AccountVerificationTest {
         repository.reloadFailure = null
         vm.onEvent(AccountUiEvent.Refresh); advanceUntilIdle()
         assertNotNull(vm.uiState.value.user?.emailVerifiedAt)
+    }
+
+    @Test
+    fun `offline sign out still clears user and emits SignedOut effect`() = accountTest {
+        val repository = AccountRepositoryFake().apply {
+            signOutFailure = AuthFailure("NETWORK_UNAVAILABLE")
+        }
+        val vm = AccountViewModel(repository, TestUiStrings) { repository.now }
+        advanceUntilIdle()
+        var effect: AccountUiEffect? = null
+        val job = launch { effect = vm.effects.first() }
+
+        vm.onEvent(AccountUiEvent.SignOut)
+        advanceUntilIdle()
+        job.join()
+
+        assertNull(vm.uiState.value.user)
+        assertTrue(effect is AccountUiEffect.SignedOut)
+        assertNotNull((effect as AccountUiEffect.SignedOut).message)
     }
 
     private fun accountTest(block: suspend TestScope.() -> Unit) = runTest {
@@ -159,7 +181,11 @@ private class AccountRepositoryFake : FakeAuthRepository() {
     var requestFailure: AuthFailure? = null
     var confirmFailure: AuthFailure? = null
     var reloadFailure: AuthFailure? = null
+    var signOutFailure: AuthFailure? = null
     var pending: CompletableDeferred<Unit>? = null
+    override suspend fun signOut() {
+        signOutFailure?.let { throw it }
+    }
     override suspend fun currentUser(): AuthUserDto { reads++; reloadFailure?.let { throw it }; return user }
     override suspend fun requestContactVerification(): AuthChallengeDto {
         requests++; requestFailure?.let { throw it }; pending?.await()

@@ -18,12 +18,18 @@ class HealthTrackApplication : Application() {
         super.onCreate()
         val entryPoint = healthTrackEntryPoint(this)
         applicationScope.launch {
-            entryPoint.authSessionEventBus().latestEvent.collect { event ->
+            entryPoint.authSessionEventBus().events.collect { event ->
                 if (event == AuthSessionEvent.SignedOut || event == AuthSessionEvent.NeedsSignIn) {
                     try {
                         entryPoint.medicalRecordsFileCache().clearAll()
                     } catch (failure: java.io.IOException) {
                         Log.e(TAG, "Could not clear private medical-document cache.")
+                    }
+                    try {
+                        entryPoint.reminderScheduler().scheduleAllCached()
+                    } catch (failure: Exception) {
+                        if (failure is kotlinx.coroutines.CancellationException) throw failure
+                        Log.e(TAG, "Could not cancel scheduled reminder alarms after sign-out.")
                     }
                 }
             }

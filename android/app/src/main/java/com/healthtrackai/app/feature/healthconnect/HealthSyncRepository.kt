@@ -10,6 +10,7 @@ import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
 import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.network.contract.ApiPageEnvelope
 import com.healthtrackai.app.core.network.contract.PhaseApi
+import com.healthtrackai.app.core.network.contract.parseApiFailure
 import com.healthtrackai.app.feature.auth.AuthRepository
 import com.healthtrackai.app.feature.journals.JournalPendingStore
 import com.healthtrackai.app.feature.journals.PendingJournalOperation
@@ -42,6 +43,7 @@ class HealthSyncRepository @Inject constructor(
     private val auth: AuthRepository,
     private val reader: AndroidHealthConnectSnapshotReader,
     private val pending: JournalPendingStore,
+    private val json: Json,
 ) {
     suspend fun permissions(): Set<String> = client().permissionController.getGrantedPermissions()
     fun sdkStatus(): Int = HealthConnectClient.getSdkStatus(context)
@@ -174,8 +176,15 @@ class HealthSyncRepository @Inject constructor(
     private suspend fun <T> data(response: Response<ApiDataEnvelope<T>>): T = checked(response).data
     private suspend fun <T> page(response: Response<ApiPageEnvelope<T>>): ApiPageEnvelope<T> = checked(response)
     private fun <T> checked(response: Response<T>): T {
-        if (!response.isSuccessful) throw ApiFailure("HTTP_${response.code()}", response.code())
-        return response.body() ?: error("Phản hồi máy chủ không hợp lệ.")
+        if (!response.isSuccessful) {
+            throw parseApiFailure(
+                response.code(),
+                response.errorBody()?.string(),
+                json,
+                response.headers()["Retry-After"],
+            )
+        }
+        return response.body() ?: throw ApiFailure("SERVER_RESPONSE_INVALID", response.code())
     }
 
     companion object {

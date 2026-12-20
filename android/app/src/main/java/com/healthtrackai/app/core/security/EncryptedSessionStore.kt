@@ -16,6 +16,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class StoredSession(
     val accessToken: String,
@@ -34,6 +37,7 @@ class EncryptedSessionStore @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : SessionStore {
     override suspend fun read(): StoredSession? {
+        currentCoroutineContext().ensureActive()
         return try {
             val preferences = dataStore.data.first()
             val storedValues = listOf(
@@ -50,14 +54,13 @@ class EncryptedSessionStore @Inject constructor(
                 accessTokenExpiresAt = storedValues[2] ?: throw SessionStorageException(),
                 refreshTokenExpiresAt = storedValues[3] ?: throw SessionStorageException(),
             )
-        } catch (failure: SessionStorageException) {
-            throw failure
         } catch (failure: Exception) {
-            throw SessionStorageException(failure)
+            storageFailure(failure)
         }
     }
 
     override suspend fun write(session: StoredSession) {
+        currentCoroutineContext().ensureActive()
         try {
             val encryptedAccess = encrypt(session.accessToken)
             val encryptedRefresh = encrypt(session.refreshToken)
@@ -67,34 +70,40 @@ class EncryptedSessionStore @Inject constructor(
                 preferences[ACCESS_EXPIRES_AT] = session.accessTokenExpiresAt
                 preferences[REFRESH_EXPIRES_AT] = session.refreshTokenExpiresAt
             }
-        } catch (failure: SessionStorageException) {
-            throw failure
         } catch (failure: Exception) {
-            throw SessionStorageException(failure)
+            storageFailure(failure)
         }
     }
 
     override suspend fun readAccountId(): String? {
+        currentCoroutineContext().ensureActive()
         return try {
             dataStore.data.first()[ACCOUNT_ID]?.let(::decrypt)
-        } catch (failure: SessionStorageException) {
-            throw failure
         } catch (failure: Exception) {
-            throw SessionStorageException(failure)
+            storageFailure(failure)
         }
     }
 
     override suspend fun writeAccountId(accountId: String) {
+        currentCoroutineContext().ensureActive()
         try {
             dataStore.edit { preferences -> preferences[ACCOUNT_ID] = encrypt(accountId) }
-        } catch (failure: SessionStorageException) {
-            throw failure
         } catch (failure: Exception) {
-            throw SessionStorageException(failure)
+            storageFailure(failure)
+        }
+    }
+
+    override suspend fun clearAccountId() {
+        currentCoroutineContext().ensureActive()
+        try {
+            dataStore.edit { preferences -> preferences.remove(ACCOUNT_ID) }
+        } catch (failure: Exception) {
+            storageFailure(failure)
         }
     }
 
     override suspend fun clear() {
+        currentCoroutineContext().ensureActive()
         try {
             dataStore.edit { preferences ->
                 preferences.remove(ACCESS_TOKEN)
@@ -104,8 +113,14 @@ class EncryptedSessionStore @Inject constructor(
                 preferences.remove(ACCOUNT_ID)
             }
         } catch (failure: Exception) {
-            throw SessionStorageException(failure)
+            storageFailure(failure)
         }
+    }
+
+    private suspend fun storageFailure(failure: Exception): Nothing {
+        if (failure is CancellationException) throw failure
+        currentCoroutineContext().ensureActive()
+        throw (failure as? SessionStorageException ?: SessionStorageException(failure))
     }
 
     private fun encrypt(value: String): String {

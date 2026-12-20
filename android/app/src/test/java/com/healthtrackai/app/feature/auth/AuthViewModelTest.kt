@@ -1,5 +1,6 @@
 package com.healthtrackai.app.feature.auth
 
+import com.healthtrackai.app.TestUiStrings
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +19,7 @@ class AuthViewModelTest {
     @Test
     fun `optional registration returns to sign in and clears secrets without verification`() = runAuthTest {
         val repository = FakeAuthRepository().apply { registrationResult = RegistrationResultDto(false, null) }
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, TestUiStrings)
         viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER))
         viewModel.onEvent(AuthUiEvent.IdentifierChanged("optional@example.test"))
         viewModel.onEvent(AuthUiEvent.FullNameChanged("Optional Person"))
@@ -39,7 +40,7 @@ class AuthViewModelTest {
     @Test
     fun `inconsistent registration response does not bypass verification`() = runAuthTest {
         val repository = FakeAuthRepository().apply { registrationResult = RegistrationResultDto(true, null) }
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, TestUiStrings)
         viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER))
         viewModel.onEvent(AuthUiEvent.IdentifierChanged("optional@example.test"))
         viewModel.onEvent(AuthUiEvent.FullNameChanged("Optional Person"))
@@ -54,7 +55,7 @@ class AuthViewModelTest {
     @Test
     fun `password recovery requests a new recovery challenge after cooldown`() = runAuthTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, TestUiStrings)
         val identifier = "minh.anh@example.com"
 
         viewModel.onEvent(AuthUiEvent.IdentifierChanged(identifier))
@@ -77,7 +78,7 @@ class AuthViewModelTest {
         val repository = FakeAuthRepository().apply {
             recoveryResendAvailableAt = Instant.now().plusSeconds(120).toString()
         }
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, TestUiStrings)
 
         viewModel.onEvent(AuthUiEvent.IdentifierChanged("minh.anh@example.com"))
         viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.FORGOT_PASSWORD))
@@ -93,7 +94,7 @@ class AuthViewModelTest {
     @Test
     fun `registration resend continues using the registration challenge endpoint`() = runAuthTest {
         val repository = FakeAuthRepository()
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, TestUiStrings)
 
         viewModel.onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER))
         viewModel.onEvent(AuthUiEvent.IdentifierChanged("minh.anh@example.com"))

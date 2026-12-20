@@ -1,3 +1,6 @@
+import java.net.URI
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -14,8 +17,8 @@ android {
         applicationId = "com.healthtrackai.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-foundation"
+        versionCode = 2
+        versionName = "0.9.0-rc1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
@@ -23,6 +26,34 @@ android {
             "API_BASE_URL",
             "\"https://api.invalid/api/v1/\"",
         )
+    }
+
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps = Properties().apply {
+        if (keystorePropsFile.isFile) keystorePropsFile.inputStream().use(::load)
+    }
+    val releaseStoreFile = providers.environmentVariable("HEALTHTRACK_KEYSTORE_FILE").orNull
+        ?: keystoreProps.getProperty("storeFile")
+    val releaseStorePassword = providers.environmentVariable("HEALTHTRACK_KEYSTORE_PASSWORD").orNull
+        ?: keystoreProps.getProperty("storePassword")
+    val releaseKeyAlias = providers.environmentVariable("HEALTHTRACK_KEY_ALIAS").orNull
+        ?: keystoreProps.getProperty("keyAlias")
+    val releaseKeyPassword = providers.environmentVariable("HEALTHTRACK_KEY_PASSWORD").orNull
+        ?: keystoreProps.getProperty("keyPassword")
+    val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(requireNotNull(releaseStoreFile))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -39,6 +70,9 @@ android {
                 .orElse("https://api.invalid/api/v1/")
                 .get()
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiUrl\"")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -47,6 +81,21 @@ android {
             )
         }
     }
+
+    // A release needs an explicit deployment URL; the placeholder must never ship.
+    val validateReleaseApi = tasks.register("validateReleaseApi") {
+        doLast {
+            val configured = providers.gradleProperty("healthtrackApiBaseUrl")
+                .orElse(providers.environmentVariable("HEALTHTRACK_API_BASE_URL")).orNull
+            val uri = configured?.let { runCatching { URI(it) }.getOrNull() }
+            check(uri != null && uri.scheme == "https" && !uri.host.isNullOrBlank() &&
+                !uri.host.endsWith(".invalid", ignoreCase = true) && uri.userInfo == null && uri.query == null && uri.fragment == null &&
+                uri.path == "/api/v1/") {
+                "Release requires -PhealthtrackApiBaseUrl=https://<your-api-host>/api/v1/ (or HEALTHTRACK_API_BASE_URL)."
+            }
+        }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(validateReleaseApi) }
 
     buildFeatures {
         buildConfig = true

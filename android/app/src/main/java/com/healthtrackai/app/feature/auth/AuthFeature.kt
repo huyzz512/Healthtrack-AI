@@ -1,5 +1,10 @@
 package com.healthtrackai.app.feature.auth
 
+import com.healthtrackai.app.core.presentation.UiStrings
+import com.healthtrackai.app.core.presentation.AndroidUiStrings
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.healthtrackai.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -109,6 +115,7 @@ sealed interface AuthUiEffect {
 
 class AuthViewModel(
     private val repository: AuthRepository,
+    private val strings: UiStrings,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -165,7 +172,7 @@ class AuthViewModel(
     private fun register(state: AuthUiState) {
         val name = state.fullName.trim()
         if (name.codePointCount(0, name.length) !in 2..80) {
-            update { copy(errorMessage = "Tên cần có từ 2 đến 80 ký tự.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_name_invalid)) }
             return
         }
         val validation = validateIdentityAndPassword(state.identifier, state.password)
@@ -174,11 +181,11 @@ class AuthViewModel(
             return
         }
         if (state.confirmPassword != state.password) {
-            update { copy(errorMessage = "Mật khẩu xác nhận chưa khớp.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_password_mismatch)) }
             return
         }
         if (!isStrongPassword(state.password)) {
-            update { copy(errorMessage = "Mật khẩu cần 8–30 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_password_weak)) }
             return
         }
         performRequest {
@@ -193,8 +200,8 @@ class AuthViewModel(
                     otpCode = "",
                     password = "",
                     confirmPassword = "",
-                    statusMessage = if (result.verificationRequired) "Đã gửi yêu cầu xác minh. Hãy nhập mã OTP do hệ thống gửi đến bạn."
-                        else "Đăng ký thành công. Hãy đăng nhập; bạn có thể xác minh liên hệ sau trong mục Tài khoản.",
+                    statusMessage = if (result.verificationRequired) strings.get(R.string.ui_auth_verification_sent)
+                        else strings.get(R.string.ui_auth_registered),
                 )
             }
         }
@@ -203,11 +210,11 @@ class AuthViewModel(
     private fun verifyRegistration(state: AuthUiState) {
         val challengeId = state.challengeId
         if (challengeId.isNullOrBlank()) {
-            update { copy(errorMessage = "Không tìm thấy phiên xác minh. Hãy bắt đầu đăng ký lại.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_registration_missing)) }
             return
         }
         if (!OTP_PATTERN.matches(state.otpCode)) {
-            update { copy(errorMessage = "Mã xác minh cần gồm đúng 6 chữ số.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_otp_invalid)) }
             return
         }
         performRequest {
@@ -220,7 +227,7 @@ class AuthViewModel(
                     challengeId = null,
                     otpCode = "",
                     password = "",
-                    statusMessage = "Xác minh thành công. Hãy đăng nhập bằng tài khoản vừa tạo.",
+                    statusMessage = strings.get(R.string.ui_auth_verified),
                 )
             }
         }
@@ -228,7 +235,7 @@ class AuthViewModel(
 
     private fun requestPasswordReset(state: AuthUiState) {
         if (state.identifier.isBlank()) {
-            update { copy(errorMessage = "Vui lòng nhập email hoặc số điện thoại.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_identifier_required)) }
             return
         }
         performRequest {
@@ -242,7 +249,7 @@ class AuthViewModel(
                     otpCode = "",
                     password = "",
                     confirmPassword = "",
-                    statusMessage = "Nếu thông tin hợp lệ, mã xác minh sẽ được gửi. Hãy nhập mã để tiếp tục.",
+                    statusMessage = strings.get(R.string.ui_auth_reset_requested),
                 )
             }
         }
@@ -251,19 +258,19 @@ class AuthViewModel(
     private fun resetPassword(state: AuthUiState) {
         val challengeId = state.challengeId
         if (challengeId.isNullOrBlank()) {
-            update { copy(errorMessage = "Không tìm thấy yêu cầu khôi phục. Hãy bắt đầu lại.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_reset_missing)) }
             return
         }
         if (!OTP_PATTERN.matches(state.otpCode)) {
-            update { copy(errorMessage = "Mã xác minh cần gồm đúng 6 chữ số.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_otp_invalid)) }
             return
         }
         if (!isStrongPassword(state.password)) {
-            update { copy(errorMessage = "Mật khẩu cần 8–30 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_password_weak)) }
             return
         }
         if (state.password != state.confirmPassword) {
-            update { copy(errorMessage = "Mật khẩu xác nhận chưa khớp.") }
+            update { copy(errorMessage = strings.get(R.string.ui_auth_password_mismatch)) }
             return
         }
         performRequest {
@@ -275,7 +282,7 @@ class AuthViewModel(
                     otpCode = "",
                     password = "",
                     confirmPassword = "",
-                    statusMessage = "Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.",
+                    statusMessage = strings.get(R.string.ui_auth_password_changed),
                 )
             }
         }
@@ -289,7 +296,7 @@ class AuthViewModel(
                 val challengeId = state.challengeId
                 if (challengeId.isNullOrBlank()) return
                 if (state.resendsRemaining <= 0) {
-                    update { copy(errorMessage = "Bạn đã yêu cầu gửi lại OTP quá số lần cho phép.") }
+                    update { copy(errorMessage = strings.get(R.string.ui_auth_resend_limit)) }
                     return
                 }
                 val availableAt = state.resendAvailableAt
@@ -304,7 +311,7 @@ class AuthViewModel(
                             resendAvailableAt = challenge.resendAvailableAt,
                             resendsRemaining = challenge.resendsRemaining,
                             otpCode = "",
-                            statusMessage = "Đã gửi yêu cầu gửi lại mã OTP.",
+                            statusMessage = strings.get(R.string.ui_auth_resend_requested),
                         )
                     }
                 }
@@ -323,7 +330,7 @@ class AuthViewModel(
                             resendAvailableAt = challenge.resendAvailableAt,
                             resendsRemaining = challenge.resendsRemaining,
                             otpCode = "",
-                            statusMessage = "Nếu thông tin hợp lệ, mã xác minh mới sẽ được gửi.",
+                            statusMessage = strings.get(R.string.ui_auth_resend_reset),
                         )
                     }
                 }
@@ -364,8 +371,8 @@ class AuthViewModel(
     }
 
     private fun validateIdentityAndPassword(identifier: String, password: String): String? {
-        if (identifier.isBlank()) return "Vui lòng nhập email hoặc số điện thoại."
-        if (password.isBlank()) return "Vui lòng nhập mật khẩu."
+        if (identifier.isBlank()) return strings.get(R.string.ui_auth_identifier_required)
+        if (password.isBlank()) return strings.get(R.string.ui_auth_password_required)
         return null
     }
 
@@ -399,7 +406,7 @@ fun AuthRoute(
                 if (modelClass != AuthViewModel::class.java) {
                     throw IllegalArgumentException("Unsupported ViewModel type: ${modelClass.name}")
                 }
-                return AuthViewModel(repository) as T
+                return AuthViewModel(repository, AndroidUiStrings(context)) as T
             }
         }
     }
@@ -433,11 +440,11 @@ fun AuthScreen(
     }
 
     val title = when (state.stage) {
-        AuthStage.SIGN_IN -> "Đăng nhập"
-        AuthStage.REGISTER -> "Tạo tài khoản"
-        AuthStage.VERIFY_REGISTRATION -> "Xác minh tài khoản"
-        AuthStage.FORGOT_PASSWORD -> "Khôi phục mật khẩu"
-        AuthStage.RESET_PASSWORD -> "Đặt mật khẩu mới"
+        AuthStage.SIGN_IN -> stringResource(R.string.profile_sign_in_action)
+        AuthStage.REGISTER -> stringResource(R.string.ui_auth_register)
+        AuthStage.VERIFY_REGISTRATION -> stringResource(R.string.ui_auth_verify)
+        AuthStage.FORGOT_PASSWORD -> stringResource(R.string.ui_auth_recover)
+        AuthStage.RESET_PASSWORD -> stringResource(R.string.ui_auth_reset)
     }
     val resendWait = state.resendAvailableAt
         ?.let { value -> runCatching { (Instant.parse(value).toEpochMilli() - currentTimeMillis).coerceAtLeast(0) / 1_000 }.getOrNull() }
@@ -465,11 +472,11 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = when (state.stage) {
-                    AuthStage.SIGN_IN -> "Đăng nhập bằng tài khoản HealthTrack AI của bạn."
-                    AuthStage.REGISTER -> "Tạo tài khoản để bắt đầu sử dụng HealthTrack AI."
-                    AuthStage.VERIFY_REGISTRATION -> "Nhập mã 6 chữ số đã được gửi đến thông tin đăng ký."
-                    AuthStage.FORGOT_PASSWORD -> "Nhập email hoặc số điện thoại để yêu cầu mã khôi phục."
-                    AuthStage.RESET_PASSWORD -> "Nhập mã xác minh và mật khẩu mới của bạn."
+                    AuthStage.SIGN_IN -> stringResource(R.string.ui_auth_sign_in_description)
+                    AuthStage.REGISTER -> stringResource(R.string.ui_auth_register_description)
+                    AuthStage.VERIFY_REGISTRATION -> stringResource(R.string.ui_auth_verify_description)
+                    AuthStage.FORGOT_PASSWORD -> stringResource(R.string.ui_auth_recover_description)
+                    AuthStage.RESET_PASSWORD -> stringResource(R.string.ui_auth_reset_description)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -492,7 +499,7 @@ fun AuthScreen(
                         AuthTextField(
                             value = state.fullName,
                             onChange = { onEvent(AuthUiEvent.FullNameChanged(it)) },
-                            label = "Họ và tên",
+                            label = stringResource(R.string.ui_auth_full_name),
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next,
                             enabled = !state.isLoading,
@@ -502,7 +509,7 @@ fun AuthScreen(
                         AuthTextField(
                             value = state.identifier,
                             onChange = { onEvent(AuthUiEvent.IdentifierChanged(it)) },
-                            label = "Email hoặc số điện thoại",
+                            label = stringResource(R.string.ui_auth_identifier),
                             keyboardType = KeyboardType.Email,
                             imeAction = ImeAction.Next,
                             enabled = !state.isLoading,
@@ -512,7 +519,7 @@ fun AuthScreen(
                         AuthTextField(
                             value = state.password,
                             onChange = { onEvent(AuthUiEvent.PasswordChanged(it)) },
-                            label = if (state.stage == AuthStage.RESET_PASSWORD) "Mật khẩu mới" else "Mật khẩu",
+                            label = if (state.stage == AuthStage.RESET_PASSWORD) stringResource(R.string.ui_auth_new_password) else stringResource(R.string.ui_auth_password),
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Next,
                             enabled = !state.isLoading,
@@ -525,7 +532,7 @@ fun AuthScreen(
                         AuthTextField(
                             value = state.confirmPassword,
                             onChange = { onEvent(AuthUiEvent.ConfirmPasswordChanged(it)) },
-                            label = "Xác nhận mật khẩu",
+                            label = stringResource(R.string.ui_auth_confirm_password),
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done,
                             enabled = !state.isLoading,
@@ -538,7 +545,7 @@ fun AuthScreen(
                         AuthTextField(
                             value = state.otpCode,
                             onChange = { onEvent(AuthUiEvent.OtpChanged(it)) },
-                            label = "Mã xác minh gồm 6 chữ số",
+                            label = stringResource(R.string.ui_auth_otp),
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Done,
                             enabled = !state.isLoading,
@@ -572,16 +579,16 @@ fun AuthScreen(
                         ) {
                             Text(
                                 when {
-                                    resendWait > 0 -> "Gửi lại mã sau ${resendWait}s"
-                                    state.stage == AuthStage.RESET_PASSWORD -> "Yêu cầu mã khôi phục mới"
-                                    else -> "Gửi lại mã OTP"
+                                    resendWait > 0 -> pluralStringResource(R.plurals.ui_auth_resend_seconds, resendWait.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), resendWait)
+                                    state.stage == AuthStage.RESET_PASSWORD -> stringResource(R.string.ui_auth_reset_again)
+                                    else -> stringResource(R.string.ui_auth_resend)
                                 },
                             )
                         }
                     }
                     Button(
                         onClick = { onEvent(AuthUiEvent.Submit) },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         enabled = !state.isLoading,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Teal),
@@ -603,12 +610,12 @@ fun AuthScreen(
             when (state.stage) {
                 AuthStage.SIGN_IN -> {
                     TextButton(onClick = { onEvent(AuthUiEvent.SelectStage(AuthStage.FORGOT_PASSWORD)) }) {
-                        Text("Quên mật khẩu?")
+                        Text(stringResource(R.string.ui_auth_forgot))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Bạn chưa có tài khoản? ", color = Muted)
+                        Text(stringResource(R.string.ui_auth_register_prompt), color = Muted)
                         TextButton(onClick = { onEvent(AuthUiEvent.SelectStage(AuthStage.REGISTER)) }) {
-                            Text("Đăng ký", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_auth_register_action), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -625,11 +632,11 @@ fun AuthScreen(
                             }
                             onEvent(AuthUiEvent.SelectStage(target))
                         },
-                    ) { Text("Quay lại đăng nhập") }
+                    ) { Text(stringResource(R.string.ui_auth_back_to_login)) }
                 }
             }
             Text(
-                text = "Kết nối trực tiếp với API HealthTrack AI.",
+                text = stringResource(R.string.ui_auth_api_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = Muted,
                 textAlign = TextAlign.Center,
@@ -662,7 +669,7 @@ private fun AuthTextField(
         trailingIcon = if (isPassword && onToggleVisibility != null) {
             {
                 TextButton(onClick = onToggleVisibility) {
-                    Text(if (visible) "Ẩn" else "Hiện")
+                    Text(if (visible) stringResource(R.string.smart_alerts_dismiss) else stringResource(R.string.ui_auth_show_password))
                 }
             }
         } else {
@@ -674,12 +681,13 @@ private fun AuthTextField(
     )
 }
 
+@Composable
 private fun primaryAction(stage: AuthStage): String = when (stage) {
-    AuthStage.SIGN_IN -> "Đăng nhập"
-    AuthStage.REGISTER -> "Tạo tài khoản"
-    AuthStage.VERIFY_REGISTRATION -> "Xác minh tài khoản"
-    AuthStage.FORGOT_PASSWORD -> "Gửi mã khôi phục"
-    AuthStage.RESET_PASSWORD -> "Đặt lại mật khẩu"
+    AuthStage.SIGN_IN -> stringResource(R.string.profile_sign_in_action)
+    AuthStage.REGISTER -> stringResource(R.string.ui_auth_register)
+    AuthStage.VERIFY_REGISTRATION -> stringResource(R.string.ui_auth_verify)
+    AuthStage.FORGOT_PASSWORD -> stringResource(R.string.ui_auth_send_reset)
+    AuthStage.RESET_PASSWORD -> stringResource(R.string.ui_auth_reset_action)
 }
 
 @Composable

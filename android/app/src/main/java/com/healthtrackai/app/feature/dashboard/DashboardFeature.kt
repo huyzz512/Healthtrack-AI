@@ -1,5 +1,7 @@
 package com.healthtrackai.app.feature.dashboard
 
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -41,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -146,6 +149,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import com.healthtrackai.app.feature.analytics.analyticsMessage
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 
 enum class DashboardTab(val title: String) {
     HOME("Tổng quan"),
@@ -170,6 +178,7 @@ data class DashboardUiState(
     val selectedDayOffset: Int = 0,
     val isQuickAddOpen: Boolean = false,
     val accountName: String? = null,
+    val accountId: String? = null,
     val isAuthenticated: Boolean? = null,
     val latestBodyMetric: BodyMetricDto? = null,
     val isLoadingBodyMetric: Boolean = false,
@@ -184,6 +193,11 @@ data class DashboardUiState(
     val todayMood: MoodTrendDayDto? = null,
     val isLoadingMood: Boolean = false,
     val moodError: String? = null,
+    val activityOverview: ActivityOverview = ActivityOverview(),
+    val activeGoalCount: Int? = null,
+    val sleepOverview: SleepOverview = SleepOverview(),
+    val sleepSources: List<OverviewSleepSource> = emptyList(),
+    val selectedSleepSource: OverviewSleepSource? = null,
 )
 
 enum class BackendStatus { CHECKING, CONNECTED, UNAVAILABLE }
@@ -199,6 +213,8 @@ sealed interface DashboardUiEvent {
     data object RefreshHealthProfile : DashboardUiEvent
     data object RefreshNutrition : DashboardUiEvent
     data object RefreshMood : DashboardUiEvent
+    data object RefreshOverview : DashboardUiEvent
+    data class SelectSleepSource(val source: OverviewSleepSource) : DashboardUiEvent
 }
 
 sealed interface DashboardUiEffect {
@@ -214,6 +230,7 @@ class DashboardViewModel(
     private val authRepository: AuthRepository,
     private val authSessionEventBus: AuthSessionEventBus,
     private val serverTimeProvider: ServerTimeProvider,
+    private val overviewRepository: DashboardOverviewRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -222,14 +239,25 @@ class DashboardViewModel(
     private var healthProfileRequestSequence = 0
     private var nutritionRequestSequence = 0
     private var moodRequestSequence = 0
+    private var accountRequestSequence = 0
+    private var overviewAccountId: String? = null
+    private var dailySequence = 0
+    private var sleepSourcesSequence = 0
+    private var sleepSequence = 0
+    private var dailyJob: Job? = null
+    private var sleepSourcesJob: Job? = null
+    private var sleepJob: Job? = null
 
     init {
         viewModelScope.launch {
-            authSessionEventBus.latestEvent.collect { event ->
+            authSessionEventBus.events.collect { event ->
                 when (event) {
                     AuthSessionEvent.NeedsSignIn, AuthSessionEvent.SignedOut -> {
+                        accountRequestSequence++
+                        resetOverview(signedOut = true)
                         _uiState.value = _uiState.value.copy(
                             accountName = null,
+                            accountId = null,
                             isAuthenticated = false,
                             latestBodyMetric = null,
                             isLoadingBodyMetric = false,
@@ -249,7 +277,9 @@ class DashboardViewModel(
                         moodRequestSequence += 1
                     }
                     AuthSessionEvent.SignedIn -> {
-                        _uiState.value = _uiState.value.copy(isAuthenticated = true)
+                        refreshBackend()
+                        resetOverview(signedOut = false)
+                        _uiState.value = _uiState.value.copy(isAuthenticated = true, accountId = null)
                         refreshAccount()
                         refreshBodyMetric()
                         refreshHealthProfile()
@@ -289,28 +319,143 @@ class DashboardViewModel(
             DashboardUiEvent.RefreshHealthProfile -> refreshHealthProfile()
             DashboardUiEvent.RefreshNutrition -> refreshNutrition()
             DashboardUiEvent.RefreshMood -> refreshMood()
+            DashboardUiEvent.RefreshOverview -> {
+                refreshBackend()
+                if (overviewAccountId == null && _uiState.value.activityOverview.status == OverviewSummaryStatus.UNAVAILABLE) refreshAccount()
+                else refreshOverview()
+            }
+            is DashboardUiEvent.SelectSleepSource -> {
+                val source = _uiState.value.sleepSources.firstOrNull { it.sameSource(event.source) }
+                if (source != null && _uiState.value.isAuthenticated == true) {
+                    _uiState.value = _uiState.value.copy(selectedSleepSource = source)
+                    refreshSleep(source)
+                }
+            }
         }
     }
 
     private fun refreshAccount() {
+        val sequence = ++accountRequestSequence
         viewModelScope.launch {
             try {
                 val user = authRepository.currentUser()
+                if (sequence != accountRequestSequence) return@launch
+                if (user == null || user.id != overviewAccountId) resetOverview(signedOut = user == null)
+                overviewAccountId = user?.id
                 _uiState.value = _uiState.value.copy(
                     accountName = user?.fullName,
+                    accountId = user?.id,
                     isAuthenticated = user != null,
                 )
-            } catch (failure: AuthFailure) {
-                if (failure.code in AUTH_FAILURE_CODES) {
+                if (user != null) refreshOverview()
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                if (sequence != accountRequestSequence) return@launch
+                if (failure is ApiFailure && failure.code in AUTH_FAILURE_CODES) {
+                    resetOverview(signedOut = true)
                     _uiState.value = _uiState.value.copy(
                         accountName = null,
+                        accountId = null,
                         isAuthenticated = false,
                         latestBodyMetric = null,
                         bodyMetricError = null,
                     )
+                } else {
+                    resetOverview(signedOut = false)
+                    val message = failure.analyticsMessage("Không tải được tài khoản. Hãy kiểm tra kết nối rồi thử lại.")
+                    _uiState.value = _uiState.value.copy(
+                        activityOverview = ActivityOverview(OverviewSummaryStatus.UNAVAILABLE, error = message),
+                        sleepOverview = SleepOverview(OverviewSummaryStatus.UNAVAILABLE, error = message),
+                    )
                 }
             }
         }
+    }
+
+    private fun resetOverview(signedOut: Boolean) {
+        dailySequence++; sleepSourcesSequence++; sleepSequence++
+        dailyJob?.cancel(); sleepSourcesJob?.cancel(); sleepJob?.cancel()
+        overviewAccountId = null
+        val status = if (signedOut) OverviewSummaryStatus.SIGN_IN_REQUIRED else OverviewSummaryStatus.LOADING
+        _uiState.value = _uiState.value.copy(activityOverview = ActivityOverview(status), activeGoalCount = null,
+            sleepOverview = SleepOverview(status), sleepSources = emptyList(), selectedSleepSource = null)
+    }
+
+    private fun refreshOverview() {
+        val account = overviewAccountId ?: return
+        if (_uiState.value.isAuthenticated != true) return
+        val zone = ZoneId.systemDefault()
+        val today = serverTimeProvider.now().atZone(zone).toLocalDate()
+        if (dailyJob?.isActive != true) {
+            val sequence = ++dailySequence
+            _uiState.value = _uiState.value.copy(activityOverview = ActivityOverview(), activeGoalCount = null)
+            dailyJob = viewModelScope.launch {
+                try {
+                    val result = overviewRepository.daily(today, zone.id)
+                    if (sequence == dailySequence && account == overviewAccountId) {
+                        _uiState.value = _uiState.value.copy(activityOverview = result.activity, activeGoalCount = result.activeGoalCount)
+                    }
+                } catch (failure: Exception) {
+                    if (failure is CancellationException) throw failure
+                    if (sequence == dailySequence && account == overviewAccountId) {
+                        if (failure is ApiFailure && failure.code in AUTH_FAILURE_CODES) {
+                            resetOverview(signedOut = true)
+                            _uiState.value = _uiState.value.copy(accountName = null, isAuthenticated = false)
+                        } else _uiState.value = _uiState.value.copy(activityOverview = ActivityOverview(OverviewSummaryStatus.UNAVAILABLE,
+                            error = failure.analyticsMessage("Không tải được tóm tắt hoạt động.")), activeGoalCount = null)
+                    }
+                }
+            }
+        }
+        if (account != overviewAccountId || _uiState.value.isAuthenticated != true) return
+        if (sleepSourcesJob?.isActive != true) {
+            val sequence = ++sleepSourcesSequence
+            sleepSequence++
+            sleepJob?.cancel()
+            _uiState.value = _uiState.value.copy(sleepOverview = SleepOverview())
+            sleepSourcesJob = viewModelScope.launch {
+                try {
+                    val sources = overviewRepository.sleepSources()
+                    if (sequence != sleepSourcesSequence || account != overviewAccountId) return@launch
+                    val selected = sources.firstOrNull { it.sameSource(_uiState.value.selectedSleepSource) }
+                    val status = if (sources.isEmpty()) OverviewSummaryStatus.NOT_SYNCED else OverviewSummaryStatus.CHOOSE_SOURCE
+                    _uiState.value = _uiState.value.copy(sleepSources = sources, selectedSleepSource = selected, sleepOverview = SleepOverview(status))
+                    if (selected != null) refreshSleep(selected)
+                } catch (failure: Exception) {
+                    if (failure is CancellationException) throw failure
+                    if (sequence == sleepSourcesSequence && account == overviewAccountId) {
+                        if (failure is ApiFailure && failure.code in AUTH_FAILURE_CODES) {
+                            resetOverview(signedOut = true)
+                            _uiState.value = _uiState.value.copy(accountName = null, isAuthenticated = false)
+                        } else _uiState.value = _uiState.value.copy(sleepOverview = SleepOverview(OverviewSummaryStatus.UNAVAILABLE,
+                            error = failure.analyticsMessage("Không tải được nguồn giấc ngủ.")))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun refreshSleep(source: OverviewSleepSource) {
+        val account = overviewAccountId ?: return
+        val sequence = ++sleepSequence
+        sleepJob?.cancel()
+        _uiState.value = _uiState.value.copy(sleepOverview = SleepOverview())
+        viewModelScope.launch {
+            val zone = ZoneId.systemDefault()
+            try {
+                val result = overviewRepository.sleep(serverTimeProvider.now().atZone(zone).toLocalDate(), zone.id, source)
+                if (sequence == sleepSequence && account == overviewAccountId) _uiState.value = _uiState.value.copy(sleepOverview = result)
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                if (sequence == sleepSequence && account == overviewAccountId) {
+                    if (failure is ApiFailure && failure.code in AUTH_FAILURE_CODES) {
+                        resetOverview(signedOut = true)
+                        _uiState.value = _uiState.value.copy(accountName = null, isAuthenticated = false)
+                    } else _uiState.value = _uiState.value.copy(sleepOverview = SleepOverview(OverviewSummaryStatus.UNAVAILABLE,
+                        error = failure.analyticsMessage("Không tải được thời lượng ngủ.")))
+                }
+            }
+        }.also { sleepJob = it }
     }
 
     private fun refreshBodyMetric() {
@@ -502,6 +647,7 @@ private fun dashboardViewModel(): DashboardViewModel {
     val authRepository = entryPoint.authRepository()
     val authSessionEventBus = entryPoint.authSessionEventBus()
     val serverTimeProvider = entryPoint.serverTimeProvider()
+    val overviewRepository = remember(entryPoint) { ApiDashboardOverviewRepository(entryPoint.phaseApi(), authRepository) }
     val factory = remember(
         api,
         bodyMetricsRepository,
@@ -511,6 +657,7 @@ private fun dashboardViewModel(): DashboardViewModel {
         authRepository,
         authSessionEventBus,
         serverTimeProvider,
+        overviewRepository,
     ) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -524,6 +671,7 @@ private fun dashboardViewModel(): DashboardViewModel {
                     authRepository,
                     authSessionEventBus,
                     serverTimeProvider,
+                    overviewRepository,
                 ) as T
         }
     }
@@ -539,8 +687,7 @@ fun DashboardRoute(
     viewModel: DashboardViewModel = dashboardViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val remindersViewModel = remindersViewModel("dashboard-reminders")
-    val remindersState by remindersViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onEvent(DashboardUiEvent.RefreshOverview) }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -557,8 +704,6 @@ fun DashboardRoute(
             state = state,
             onEvent = viewModel::onEvent,
             onNavigateRoot = onNavigate,
-            reminderState = remindersState,
-            onReminderEvent = remindersViewModel::onEvent,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             smartAlertId = smartAlertId,
@@ -579,9 +724,44 @@ fun DashboardScreen(
     smartAlertId: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    // Saved tab back stacks and their ViewModels must never cross account boundaries.
+    key(state.accountId) {
+        val scopedRemindersViewModel = if (reminderState == null && onReminderEvent == null) {
+            remindersViewModel("dashboard-reminders-${state.accountId.orEmpty()}")
+        } else {
+            null
+        }
+        val effectiveReminderState = reminderState
+            ?: scopedRemindersViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+        val effectiveOnReminderEvent = onReminderEvent
+            ?: scopedRemindersViewModel?.let { vm -> { event: RemindersUiEvent -> vm.onEvent(event) } }
+        DashboardAccountContent(
+            state = state, onEvent = onEvent, onNavigateRoot = onNavigateRoot,
+            reminderState = effectiveReminderState, onReminderEvent = effectiveOnReminderEvent,
+            themeMode = themeMode, onThemeModeChange = onThemeModeChange,
+            smartAlertId = smartAlertId, modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun DashboardAccountContent(
+    state: DashboardUiState,
+    onEvent: (DashboardUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateRoot: (RootNavigationDestination) -> Unit = {},
+    reminderState: RemindersUiState? = null,
+    onReminderEvent: ((RemindersUiEvent) -> Unit)? = null,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    smartAlertId: String? = null,
+) {
     val tabsNavController = rememberNavController()
     val backStackEntry by tabsNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "overview"
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == DashboardTab.HOME.route || currentRoute == DashboardTab.PROFILE.route) onEvent(DashboardUiEvent.RefreshOverview)
+    }
     val navigationDividerColor = MaterialTheme.colorScheme.outlineVariant
     val fontScale = LocalDensity.current.fontScale
     val haptics = LocalHapticFeedback.current
@@ -717,7 +897,8 @@ fun DashboardScreen(
             composable(DashboardTab.TODAY.route) {
                 TodayRoute(onOpenNutrition = { navigateToFeature(FoundationFeature.Nutrition) })
             }
-            composable(DashboardTab.SOURCES.route) { AnalyticsRoute() }
+            composable(DashboardTab.SOURCES.route) { AnalyticsRoute(onGuide = { tabsNavController.navigate("health-guide") }) }
+            composable("health-guide") { InsightsScreen(onBack = { tabsNavController.popBackStack() }) }
             composable(DashboardTab.PROFILE.route) {
                 ProfileScreen(
                     onNavigate = navigateToFeature,
@@ -731,10 +912,14 @@ fun DashboardScreen(
                     healthProfile = state.healthProfile,
                     isLoadingHealthProfile = state.isLoadingHealthProfile,
                     healthProfileError = state.healthProfileError,
+                    activeGoalCount = state.activeGoalCount,
+                    activityStatus = state.activityOverview.status,
                 )
             }
             composable(
                 route = "detail/smart-alerts/{alertId}",
+                enterTransition = { slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(250)) },
+                popExitTransition = { slideOutHorizontally(tween(320)) { it / 5 } + fadeOut(tween(250)) },
                 arguments = listOf(navArgument("alertId") { type = NavType.StringType }),
             ) { entry ->
                 SmartAlertsRoute(
@@ -744,6 +929,10 @@ fun DashboardScreen(
             }
             composable(
                 route = "detail/{featureRoute}",
+                enterTransition = { slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(250)) },
+                exitTransition = { fadeOut(tween(220)) },
+                popEnterTransition = { fadeIn(tween(250)) },
+                popExitTransition = { slideOutHorizontally(tween(320)) { it / 5 } + fadeOut(tween(250)) },
                 arguments = listOf(navArgument("featureRoute") { type = NavType.StringType }),
             ) { entry ->
                 val feature = FoundationFeature.fromRoute(entry.arguments?.getString("featureRoute").orEmpty())
@@ -760,7 +949,10 @@ fun DashboardScreen(
                 } else if (feature == FoundationFeature.Reminders) {
                     RemindersRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.Vitals) {
-                    VitalsRoute(onBack = { tabsNavController.popBackStack() })
+                    VitalsRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        onOpenSmartAlerts = { tabsNavController.navigate("detail/smart-alerts") { launchSingleTop = true } },
+                    )
                 } else if (feature == FoundationFeature.MedicalRecords) {
                     MedicalRecordsRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.Nutrition) {
@@ -775,6 +967,12 @@ fun DashboardScreen(
                     )
                 } else if (feature == FoundationFeature.Activity) {
                     ActivityRoute(onBack = { tabsNavController.popBackStack() })
+                } else if (feature == FoundationFeature.Sleep) {
+                    AnalyticsRoute(
+                        onBack = { tabsNavController.popBackStack() },
+                        sleepOnly = true,
+                        onHealthConnect = { navigateToFeature(FoundationFeature.HealthConnect) },
+                    )
                 } else if (feature == FoundationFeature.HealthConnect) {
                     HealthConnectRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.SmartAlerts) {

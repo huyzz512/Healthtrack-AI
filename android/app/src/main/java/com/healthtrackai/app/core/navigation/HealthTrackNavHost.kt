@@ -1,5 +1,7 @@
 package com.healthtrackai.app.core.navigation
 
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -49,7 +51,12 @@ fun HealthTrackNavHost(
                 },
             )
         }
-        composable(AUTH_ROUTE) {
+        composable(AUTH_ROUTE,
+            enterTransition = { slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(250)) },
+            exitTransition = { fadeOut(tween(220)) },
+            popEnterTransition = { fadeIn(tween(250)) },
+            popExitTransition = { slideOutHorizontally(tween(320)) { it / 5 } + fadeOut(tween(250)) },
+        ) {
             AuthRoute(
                 onAuthenticated = {
                     navController.navigate(ACCOUNT_ROUTE) {
@@ -59,8 +66,14 @@ fun HealthTrackNavHost(
                 },
             )
         }
-        composable(ACCOUNT_ROUTE) {
+        composable(ACCOUNT_ROUTE,
+            enterTransition = { slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(250)) },
+            exitTransition = { fadeOut(tween(220)) },
+            popEnterTransition = { fadeIn(tween(250)) },
+            popExitTransition = { slideOutHorizontally(tween(320)) { it / 5 } + fadeOut(tween(250)) },
+        ) {
             AccountRoute(
+                onBack = { navController.popBackStack() },
                 onSignIn = { navController.navigate(AUTH_ROUTE) },
                 onSignedOut = {
                     navController.popBackStack(DASHBOARD_ROUTE, inclusive = false)
