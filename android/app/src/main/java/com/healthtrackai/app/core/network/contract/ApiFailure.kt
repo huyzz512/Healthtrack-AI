@@ -57,6 +57,17 @@ private fun fallbackApiErrorCode(httpStatus: Int): String = when (httpStatus) {
 }
 
 fun apiFailureMessage(code: String): String = when (code) {
+    "AI_PROVIDER_UNAVAILABLE" -> "Nhà cung cấp AI chưa sẵn sàng. Vui lòng kiểm tra cấu hình và số dư API."
+    "AI_PROVIDER_TIMEOUT" -> "AI phản hồi quá thời gian chờ. Bạn có thể chủ động thử lại."
+    "AI_BUDGET_EXCEEDED" -> "Đã chạm giới hạn chi phí AI của ứng dụng. Vui lòng đợi kỳ tiếp theo."
+    "AI_RATE_LIMITED", "AI_CAPACITY_UNAVAILABLE" -> "AI đang giới hạn lượt xử lý. Vui lòng đợi rồi thử lại."
+    "AI_TURN_FAILED", "AI_TURN_CANCELLED" -> "Lượt AI trước chưa thành công. Bạn có thể chủ động gửi lại."
+    "AI_OUTPUT_REJECTED" -> "Phản hồi AI chưa đạt điều kiện an toàn hoặc định dạng. Bạn có thể thử câu hỏi khác."
+    "AI_EPHEMERAL_RESULT_UNAVAILABLE" -> "Phản hồi tạm thời trước không được lưu. Hãy gửi câu hỏi mới."
+    "AI_REQUEST_IN_PROGRESS" -> "Lượt AI vẫn đang xử lý. Vui lòng đợi."
+    "AI_CONSENT_REQUIRED", "AI_CONSENT_CHANGED" -> "Hãy tải lại chính sách và xác nhận đồng ý trước khi dùng dữ liệu sức khỏe."
+    "AI_CONTEXT_CHANGED" -> "Dữ liệu hoặc phạm vi đã thay đổi. Hãy xem trước lại trước khi gửi."
+    "RESOURCE_VERSION_CONFLICT" -> "Cuộc trò chuyện đã thay đổi. Bấm gửi lại để tải phiên bản mới."
     "AUTH_INVALID_CREDENTIALS" -> "Email/số điện thoại hoặc mật khẩu không chính xác."
     "AUTH_IDENTITY_UNAVAILABLE" -> "Thông tin này đã được đăng ký. Hãy đăng nhập hoặc dùng thông tin khác."
     "AUTH_ACCOUNT_UNVERIFIED" -> "Tài khoản chưa được xác minh. Hãy nhập mã OTP đã nhận."

@@ -60,7 +60,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
   const enabled=String(config.AI_REAL_ENABLED??'false');
   if(!['true','false'].includes(enabled))throw new Error('AI_REAL_ENABLED must be true or false.');
   const month=Number(config.AI_PROJECT_MONTH_BUDGET_USD??10),day=Number(config.AI_PROJECT_DAY_BUDGET_USD??1);
-  if(!Number.isFinite(month)||month<0||month>10||!Number.isFinite(day)||day<0||day>1)throw new Error('AI budgets exceed approved limits.');
+  if(!Number.isFinite(month)||month<0||month>10||!Number.isFinite(day)||day<0||day>2)throw new Error('AI budgets exceed approved limits.');
   const pdfProvider=config.PDF_PROVIDER??'mock';
   if(pdfProvider!=='mock'&&pdfProvider!=='pdfkit')throw new Error('PDF_PROVIDER must be mock or pdfkit.');
   const registrationMode = config.REGISTRATION_VERIFICATION_MODE ?? 'required';

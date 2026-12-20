@@ -38,11 +38,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import com.healthtrackai.app.core.network.contract.ApiDataEnvelope
+import com.healthtrackai.app.core.network.contract.ApiFailure
 import com.healthtrackai.app.core.network.contract.PhaseApi
 import com.healthtrackai.app.core.network.contract.apiFailureMessage
 import com.healthtrackai.app.core.network.contract.parseApiFailure
 import com.healthtrackai.app.feature.auth.AuthRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -98,11 +100,39 @@ internal fun aiProviderState(options: JsonObject?): AiProviderState {
     )
 }
 
-class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepository, private val strings: UiStrings) : ViewModel() {
+private object DefaultAiUiStrings : UiStrings {
+    override fun get(id: Int, vararg args: Any): String = when (id) {
+        R.string.ui_ai_budget_exceeded -> "Đã chạm giới hạn sử dụng AI. Hãy thử lại sau."
+        R.string.ui_ai_rate_limited -> "Bạn gửi yêu cầu AI quá nhanh. Hãy thử lại sau."
+        R.string.ui_ai_capacity_unavailable -> "Dịch vụ AI đang bận. Hãy thử lại sau."
+        R.string.ui_ai_prompt_required -> "Nhập câu hỏi trước khi gửi."
+        R.string.ui_ai_preview_required -> "Hãy xem trước dữ liệu được chia sẻ trước khi gửi."
+        R.string.ui_ai_turn_missing -> "Máy chủ không trả mã lượt AI."
+        R.string.ui_ai_turn_pending -> "Yêu cầu vẫn đang xử lý. Bấm gửi lại để tiếp tục kiểm tra cùng lượt, tránh tạo yêu cầu tính phí trùng."
+        R.string.ui_ai_answer_empty -> "Lượt đã kết thúc nhưng chưa có nội dung trả lời."
+        R.string.ui_ai_history_sync_error -> "Không đọc được phiên bản cuộc trò chuyện."
+        R.string.ui_ai_send_error -> "Không gửi được yêu cầu AI."
+        R.string.ui_ai_policy_load_error -> "Không tải được chính sách AI."
+        R.string.ui_ai_consent_error -> "Không cập nhật được đồng ý AI."
+        R.string.ui_ai_consent_sent -> "Đã cập nhật đồng ý chia sẻ dữ liệu sức khỏe."
+        R.string.ui_ai_consent_revoked -> "Đã thu hồi đồng ý chia sẻ dữ liệu sức khỏe."
+        R.string.ui_ai_preview_ready -> "Đã chuẩn bị bản xem trước dữ liệu."
+        else -> ""
+    }
+
+    override fun quantity(id: Int, count: Int, vararg args: Any): String = count.toString()
+}
+
+class AiAssistantViewModel(
+    private val api: PhaseApi,
+    private val auth: AuthRepository,
+    private val strings: UiStrings = DefaultAiUiStrings,
+) : ViewModel() {
     private val mutable = MutableStateFlow(AiUiState())
     val state = mutable.asStateFlow()
     private var pendingTurnKey: String? = null
     private var pendingTurnSignature: String? = null
+    private var pendingTurnBody: JsonObject? = null
     private var pendingConversationKey: String? = null
     private var pendingConversationSignature: String? = null
     private fun aiMessage(code: String): String = when (code) {
@@ -117,7 +147,7 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
     init { refresh() }
     fun setMode(mode: String) {
         if (mode == mutable.value.mode || mutable.value.sending) return
-        pendingTurnKey = null; pendingTurnSignature = null
+        pendingTurnKey = null; pendingTurnSignature = null; pendingTurnBody = null
         pendingConversationKey = null; pendingConversationSignature = null
         mutable.value = mutable.value.copy(
             mode = mode, preview = null, answer = null, statusMessage = null, error = null,
@@ -138,7 +168,7 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
     }
     fun setPrompt(prompt: String) {
         val normalized = prompt.take(4000)
-        if (normalized != mutable.value.prompt) { pendingTurnKey = null; pendingTurnSignature = null }
+        if (normalized != mutable.value.prompt) { pendingTurnKey = null; pendingTurnSignature = null; pendingTurnBody = null }
         mutable.value = mutable.value.copy(prompt = normalized)
     }
     fun setHistory(enabled: Boolean) {
@@ -152,7 +182,7 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
     fun setIncludeHistory(enabled: Boolean) { mutable.value = mutable.value.copy(includePriorMessages = enabled) }
     fun startNewConversation() {
         if (mutable.value.sending) return
-        pendingTurnKey = null; pendingTurnSignature = null
+        pendingTurnKey = null; pendingTurnSignature = null; pendingTurnBody = null
         pendingConversationKey = null; pendingConversationSignature = null
         mutable.value = mutable.value.copy(
             savedConversationId = null,
@@ -289,14 +319,10 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
         if (state.mode != "GENERAL" && state.preview == null) { mutable.value = state.copy(error = strings.get(R.string.ui_ai_preview_required)); return@launch }
         mutable.value = state.copy(sending = true, error = null, answer = null, statusMessage = null)
         try {
-            var conversationId = state.savedConversationId
-            var version = state.savedConversationVersion
-            val existingConversationId = conversationId
-            if (state.useSavedHistory && existingConversationId != null && version == null) {
-                version = request(auth.authorizedRequest { api.conversation(existingConversationId) }).data.int("version")
-                    ?: error(strings.get(R.string.ui_ai_history_sync_error))
-            }
-            if (state.useSavedHistory && conversationId == null) {
+            var conversationId = if (state.useSavedHistory) state.savedConversationId else null
+            var version = if (state.useSavedHistory) state.savedConversationVersion else null
+            val createdThisCall = state.useSavedHistory && conversationId == null
+            if (createdThisCall) {
                 val historyPolicy = options.obj("policies")?.obj("history")?.str("version") ?: ""
                 val signature = "${state.mode}:$historyPolicy:$providerVersion"
                 if (pendingConversationSignature != signature) { pendingConversationSignature = signature; pendingConversationKey = UUID.randomUUID().toString() }
@@ -305,6 +331,10 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
                 pendingConversationKey = null; pendingConversationSignature = null
                 mutable.value = mutable.value.copy(savedConversationId = conversationId, savedConversationVersion = version)
             }
+            if (!createdThisCall && conversationId != null && (version == null || pendingTurnKey == null)) {
+                version = request(auth.authorizedRequest { api.conversation(conversationId!!) }).data.int("version")
+                    ?: error(strings.get(R.string.ui_ai_history_sync_error))
+            }
             val body = buildJsonObject {
                 put("mode", state.mode); put("prompt", state.prompt.trim()); put("providerPolicyVersion", providerVersion)
                 put("saveHistory", state.useSavedHistory); put("conversationId", conversationId?.let(::JsonPrimitive) ?: JsonNull)
@@ -312,8 +342,18 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
                 if (state.mode != "GENERAL") { put("context", state.preview?.get("context") ?: JsonNull); put("previewToken", state.preview?.str("previewToken") ?: "") }
             }
             val turnSignature = listOf(state.mode, state.prompt.trim(), state.preview?.str("previewToken").orEmpty(), state.useSavedHistory.toString(), conversationId.orEmpty()).joinToString("|")
-            if (pendingTurnSignature != turnSignature) { pendingTurnSignature = turnSignature; pendingTurnKey = UUID.randomUUID().toString() }
-            val started = request(auth.authorizedRequest { api.sendAiTurn(pendingTurnKey!!, body) }).data
+            if (pendingTurnSignature != turnSignature || pendingTurnKey == null || pendingTurnBody == null) {
+                pendingTurnSignature = turnSignature; pendingTurnKey = UUID.randomUUID().toString(); pendingTurnBody = body
+            }
+            // An uncertain network result must replay the exact original payload.
+            val started = try {
+                request(auth.authorizedRequest { api.sendAiTurn(pendingTurnKey!!, pendingTurnBody!!) }).data
+            } catch (failure: ApiFailure) {
+                val pendingId = (failure.details as? JsonObject)?.str("turnId")
+                if (failure.code == "AI_REQUEST_IN_PROGRESS" && pendingId != null) {
+                    request(auth.authorizedRequest { api.aiTurn(pendingId) }).data
+                } else throw failure
+            }
             val id = started.str("turnId") ?: error(strings.get(R.string.ui_ai_turn_missing))
             var turn = started
             var terminal = turn.str("status") in setOf("SUCCEEDED", "FAILED", "CANCELLED")
@@ -323,7 +363,7 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
                 turn = request(auth.authorizedRequest { api.aiTurn(id) }).data
                 terminal = turn.str("status") in setOf("SUCCEEDED", "FAILED", "CANCELLED")
             }
-            if (terminal) { pendingTurnKey = null; pendingTurnSignature = null }
+            if (terminal) { pendingTurnKey = null; pendingTurnSignature = null; pendingTurnBody = null }
             val completedAnswer = turn.str("answer")
             val appendedMessages = if (terminal && !completedAnswer.isNullOrBlank()) {
                 mutable.value.threadMessages + listOf(
@@ -353,17 +393,29 @@ class AiAssistantViewModel(private val api: PhaseApi, private val auth: AuthRepo
                         ?: error(strings.get(R.string.ui_ai_history_sync_error))
                     mutable.value = mutable.value.copy(savedConversationVersion = confirmed)
                 } catch (failure: Exception) {
-                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    if (failure is CancellationException) throw failure
                     // Keep the completed answer; the next send refreshes the unknown revision first.
                     mutable.value = mutable.value.copy(error = strings.get(R.string.ui_ai_history_sync_error))
                 } finally {
                     mutable.value = mutable.value.copy(sending = false)
                 }
             }
+        } catch (failure: CancellationException) {
+            throw failure
         } catch (failure: Throwable) {
-            if (failure is kotlinx.coroutines.CancellationException) throw failure
-            mutable.value = mutable.value.copy(sending = false,
-                error = failureMessage(failure, R.string.ui_ai_send_error))
+            // Clear only definitive server outcomes. No automatic paid retry.
+            if (failure is ApiFailure && failure.code in setOf(
+                    "AI_PROVIDER_UNAVAILABLE", "AI_PROVIDER_TIMEOUT", "AI_OUTPUT_REJECTED",
+                    "AI_TURN_FAILED", "AI_TURN_CANCELLED", "AI_EPHEMERAL_RESULT_UNAVAILABLE",
+                    "RESOURCE_VERSION_CONFLICT",
+                )
+            ) {
+                pendingTurnKey = null; pendingTurnSignature = null; pendingTurnBody = null
+            }
+            mutable.value = mutable.value.copy(
+                sending = false,
+                error = failureMessage(failure, R.string.ui_ai_send_error),
+            )
         }
     }
 
@@ -1062,7 +1114,7 @@ private suspend fun <T> request(response: Response<ApiDataEnvelope<T>>): ApiData
         json = Json { ignoreUnknownKeys = true },
         retryAfterHeader = response.headers()["Retry-After"],
     )
-    return response.body() ?: throw com.healthtrackai.app.core.network.contract.ApiFailure("SERVER_RESPONSE_INVALID")
+    return response.body() ?: throw ApiFailure("SERVER_RESPONSE_INVALID")
 }
 private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
 private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull

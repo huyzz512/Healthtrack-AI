@@ -2,6 +2,7 @@
 
 | ID | Decision | Status | Source |
 |---|---|---|---|
+| D-042 | Raise configured AI project daily ceiling to USD 2, retain USD 10/month, repair diagnosed AI client retry/version handling under existing contract, verify real responses and reinstall on connected phone | APPROVED by explicit user instruction; no reservation purge, automatic paid retry or contract change | User: “không, hãy nâng lên giới hạn 2 đô/ngày. và tôi muốn trợ lý ai của tôi phải sử dụng được trong đêm này”, 2026-12-08; [evidence](../development/ai-night-recovery-2026-12-08.md) |
 | D-041 | Implement Backend Phase 11 items 1–6: same-major security patches (DR-004), verify existing security/worker contracts, synthetic performance/recovery, staging preparation and full handoff | Backend scope authorized; no new API/schema/provider, Android implementation or production rollout; staging preparation only as explicitly selected | User: “ok, vậy thì triển khai tập trung xử lý theo thứ tự từ 1-6 đi”; later “Chưa có — chuẩn bị cấu hình và hướng dẫn trước”, 2026-12-07 |
 | D-001 | One monorepo for Android, Backend, infrastructure, and documentation | Approved | Foundation Governance v1.0 |
 | D-002 | Backend is a modular monolith | Approved | Foundation Governance v1.0 / ADR-001 |
