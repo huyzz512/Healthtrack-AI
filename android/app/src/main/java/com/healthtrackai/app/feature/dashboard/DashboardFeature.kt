@@ -126,6 +126,9 @@ import com.healthtrackai.app.feature.reminders.RemindersUiEvent
 import com.healthtrackai.app.feature.reminders.RemindersUiState
 import com.healthtrackai.app.feature.reminders.TodayRoute
 import com.healthtrackai.app.feature.reminders.remindersViewModel
+import com.healthtrackai.app.feature.vitals.VitalSignDto
+import com.healthtrackai.app.feature.vitals.VitalSignsQuery
+import com.healthtrackai.app.feature.vitals.VitalSignsRepository
 import com.healthtrackai.app.feature.vitals.VitalsRoute
 import com.healthtrackai.app.ui.screens.insights.InsightsScreen
 import com.healthtrackai.app.ui.screens.detail.HealthDetailScreen
@@ -189,6 +192,7 @@ data class DashboardUiState(
     val accountId: String? = null,
     val isAuthenticated: Boolean? = null,
     val latestBodyMetric: BodyMetricDto? = null,
+    val latestVitalSign: VitalSignDto? = null,
     val isLoadingBodyMetric: Boolean = false,
     val isSavingBodyMetric: Boolean = false,
     val bodyMetricError: String? = null,
@@ -240,6 +244,7 @@ class DashboardViewModel(
     private val serverTimeProvider: ServerTimeProvider,
     private val overviewRepository: DashboardOverviewRepository,
     private val healthContext: HealthDataContext? = null,
+    private val vitalSignsRepository: VitalSignsRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -250,6 +255,7 @@ class DashboardViewModel(
     private var moodRequestSequence = 0
     private var bodyRequestSequence = 0
     private var bodyMutationSequence = 0
+    private var vitalRequestSequence = 0
     private var bodyAccountId: String? = null
     private var accountRequestSequence = 0
     private var overviewAccountId: String? = null
@@ -272,7 +278,7 @@ class DashboardViewModel(
             authSessionEventBus.events.collect { event ->
                 when (event) {
                     AuthSessionEvent.NeedsSignIn, AuthSessionEvent.SignedOut -> {
-                        bodyRequestSequence++; bodyMutationSequence++; bodyAccountId = null
+                        bodyRequestSequence++; bodyMutationSequence++; vitalRequestSequence++; bodyAccountId = null
                         accountRequestSequence++
                         resetOverview(signedOut = true)
                         _uiState.value = _uiState.value.copy(
@@ -280,6 +286,7 @@ class DashboardViewModel(
                             accountId = null,
                             isAuthenticated = false,
                             latestBodyMetric = null,
+                            latestVitalSign = null,
                             isLoadingBodyMetric = false,
                             isSavingBodyMetric = false,
                             bodyMetricError = null,
@@ -303,6 +310,7 @@ class DashboardViewModel(
                         _uiState.value = _uiState.value.copy(isAuthenticated = true, accountId = null)
                         refreshAccount()
                         refreshBodyMetric()
+                        refreshLatestVital()
                         refreshHealthProfile()
                         refreshNutrition()
                         refreshMood()
@@ -314,6 +322,7 @@ class DashboardViewModel(
         refreshBackend()
         refreshAccount()
         refreshBodyMetric()
+        refreshLatestVital()
         refreshHealthProfile()
         refreshNutrition()
         refreshMood()
@@ -327,10 +336,11 @@ class DashboardViewModel(
             DashboardUiEvent.CloseQuickAdd -> _uiState.value = _uiState.value.copy(isQuickAddOpen = false)
             DashboardUiEvent.Retry -> {
                 _uiState.value = _uiState.value.copy(backendStatus = BackendStatus.CHECKING)
-                effectChannel.trySend(DashboardUiEffect.ShowMessage("Đang kiểm tra lại kết nối máy chủ."))
+                effectChannel.trySend(DashboardUiEffect.ShowMessage("Đang kiểm tra lại kết nối mạng."))
                 refreshBackend()
                 refreshAccount()
                 refreshBodyMetric()
+                refreshLatestVital()
                 refreshHealthProfile()
                 refreshNutrition()
                 refreshMood()
@@ -345,6 +355,7 @@ class DashboardViewModel(
             DashboardUiEvent.RefreshMood -> refreshMood()
             DashboardUiEvent.RefreshOverview -> {
                 refreshBackend()
+                refreshLatestVital()
                 if (overviewAccountId == null && _uiState.value.activityOverview.status == OverviewSummaryStatus.UNAVAILABLE) refreshAccount()
                 else refreshOverview()
             }
@@ -519,6 +530,24 @@ class DashboardViewModel(
                 )
             }
 
+        }
+    }
+
+    private fun refreshLatestVital() {
+        val repo = vitalSignsRepository ?: return
+        val sequence = ++vitalRequestSequence
+        viewModelScope.launch {
+            try {
+                val page = repo.list(VitalSignsQuery(page = 1, pageSize = 5))
+                if (sequence == vitalRequestSequence) {
+                    val latest = page.data.firstOrNull { it.heartRateBpm != null } ?: page.data.firstOrNull()
+                    _uiState.value = _uiState.value.copy(latestVitalSign = latest)
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Keep previously confirmed vital if temporarily unavailable.
+            }
         }
     }
 
@@ -699,6 +728,7 @@ private fun dashboardViewModel(): DashboardViewModel {
     val serverTimeProvider = entryPoint.serverTimeProvider()
     val overviewRepository = remember(entryPoint) { ApiDashboardOverviewRepository(entryPoint.phaseApi(), authRepository) }
     val healthContext = entryPoint.healthDataContext()
+    val vitalSignsRepository = entryPoint.vitalSignsRepository()
     val factory = remember(
         api,
         bodyMetricsRepository,
@@ -710,6 +740,7 @@ private fun dashboardViewModel(): DashboardViewModel {
         serverTimeProvider,
         overviewRepository,
         healthContext,
+        vitalSignsRepository,
     ) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -725,6 +756,7 @@ private fun dashboardViewModel(): DashboardViewModel {
                     serverTimeProvider,
                     overviewRepository,
                     healthContext,
+                    vitalSignsRepository,
                 ) as T
         }
     }
@@ -852,13 +884,19 @@ private fun DashboardAccountContent(
             tabsNavController.navigate("detail/smart-alerts/$smartAlertId") { launchSingleTop = true }
         }
     }
+    val isDetailRoute = currentRoute.startsWith("detail/") || currentRoute == "health-guide"
+    val showAiBubbleOverlay = (!isDetailRoute && state.isAuthenticated != false) || assistantPresentation != AiAssistantPresentation.BUBBLE
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = { AiAssistantBubble(assistantPresentation, vm = assistantVm) { assistantPresentation = it } },
-        floatingActionButtonPosition = if (currentRoute.startsWith("detail/")) FabPosition.Start else FabPosition.End,
+        floatingActionButton = {
+            if (showAiBubbleOverlay) {
+                AiAssistantBubble(assistantPresentation, vm = assistantVm) { assistantPresentation = it }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.End,
         bottomBar = {
-            if (!currentRoute.startsWith("detail/")) NavigationBar(
+            if (!isDetailRoute) NavigationBar(
                 modifier = Modifier.drawBehind {
                     drawLine(
                         color = navigationDividerColor,
@@ -888,13 +926,19 @@ private fun DashboardAccountContent(
                             ) {
                                 Icon(
                                     dashboardTabIcon(tab, selected),
-                                    contentDescription = if (fontScale >= 1.5f) tab.title else null,
+                                    contentDescription = tab.title,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
                         },
-                        label = if (fontScale >= 1.5f) null else {
-                            { Text(tab.title, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        label = {
+                            Text(
+                                text = tab.title,
+                                fontSize = if (fontScale >= 1.5f) 8.5.sp else 11.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color.Transparent,
@@ -912,26 +956,29 @@ private fun DashboardAccountContent(
             if (state.isAuthenticated == false) {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
                         MaterialTheme.colorScheme.outlineVariant,
                     ),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Đăng nhập để đồng bộ", fontWeight = FontWeight.SemiBold)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Đăng nhập để đồng bộ dữ liệu sức khỏe", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Đăng nhập để xem và cập nhật dữ liệu sức khỏe của bạn.",
+                                "Xem lại lịch sử đo, nhắc nhở và báo cáo cá nhân trên mọi thiết bị.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Button(onClick = { onNavigateRoot(RootNavigationDestination.AUTH) }) {
+                        Button(
+                            onClick = { onNavigateRoot(RootNavigationDestination.AUTH) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text("Đăng nhập")
                         }
                     }

@@ -145,8 +145,21 @@ export class MedicalRecordsApplicationService {
   }
   async remove(principal: Principal, id: string): Promise<void> {
     const documentId = uuid(id);
-    if (!await database(() => this.auth.runAuthorized(principal, scope => this.records.softDelete(scope, principal.userId, documentId))))
+    const deleted = await database(() => this.auth.runAuthorized(principal, async (scope) => {
+      const existing = await this.records.get(scope, principal.userId, documentId, true);
+      if (!existing) return null;
+      const ok = await this.records.softDelete(scope, principal.userId, documentId);
+      return ok ? existing : null;
+    }));
+    if (!deleted)
       throw resourceError(404, 'RESOURCE_NOT_FOUND');
+    if (deleted.storageKey) {
+      try {
+        await this.storageCall(() => this.storage.deletePrivateObject(deleted.storageKey));
+      } catch {
+        // Document metadata is already soft-deleted and inaccessible; avoid failing client deletion on transient object-store errors.
+      }
+    }
   }
   async content(principal: Principal, id: string) {
     const documentId = uuid(id);

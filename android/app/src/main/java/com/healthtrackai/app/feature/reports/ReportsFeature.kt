@@ -49,7 +49,10 @@ import com.healthtrackai.app.feature.medicalrecords.MedicalRecordsCache
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 data class ReportsUiState(
@@ -69,25 +72,39 @@ class ReportsViewModel(private val api: PhaseApi, private val auth: AuthReposito
     private val retryAttempts = mutableMapOf<String, Pair<Int, String>>()
     private var pendingAccount: String? = null
     init { loadOptions(); refresh() }
-    fun change(selection: AnalyticsSelection) { if (!mutable.value.saving) mutable.value = mutable.value.copy(selection = selection, error = null) }
+    fun change(selection: AnalyticsSelection) { if (!mutable.value.saving) mutable.update { it.copy(selection = selection, error = null) } }
     fun loadOptions() = viewModelScope.launch {
         try {
-            mutable.value = mutable.value.copy(options = analytics.options())
-            mutable.value = mutable.value.copy(goals = analytics.goals())
+            val opts = analytics.options()
+            mutable.update { it.copy(options = opts) }
+            val goals = analytics.goals()
+            mutable.update { it.copy(goals = goals) }
         }
-        catch (failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải được lựa chọn báo cáo.")) }
+        catch (failure: CancellationException) { throw failure }
+        catch (failure: Exception) { mutable.update { it.copy(error = failure.analyticsMessage("Không tải được lựa chọn báo cáo.")) } }
     }
     fun refresh(more: Boolean = false) = viewModelScope.launch {
         if (more && (mutable.value.loading || !mutable.value.hasMore)) return@launch
         val page = if (more) mutable.value.page + 1 else 1
-        mutable.value = mutable.value.copy(loading = true, error = null)
+        mutable.update { it.copy(loading = true, error = null) }
         try {
             val response = auth.authorizedRequest { api.reports(page = page) }
             if (!response.isSuccessful) throw response.analyticsFailure()
             val body = response.body() ?: error("Phản hồi máy chủ không hợp lệ.")
-            mutable.value = mutable.value.copy(loading = false, reports = ((if (more) mutable.value.reports else emptyList()) + body.data).distinctBy { it.text("id") },
-                page = page, hasMore = page.toLong() * body.meta.pageSize < body.meta.total)
-        } catch (failure: Exception) { mutable.value = mutable.value.copy(loading = false, error = failure.analyticsMessage("Không tải được báo cáo.")) }
+            mutable.update { current ->
+                current.copy(
+                    loading = false,
+                    reports = ((if (more) current.reports else emptyList()) + body.data).distinctBy { it.text("id") },
+                    page = page,
+                    hasMore = page.toLong() * body.meta.pageSize < body.meta.total,
+                )
+            }
+        } catch (failure: CancellationException) {
+            mutable.update { it.copy(loading = false) }
+            throw failure
+        } catch (failure: Exception) {
+            mutable.update { it.copy(loading = false, error = failure.analyticsMessage("Không tải được báo cáo.")) }
+        }
     }
     fun create() {
         if (mutable.value.saving) return
@@ -112,10 +129,18 @@ class ReportsViewModel(private val api: PhaseApi, private val auth: AuthReposito
         }
     }
     private fun mutate(block: suspend () -> String): Job {
-        mutable.value = mutable.value.copy(saving = true, error = null, message = null)
+        mutable.update { it.copy(saving = true, error = null, message = null) }
         return viewModelScope.launch {
-            try { val message = block(); mutable.value = mutable.value.copy(saving = false, message = message); refresh() }
-            catch (failure: Exception) { mutable.value = mutable.value.copy(saving = false, error = failure.analyticsMessage("Không tạo được báo cáo.")) }
+            try {
+                val message = block()
+                mutable.update { it.copy(saving = false, message = message) }
+                refresh()
+            } catch (failure: CancellationException) {
+                mutable.update { it.copy(saving = false) }
+                throw failure
+            } catch (failure: Exception) {
+                mutable.update { it.copy(saving = false, error = failure.analyticsMessage("Không tạo được báo cáo.")) }
+            }
         }
     }
     suspend fun poll(): Boolean {
@@ -127,13 +152,18 @@ class ReportsViewModel(private val api: PhaseApi, private val auth: AuthReposito
                 val id = requireNotNull(report.text("id"))
                 id to auth.authorizedRequest { api.report(id) }.analyticsData()
             }
-            mutable.value = mutable.value.copy(reports = mutable.value.reports.map { updates[it.text("id")] ?: it })
+            mutable.update { current -> current.copy(reports = current.reports.map { updates[it.text("id")] ?: it }) }
             return true
-        } catch (failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không cập nhật được trạng thái báo cáo. Hãy tải lại.")); return false }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            mutable.update { it.copy(error = failure.analyticsMessage("Không cập nhật được trạng thái báo cáo. Hãy tải lại.")) }
+            return false
+        }
     }
     suspend fun download(id: String): CachedMedicalFile {
         check(!mutable.value.downloading) { "Đang tải một báo cáo khác." }
-        mutable.value = mutable.value.copy(downloading = true, error = null)
+        mutable.update { it.copy(downloading = true, error = null) }
         try {
             val account = auth.currentAccountId() ?: error("Hãy đăng nhập lại.")
             val response = auth.authorizedRequest { api.reportContent(id) }
@@ -142,7 +172,7 @@ class ReportsViewModel(private val api: PhaseApi, private val auth: AuthReposito
             val cached = withContext(Dispatchers.IO) {
                 body.use {
                     val contentType = it.contentType()?.toString()?.substringBefore(';')
-                    require(contentType == "application/pdf") { "Máy chủ trả về tệp báo cáo không phải PDF. Hãy tải lại sau." }
+                    require(contentType == "application/pdf") { "Tệp báo cáo không đúng định dạng PDF. Hãy tải lại sau." }
                     cache.cacheDownload(id, it.byteStream(), contentType, it.contentLength())
                 }
             }
@@ -150,15 +180,15 @@ class ReportsViewModel(private val api: PhaseApi, private val auth: AuthReposito
             pendingSave = cached
             pendingAccount = account
             return cached
-        } finally { mutable.value = mutable.value.copy(downloading = false) }
+        } finally { mutable.update { it.copy(downloading = false) } }
     }
-    fun downloadError(failure: Exception) { mutable.value = mutable.value.copy(error = failure.analyticsMessage("Không tải hoặc lưu được PDF.")) }
+    fun downloadError(failure: Exception) { mutable.update { it.copy(error = failure.analyticsMessage("Không tải hoặc lưu được PDF.")) } }
     suspend fun fileForSave(): CachedMedicalFile {
         check(pendingAccount != null && pendingAccount == auth.currentAccountId()) { "Tài khoản đã thay đổi. Hãy tải lại báo cáo." }
         return pendingSave ?: error("Hãy tải lại báo cáo để lưu tệp.")
     }
     fun clearPendingSave() { pendingSave = null; pendingAccount = null }
-    fun saved() { mutable.value = mutable.value.copy(message = "Đã lưu PDF vào vị trí bạn chọn.") }
+    fun saved() { mutable.update { it.copy(message = "Đã lưu PDF vào vị trí bạn chọn.") } }
 }
 
 @Composable
@@ -266,7 +296,15 @@ private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh:
                         Text(analyticsLabel(status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         ReportStatusStepper(status = status)
                     }
-                    Text(if (query != null) "${query.text("startDate").orEmpty()} – ${query.text("endDate").orEmpty()} · ${query.text("timezone").orEmpty()}" else stringResource(R.string.report_query_missing))
+                    val dateRangeText = if (query != null) {
+                        val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                        val start = runCatching { LocalDate.parse(query.text("startDate")).format(fmt) }.getOrDefault(query.text("startDate").orEmpty())
+                        val end = runCatching { LocalDate.parse(query.text("endDate")).format(fmt) }.getOrDefault(query.text("endDate").orEmpty())
+                        "$start – $end"
+                    } else {
+                        stringResource(R.string.report_query_missing)
+                    }
+                    Text(dateRangeText, style = MaterialTheme.typography.bodyMedium)
                     val sections = (query?.get("sections") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                     Text(sections.map { analyticsLabel(it) }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     report.text("errorCode")?.let { Text(com.healthtrackai.app.core.network.contract.apiFailureMessage(it), color = MaterialTheme.colorScheme.error) }

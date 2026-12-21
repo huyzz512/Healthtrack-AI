@@ -1,10 +1,10 @@
-import { Body, Controller, Get, HttpCode, Inject, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiErrorEnvelopeDto } from '../health/health.dto.js';
 import { AuthApplicationService } from './auth.service.js';
 import { AccessGuard, AuthThrottleGuard } from './auth.guard.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
-import { ChallengeEnvelopeDto, ChallengeIdDto, ContactVerificationRequestDto, IdentityDto, LoginDto, LogoutDto, MeEnvelopeDto, RefreshDto, RegisterDto, RegistrationEnvelopeDto, ResetPasswordDto, SessionEnvelopeDto, UpdateMeDto, VerificationEnvelopeDto, VerifyOtpDto } from './auth.dto.js';
+import { ChallengeEnvelopeDto, ChallengeIdDto, ContactVerificationRequestDto, DeleteMeDto, IdentityDto, LoginDto, LogoutDto, MeEnvelopeDto, RefreshDto, RegisterDto, RegistrationEnvelopeDto, ResetPasswordDto, SessionEnvelopeDto, UpdateMeDto, VerificationEnvelopeDto, VerifyOtpDto } from './auth.dto.js';
 
 @ApiTags('auth')
 @ApiResponse({ status: 400, type: ApiErrorEnvelopeDto })
@@ -72,4 +72,8 @@ export class UsersController {
   me(@Req() request: AuthenticatedRequest) { return this.auth.getMe(request.principal); }
   @Patch('me') @ApiBody({ type: UpdateMeDto }) @ApiOkResponse({ type: MeEnvelopeDto })
   updateMe(@Req() request: AuthenticatedRequest, @Body() body: UpdateMeDto) { return this.auth.updateMe(request.principal, body.fullName); }
+  @Get('me/export')
+  exportMe(@Req() request: AuthenticatedRequest) { return this.auth.exportMe(request.principal); }
+  @Delete('me') @ApiBody({ type: DeleteMeDto }) @HttpCode(204) @ApiNoContentResponse()
+  deleteMe(@Req() request: AuthenticatedRequest, @Body() body: DeleteMeDto) { return this.auth.deleteMe(request.principal, body.password); }
 }

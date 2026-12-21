@@ -58,7 +58,7 @@
     <string name="smart_alerts_delete">Xóa</string>
     <string name="smart_alerts_enabled">Đang theo dõi</string>
     <string name="smart_alerts_disabled">Đã tắt</string>
-    <string name="smart_alerts_notification_system">Quyền thông báo Android</string>
+    <string name="smart_alerts_notification_system">Thông báo trên điện thoại</string>
     <string name="smart_alerts_permission_granted">Đã cấp quyền thông báo trên thiết bị.</string>
     <string name="smart_alerts_permission_denied">Chưa cấp quyền thông báo. Quy tắc vẫn lưu trên máy chủ nhưng thiết bị không thể hiện thông báo.</string>
     <string name="smart_alerts_grant_permission">Cho phép thông báo</string>
@@ -392,7 +392,7 @@
     <string name="ui_auth_verify">Xác minh tài khoản</string>
     <string name="ui_auth_register">Tạo tài khoản</string>
     <string name="ui_auth_show_password">Hiện</string>
-    <string name="ui_auth_api_description">Kết nối trực tiếp với API HealthTrack AI.</string>
+    <string name="ui_auth_api_description">Dữ liệu sức khỏe của bạn được bảo mật theo tài khoản cá nhân.</string>
     <string name="ui_auth_back_to_login">Quay lại đăng nhập</string>
     <string name="ui_auth_register_action">Đăng ký</string>
     <string name="ui_auth_register_prompt">Bạn chưa có tài khoản? </string>
@@ -481,8 +481,8 @@
     <string name="polish_more_workouts">Tải thêm buổi tập</string>
     <string name="polish_source_history">Lịch sử theo nguồn</string>
     <string name="polish_more_history">Tải thêm lịch sử</string>
-    <string name="polish_recommendations_title">Gợi ý vận động · dữ liệu mẫu</string>
-    <string name="polish_recommendation_add">Tạo gợi ý mẫu</string>
+    <string name="polish_recommendations_title">Gợi ý bài tập phù hợp</string>
+    <string name="polish_recommendation_add">Tạo gợi ý bài tập</string>
     <string name="polish_recommendations_empty">Chưa có gợi ý vận động</string>
     <string name="polish_recommendations_hint">Tạo gợi ý tham khảo theo lựa chọn của bạn.</string>
     <string name="polish_recommendation_disclaimer">Gợi ý tham khảo, không thay thế tư vấn y tế.</string>

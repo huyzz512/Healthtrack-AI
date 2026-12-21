@@ -17,7 +17,7 @@ import { MODES, PURPOSES, MODEL, DISCLAIMER, fail, answerText } from './ai.polic
 import { object, uuid, integer, pagination, selection, providerPolicy, turnInput, turnDigestInput } from './ai.input.js';
 import { insightInput, validateInsightNumbers } from './ai.insights.js';
 import { MEAL_PHOTO_POLICY, MEAL_PHOTO_DISCLOSURE, mealDraft } from './ai.meal-photo.js';
-import { quota, reserve, releaseUndispatched } from './ai.budget.js';
+import { quota, reserve, releaseUndispatched, settle } from './ai.budget.js';
 const missing = (): never => fail(404, 'RESOURCE_NOT_FOUND');
 const aad = (message: MessageRow) => ({
   owner: message.userId,
@@ -646,7 +646,14 @@ export class AiApplicationService {
         row.model = result.model;
         row.inputTokens = result.usage?.inputTokens ?? null;
         row.outputTokens = result.usage?.outputTokens ?? null;
-        // Keep conservative real-call reservation until all billing categories can be reconciled.
+        await settle(
+          records,
+          row,
+          result.usage,
+          now,
+          this.config.get<number>('AI_INPUT_USD_PER_1M') ?? 2.0,
+          this.config.get<number>('AI_OUTPUT_USD_PER_1M') ?? 8.0,
+        );
         if (!await records.changeTurn(row, old))
           return fail(409, 'AI_TURN_FAILED');
         return this.turnView(row, answer);

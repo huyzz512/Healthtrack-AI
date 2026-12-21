@@ -26,7 +26,7 @@ object HealthPalette {
     private val warningContainerLight = Color(0xFFFFF7ED)
     private val warningDark = Color(0xFFF59E0B)
     private val warningContainerDark = Color(0xFF422006)
-    private val primaryDark = Color(0xFF2DD4BF)
+    private val primaryDark = Color(0xFF26A69A)
     private val primaryLight = Color(0xFF0F766E)
     private val primaryContainerLight = Color(0xFFCCFBF1)
     private val primaryContainerDark = Color(0xFF134E4A)

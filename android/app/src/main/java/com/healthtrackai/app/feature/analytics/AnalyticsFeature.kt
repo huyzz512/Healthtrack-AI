@@ -163,6 +163,10 @@ private fun AnalyticsResultPanel(
         }
         state.result?.let { result ->
             Text("${formatHealthDate(result.text("startDate")) ?: "—"} – ${formatHealthDate(result.text("endDate")) ?: "—"} · ${result.text("timezone").orEmpty()}", style = MaterialTheme.typography.labelLarge)
+            val insights = remember(result) { computeAnalyticsInsights(result) }
+            if (insights.isNotEmpty()) {
+                CorrelationInsightsCard(insights = insights)
+            }
             result.objects("sections").forEach { section ->
                 Card {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

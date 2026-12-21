@@ -1,7 +1,13 @@
 package com.healthtrackai.app.feature.account
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 import androidx.compose.material.icons.rounded.Refresh
 
@@ -80,7 +86,10 @@ data class AccountUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSigningOut: Boolean = false,
+    val isExporting: Boolean = false,
+    val isDeletingAccount: Boolean = false,
     val errorMessage: String? = null,
+    val statusMessage: String? = null,
     val verification: ContactVerificationState = ContactVerificationState(),
 )
 
@@ -90,6 +99,8 @@ sealed interface AccountUiEvent {
     data class SaveFullName(val fullName: String) : AccountUiEvent
     data object SignOut : AccountUiEvent
     data object SignOutAll : AccountUiEvent
+    data object ExportData : AccountUiEvent
+    data class DeleteAccount(val password: String) : AccountUiEvent
     data object RequestVerification : AccountUiEvent
     data object ResendVerification : AccountUiEvent
     data object ConfirmVerification : AccountUiEvent
@@ -99,6 +110,7 @@ sealed interface AccountUiEvent {
 
 sealed interface AccountUiEffect {
     data class SignedOut(val message: String?) : AccountUiEffect
+    data class ExportReady(val suggestedName: String, val jsonContent: String) : AccountUiEffect
 }
 
 class AccountViewModel(
@@ -122,6 +134,8 @@ class AccountViewModel(
             is AccountUiEvent.SaveFullName -> saveFullName(event.fullName)
             AccountUiEvent.SignOut -> signOut(allDevices = false)
             AccountUiEvent.SignOutAll -> signOut(allDevices = true)
+            AccountUiEvent.ExportData -> exportData()
+            is AccountUiEvent.DeleteAccount -> deleteAccount(event.password)
             AccountUiEvent.RequestVerification -> verifyContact(requestNew = true)
             AccountUiEvent.ResendVerification -> verifyContact(requestNew = false)
             AccountUiEvent.ConfirmVerification -> confirmContact()
@@ -183,6 +197,45 @@ class AccountViewModel(
                     _uiState.value = AccountUiState()
                     effectChannel.send(AccountUiEffect.SignedOut(failure.message))
                 }
+            }
+        }
+    }
+
+    private fun exportData() {
+        if (_uiState.value.isExporting || _uiState.value.isSigningOut || _uiState.value.isDeletingAccount) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isExporting = true, errorMessage = null, statusMessage = null)
+            try {
+                val payload: JsonObject = repository.exportPersonalData()
+                val prettyJson = Json { prettyPrint = true }.encodeToString(payload)
+                val date = java.time.LocalDate.now().toString()
+                _uiState.value = _uiState.value.copy(isExporting = false, statusMessage = "Đã chuẩn bị tệp dữ liệu cá nhân. Chọn thư mục để lưu.")
+                effectChannel.send(AccountUiEffect.ExportReady("healthtrack-data-$date.json", prettyJson))
+            } catch (failure: AuthFailure) {
+                _uiState.value = _uiState.value.copy(isExporting = false, errorMessage = failure.message ?: "Không xuất được dữ liệu cá nhân.")
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isExporting = false, errorMessage = "Không xuất được dữ liệu cá nhân.")
+            }
+        }
+    }
+
+    private fun deleteAccount(password: String) {
+        if (_uiState.value.isDeletingAccount || _uiState.value.isSigningOut) return
+        if (password.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Vui lòng nhập mật khẩu hiện tại để xác nhận xóa tài khoản.")
+            return
+        }
+        cancelVerification()
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isDeletingAccount = true, errorMessage = null, statusMessage = null)
+            try {
+                repository.deleteAccount(password)
+                _uiState.value = AccountUiState()
+                effectChannel.send(AccountUiEffect.SignedOut("Tài khoản đã được xóa vĩnh viễn và toàn bộ phiên đăng nhập đã bị thu hồi."))
+            } catch (failure: AuthFailure) {
+                _uiState.value = _uiState.value.copy(isDeletingAccount = false, errorMessage = failure.message ?: "Không thể xóa tài khoản. Kiểm tra lại mật khẩu.")
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isDeletingAccount = false, errorMessage = "Không thể xóa tài khoản lúc này.")
             }
         }
     }
@@ -290,11 +343,27 @@ fun AccountRoute(
     val accountViewModel: AccountViewModel = viewModel(factory = factory)
     val state by accountViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    val saveExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val content = pendingExportJson
+        pendingExportJson = null
+        if (uri != null && content != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(content.toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+    }
 
     LaunchedEffect(accountViewModel) {
         accountViewModel.effects.collect { effect ->
             when (effect) {
                 is AccountUiEffect.SignedOut -> onSignedOut(effect.message)
+                is AccountUiEffect.ExportReady -> {
+                    pendingExportJson = effect.jsonContent
+                    runCatching { saveExportLauncher.launch(effect.suggestedName) }
+                }
             }
         }
     }
@@ -433,23 +502,57 @@ private fun AccountScreen(
                 }
                 item {
                     var confirmSignOutAll by remember { mutableStateOf(false) }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    var confirmDeleteAccount by remember { mutableStateOf(false) }
+                    var deletePassword by remember { mutableStateOf("") }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.OutlinedButton(
                             onClick = { onEvent(AccountUiEvent.SignOut) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            enabled = !state.isSigningOut,
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                            ),
+                            enabled = !state.isSigningOut && !state.isDeletingAccount,
                         ) {
                             Text(if (state.isSigningOut) stringResource(R.string.ui_account_signing_out) else stringResource(R.string.ui_account_sign_out))
                         }
-                        androidx.compose.material3.OutlinedButton(
+                        TextButton(
                             onClick = { confirmSignOutAll = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            enabled = !state.isSigningOut,
+                            enabled = !state.isSigningOut && !state.isDeletingAccount,
                         ) {
-                            Text("Đăng xuất tất cả thiết bị", color = MaterialTheme.colorScheme.error)
+                            Text("Đăng xuất tất cả thiết bị")
+                        }
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Quyền riêng tư & Dữ liệu cá nhân", fontWeight = FontWeight.Bold, color = Ink)
+                                Text(
+                                    "Bạn có thể tải xuống bản sao dữ liệu sức khỏe của mình hoặc xóa vĩnh viễn tài khoản bất cứ lúc nào.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Muted,
+                                )
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { onEvent(AccountUiEvent.ExportData) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    enabled = !state.isExporting && !state.isSigningOut && !state.isDeletingAccount,
+                                ) {
+                                    Text(if (state.isExporting) "Đang chuẩn bị bản sao…" else "Tải xuống bản sao dữ liệu của tôi")
+                                }
+                                Button(
+                                    onClick = {
+                                        deletePassword = ""
+                                        confirmDeleteAccount = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    enabled = !state.isDeletingAccount && !state.isSigningOut,
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    ),
+                                ) {
+                                    Text(if (state.isDeletingAccount) "Đang xóa tài khoản…" else "Xóa vĩnh viễn tài khoản")
+                                }
+                            }
                         }
                     }
                     if (confirmSignOutAll) {
@@ -472,6 +575,45 @@ private fun AccountScreen(
                             },
                         )
                     }
+                    if (confirmDeleteAccount) {
+                        AlertDialog(
+                            onDismissRequest = { if (!state.isDeletingAccount) confirmDeleteAccount = false },
+                            title = { Text("Xóa vĩnh viễn tài khoản?") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Hành động này sẽ vô hiệu hóa tài khoản, thu hồi mọi phiên đăng nhập và xóa tệp hồ sơ y tế đã tải lên. Không thể hoàn tác.")
+                                    OutlinedTextField(
+                                        value = deletePassword,
+                                        onValueChange = { deletePassword = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Nhập mật khẩu hiện tại") },
+                                        singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        enabled = !state.isDeletingAccount,
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = deletePassword.isNotBlank() && !state.isDeletingAccount,
+                                    onClick = {
+                                        confirmDeleteAccount = false
+                                        onEvent(AccountUiEvent.DeleteAccount(deletePassword))
+                                    },
+                                ) {
+                                    Text("Xác nhận xóa", color = MaterialTheme.colorScheme.error)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(enabled = !state.isDeletingAccount, onClick = { confirmDeleteAccount = false }) {
+                                    Text("Hủy")
+                                }
+                            },
+                        )
+                    }
+                }
+                state.statusMessage?.let { message ->
+                    item { Text(message, color = Teal) }
                 }
                 state.errorMessage?.let { message ->
                     item { Text(message, color = MaterialTheme.colorScheme.error) }
@@ -576,20 +718,13 @@ private fun AccountAvatar(fullName: String) {
 
 @Composable
 private fun AccountValue(label: String, value: String) {
-    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, color = Muted, style = MaterialTheme.typography.bodySmall)
-            Text(value, color = Ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        }
-    } else {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, Modifier.weight(0.4f), color = Muted, fontSize = 13.sp)
-            Text(value, Modifier.weight(0.6f), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End)
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+        Text(
+            value,
+            color = Ink,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

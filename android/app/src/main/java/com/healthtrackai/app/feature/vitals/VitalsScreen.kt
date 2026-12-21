@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +35,12 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -566,6 +574,7 @@ private fun VitalDetailSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VitalEditorDialog(
     draft: VitalSignsDraft,
@@ -579,10 +588,23 @@ private fun VitalEditorDialog(
     onSave: () -> Unit,
     onChooseMeasuredAt: () -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
-        Card(shape = RoundedCornerShape(24.dp)) {
+    ModalBottomSheet(
+        onDismissRequest = onCancel,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
@@ -591,20 +613,56 @@ private fun VitalEditorDialog(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Nhập số đo theo đơn vị chuẩn của API. Không nhập chẩn đoán hoặc ngưỡng cảnh báo.",
+                    "Chỉ cần nhập những chỉ số bạn vừa đo. Ứng dụng hỗ trợ theo dõi, không thay thế chẩn đoán bác sĩ.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = onChooseMeasuredAt, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
-                    Text(formatMeasuredAt(draft.measuredAt), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val voiceVitalsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                    if (result.resultCode == Activity.RESULT_OK) {
+                        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                        if (!spoken.isNullOrBlank()) {
+                            val parsed = parseVoiceVitalsInput(spoken)
+                            if (parsed.hasAnyValue) {
+                                onDraftChange(
+                                    draft.copy(
+                                        systolicMmHg = parsed.systolic ?: draft.systolicMmHg,
+                                        diastolicMmHg = parsed.diastolic ?: draft.diastolicMmHg,
+                                        heartRateBpm = parsed.heartRate ?: draft.heartRateBpm,
+                                        oxygenSaturationPercent = parsed.spo2 ?: draft.oxygenSaturationPercent,
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
-                FieldError(fieldErrors["measuredAt"] ?: errorMessage)
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Đọc chỉ số (vd: Huyết áp 125 trên 80 nhịp tim 74)")
+                        }
+                        runCatching { voiceVitalsLauncher.launch(intent) }
+                    },
+                    enabled = !isSaving,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.Mic, contentDescription = null)
+                    Text("Đọc chỉ số bằng giọng nói", modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(
+                    onClick = onChooseMeasuredAt,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                    Text(formatMeasuredAt(draft.measuredAt), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                }
+                FieldError(fieldErrors["measuredAt"])
                 VitalInput(
                     label = "Nhịp tim",
                     unit = "bpm",
                     value = draft.heartRateBpm,
-                    error = fieldErrors["heartRateBpm"] ?: errorMessage,
+                    error = fieldErrors["heartRateBpm"],
                     keyboardType = KeyboardType.Number,
                     onValueChange = { onDraftChange(draft.copy(heartRateBpm = it)) },
                 )
@@ -613,7 +671,7 @@ private fun VitalEditorDialog(
                         label = "Tâm thu",
                         unit = "mmHg",
                         value = draft.systolicMmHg,
-                        error = fieldErrors["systolicMmHg"] ?: errorMessage,
+                        error = fieldErrors["systolicMmHg"],
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                         onValueChange = { onDraftChange(draft.copy(systolicMmHg = it)) },
@@ -622,7 +680,7 @@ private fun VitalEditorDialog(
                         label = "Tâm trương",
                         unit = "mmHg",
                         value = draft.diastolicMmHg,
-                        error = fieldErrors["diastolicMmHg"] ?: errorMessage,
+                        error = fieldErrors["diastolicMmHg"],
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.weight(1f),
                         onValueChange = { onDraftChange(draft.copy(diastolicMmHg = it)) },
@@ -632,7 +690,7 @@ private fun VitalEditorDialog(
                     label = "Nhiệt độ cơ thể",
                     unit = "°C",
                     value = draft.bodyTemperatureCelsius,
-                    error = fieldErrors["bodyTemperatureCelsius"] ?: errorMessage,
+                    error = fieldErrors["bodyTemperatureCelsius"],
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(bodyTemperatureCelsius = it)) },
                 )
@@ -640,7 +698,7 @@ private fun VitalEditorDialog(
                     label = "Nhịp thở",
                     unit = "lần/phút",
                     value = draft.respiratoryRatePerMin,
-                    error = fieldErrors["respiratoryRatePerMin"] ?: errorMessage,
+                    error = fieldErrors["respiratoryRatePerMin"],
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(respiratoryRatePerMin = it)) },
                 )
@@ -648,13 +706,10 @@ private fun VitalEditorDialog(
                     label = "SpO₂",
                     unit = "%",
                     value = draft.oxygenSaturationPercent,
-                    error = fieldErrors["oxygenSaturationPercent"] ?: errorMessage,
+                    error = fieldErrors["oxygenSaturationPercent"],
                     keyboardType = KeyboardType.Decimal,
                     onValueChange = { onDraftChange(draft.copy(oxygenSaturationPercent = it)) },
                 )
-                if (errorMessage != null) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
                 if (pendingCreate) {
                     Text(
                         "Lần thử tiếp theo sẽ gửi lại đúng thao tác đã tạo.",
@@ -662,9 +717,27 @@ private fun VitalEditorDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onCancel, enabled = !isSaving, modifier = Modifier.weight(1f)) { Text("Hủy") }
-                    Button(onClick = onSave, enabled = !isSaving, modifier = Modifier.weight(1f)) {
+                Spacer(Modifier.height(4.dp))
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (errorMessage != null) {
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        enabled = !isSaving,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text("Hủy") }
+                    Button(
+                        onClick = onSave,
+                        enabled = !isSaving,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
                         if (isSaving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text(if (isEditing) "Lưu thay đổi" else "Lưu số đo")
                     }
@@ -808,13 +881,17 @@ internal fun buildVitalTrendPoints(
 }
 
 private fun formatVitalNumber(value: Double): String =
-    java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+    java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).apply {
+        minimumFractionDigits = 0
+        maximumFractionDigits = 1
+        isGroupingUsed = false
+    }.format(value)
 
 private fun formatMeasuredAt(value: String): String =
     runCatching {
         Instant.parse(value)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale.forLanguageTag("vi-VN")))
+            .format(DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy", Locale.forLanguageTag("vi-VN")))
     }.getOrDefault(value)
 
 private fun showDatePicker(

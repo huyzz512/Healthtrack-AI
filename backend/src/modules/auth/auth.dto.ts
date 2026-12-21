@@ -49,6 +49,11 @@ export class UpdateMeDto {
   @IsString() @MaxLength(160)
   fullName!: string;
 }
+export class DeleteMeDto {
+  @ApiProperty({ type: String, writeOnly: true, maxLength: 128, description: 'Current account password required to confirm permanent deletion.' })
+  @IsString() @IsNotEmpty() @MaxLength(128)
+  password!: string;
+}
 export class ResetPasswordDto {
   @ApiProperty({ type: String, maxLength: 512, description: 'Opaque recovery handle returned by forgot-password, not a registration UUID.' })
   @IsString() @MaxLength(512)

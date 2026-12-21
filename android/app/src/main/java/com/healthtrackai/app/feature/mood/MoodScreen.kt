@@ -382,7 +382,7 @@ private fun MoodEntryContent(
         )
         Text(
             text = if (editing == null) {
-                "Thời điểm ghi nhận (capturedAt) được giữ nguyên khi lưu ngoại tuyến và đồng bộ lại."
+                "Thời điểm ghi nhận được giữ nguyên khi lưu ngoại tuyến và tự động đồng bộ lại."
             } else {
                 "Thời điểm ghi nhận không thay đổi sau khi tạo."
             },

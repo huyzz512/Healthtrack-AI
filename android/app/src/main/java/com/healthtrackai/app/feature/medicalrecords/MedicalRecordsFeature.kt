@@ -472,7 +472,7 @@ private fun MedicalRecordHistoryCard(record: MedicalDocumentDto, onClick: () -> 
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${MedicalDocumentType.fromWire(record.type).label} · ${record.documentDate ?: "Chưa ghi nhận ngày"}",
+                    "${MedicalDocumentType.fromWire(record.type).label} · ${com.healthtrackai.app.core.presentation.formatHealthDate(record.documentDate) ?: record.documentDate ?: "Chưa ghi nhận ngày"}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -530,7 +530,7 @@ private fun MedicalRecordDetail(
                     DocumentTypeIcon(record.contentType)
                     Text(record.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     MedicalRecordValue("Loại hồ sơ", MedicalDocumentType.fromWire(record.type).label)
-                    MedicalRecordValue("Ngày tài liệu", record.documentDate ?: "Chưa ghi nhận")
+                    MedicalRecordValue("Ngày tài liệu", com.healthtrackai.app.core.presentation.formatHealthDate(record.documentDate) ?: record.documentDate ?: "Chưa ghi nhận")
                     MedicalRecordValue("Dung lượng", formatFileSize(record.sizeBytes))
                     MedicalRecordValue("Định dạng", record.contentType)
                     MedicalRecordValue("Ngày tải lên", formatInstant(record.createdAt))

@@ -435,6 +435,14 @@ private fun ActivityScreen(
                     ActivitySummaryCard(summary = summary)
                 }
             }
+            item(key = "guided-workout-launcher") {
+                GuidedWorkoutLauncherCard(
+                    saving = state.saving,
+                    onCompletedWorkout = { type, startedAt, durationMinutes, note, kcal ->
+                        createWorkout(type, startedAt, durationMinutes, note, null, null, kcal)
+                    },
+                )
+            }
             if (state.loading && state.goals.isEmpty() && state.workouts.isEmpty()) item { com.healthtrackai.app.ui.components.HealthSkeletonCard() }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             item { ActivitySectionAction(stringResource(R.string.polish_goals_title), stringResource(R.string.polish_goal_add), !state.saving) { goalDialog = true } }
@@ -719,7 +727,7 @@ private fun validNonNegativeDecimal(value: String): Boolean =
     var duration by remember { mutableStateOf("20") }
     var intensity by remember { mutableStateOf("LOW") }
     var guidance by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = { if (!saving) dismiss() }, title = { Text("Gợi ý vận động · dữ liệu mẫu") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AlertDialog(onDismissRequest = { if (!saving) dismiss() }, title = { Text("Gợi ý bài tập phù hợp") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Đây là gợi ý mẫu theo lựa chọn, không phải lời khuyên y tế.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EnumChipGroup(listOf("WALKING", "CYCLING", "YOGA").map { it to activityLabel(it) }, type, { type = it }, enabled = !saving)

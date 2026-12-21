@@ -298,4 +298,77 @@ describe('Backend Phase 1 Auth', () => {
     expect(Object.keys(u.challenge).sort()).toEqual(Object.keys(fixtures.registrationResponse.data.challenge).sort());
     expect(spec.components.schemas.RegisterDto.required).toContain('confirmPassword');
   });
+  it('separates auth rate limits by forwarded client IP only when APP_TRUST_PROXY is enabled and disables Swagger in production', async () => {
+    const prevTrust = process.env.APP_TRUST_PROXY;
+    const prevEnv = process.env.APP_ENV;
+    process.env.APP_TRUST_PROXY = '1';
+    process.env.APP_ENV = 'production';
+    let proxyApp;
+    try {
+      const proxyModule = await Test.createTestingModule({
+        controllers: [AuthController, UsersController],
+        providers: [AuthApplicationService, AccessGuard, AuthThrottleGuard,
+          { provide: ConfigService, useValue: config },
+          { provide: AccountUnitOfWork, useValue: memory.uow },
+          { provide: AuthRepository, useValue: memory.repository },
+          { provide: AuthClock, useValue: clock },
+          { provide: AuthCrypto, useValue: crypto },
+          { provide: OTP_PROVIDER, useValue: { async deliver(r) { sent.push(r); return { accepted: true, messageId: 't', provider: 'test' }; } } },
+        ],
+      }).compile();
+      proxyApp = proxyModule.createNestApplication({ logger: false });
+      configureApplication(proxyApp, logger);
+      await proxyApp.listen(0, '127.0.0.1');
+      const proxyBase = await proxyApp.getUrl();
+      // Swagger must be disabled in production by default
+      const docsResp = await fetch(`${proxyBase}/api/docs-json`);
+      expect(docsResp.status).toBe(404);
+      // 5 registrations from Client A should NOT throttle Client B behind proxy
+      for (let i = 0; i < 5; i++) {
+        const res = await fetch(`${proxyBase}/api/v1/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+          body: JSON.stringify({ email: `client-a-${i}-${randomUUID()}@example.test`, fullName: 'Client A', password, confirmPassword: password }),
+        });
+        expect(res.status).toBe(201);
+      }
+      const blockedA = await fetch(`${proxyBase}/api/v1/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+        body: JSON.stringify({ email: `client-a-6-${randomUUID()}@example.test`, fullName: 'Client A', password, confirmPassword: password }),
+      });
+      expect(blockedA.status).toBe(429);
+      const allowedB = await fetch(`${proxyBase}/api/v1/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.20' },
+        body: JSON.stringify({ email: `client-b-${randomUUID()}@example.test`, fullName: 'Client B', password, confirmPassword: password }),
+      });
+      expect(allowedB.status).toBe(201);
+    } finally {
+      await proxyApp?.close();
+      if (prevTrust === undefined) delete process.env.APP_TRUST_PROXY; else process.env.APP_TRUST_PROXY = prevTrust;
+      if (prevEnv === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = prevEnv;
+    }
+  }, 15_000);
+  it('exports personal account data and permanently deletes the account only with valid password confirmation', async () => {
+    const u = await active();
+    const exported = await http('users/me/export', undefined, u.session.accessToken, 'GET');
+    expect(exported.status).toBe(200);
+    expect(exported.body.data.account.id).toBe(u.principal.userId);
+    expect(exported.body.data.exportedAt).toBeDefined();
+    expect(Array.isArray(exported.body.data.bodyMetrics)).toBe(true);
+
+    const wrongDelete = await http('users/me', { password: 'WrongPassword!1' }, u.session.accessToken, 'DELETE');
+    expect(wrongDelete.status).toBe(401);
+    expect(wrongDelete.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+
+    const deleted = await http('users/me', { password }, u.session.accessToken, 'DELETE');
+    expect(deleted.status).toBe(204);
+
+    // Subsequent authenticated requests and logins must be rejected.
+    const afterMe = await http('users/me', undefined, u.session.accessToken, 'GET');
+    expect(afterMe.status).toBe(401);
+    const afterLogin = await http('auth/login', { email: u.email, password });
+    expect(afterLogin.status).toBe(401);
+  }, 10_000);
 });

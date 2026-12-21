@@ -248,33 +248,41 @@ private fun RuleCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(metricLabel(rule.metric), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(thresholdSummary(rule.lower, rule.upper, rule.unit), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(rule.source?.sourceLabel() ?: "Tự nhập", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "${rule.source?.sourceLabel() ?: "Bạn tự nhập"} · ${stringResource(if (rule.enabled) R.string.smart_alerts_enabled else R.string.smart_alerts_disabled)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                FilterChip(
-                    selected = rule.enabled,
-                    onClick = { onToggle(!rule.enabled) },
+                Switch(
+                    checked = rule.enabled,
+                    onCheckedChange = onToggle,
                     enabled = !isSaving,
-                    label = {
-                        Text(stringResource(if (rule.enabled) R.string.smart_alerts_enabled else R.string.smart_alerts_disabled))
-                    },
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.smart_alerts_notification_preference),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(checked = rule.notificationsEnabled, onCheckedChange = onToggleNotifications, enabled = !isSaving)
+            if (rule.enabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.smart_alerts_notification_preference),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = rule.notificationsEnabled,
+                        onCheckedChange = onToggleNotifications,
+                        enabled = !isSaving,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, enabled = !isSaving) { Text(stringResource(R.string.smart_alerts_edit)) }
@@ -309,7 +317,7 @@ private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean,
             Text(alert.message, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "INFO",
+                    "Thông tin tham khảo",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -336,8 +344,13 @@ private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(thresholdSummary(evidence.lower, evidence.upper, evidence.unit), style = MaterialTheme.typography.bodyMedium)
+                    val sourceName = when (evidence.sourceType) {
+                        "USER_INPUT" -> "Bạn tự nhập"
+                        "HEALTH_CONNECT" -> listOfNotNull("Health Connect", evidence.sourceApp?.takeIf(String::isNotBlank)).joinToString(" · ")
+                        else -> evidence.sourceApp?.takeIf(String::isNotBlank) ?: "Nguồn khác"
+                    }
                     Text(
-                        "${stringResource(R.string.measured_at)} ${formatTime(evidence.measuredAt)} · ${evidence.sourceType} ${evidence.sourceApp.orEmpty()}",
+                        "${stringResource(R.string.measured_at)} ${formatTime(evidence.measuredAt)} · $sourceName",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

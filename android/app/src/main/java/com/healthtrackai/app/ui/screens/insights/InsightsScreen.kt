@@ -17,16 +17,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,43 +60,53 @@ private val Teal: Color
 fun InsightsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     var selectedArticle by remember { mutableStateOf<HealthArticle?>(null) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 20.dp, end = 18.dp, bottom = 80.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            if (onBack != null) TextButton(onClick = onBack) { Text("Quay lại") }
-            HealthScreenHeader(
-                "Cẩm nang sức khỏe",
-                "Thông tin tham khảo giúp bạn xây dựng thói quen hằng ngày.",
-            )
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Rounded.Info, contentDescription = null, tint = Teal, modifier = Modifier.size(18.dp))
-                Text(
-                    "Cẩm nang dưới đây là thông tin tham khảo chung, không được cá nhân hóa theo hồ sơ sức khỏe.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 18.sp,
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            if (onBack != null) {
+                TopAppBar(
+                    title = { Text("Cẩm nang sức khỏe", style = MaterialTheme.typography.titleMedium) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
+                        }
+                    },
                 )
             }
-        }
-        item {
-            Text(
-                "Cẩm nang sức khỏe",
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        items(healthArticles, key = { it.title }) { article ->
-            ArticleCard(article = article, onClick = { selectedArticle = article })
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (onBack == null) {
+                item {
+                    HealthScreenHeader(
+                        "Cẩm nang sức khỏe",
+                        "Thông tin tham khảo giúp bạn xây dựng thói quen hằng ngày.",
+                    )
+                }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = Teal, modifier = Modifier.size(18.dp))
+                    Text(
+                        "Nội dung dưới đây mang tính tham khảo chung, không thay thế tư vấn cá nhân từ bác sĩ.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+            items(healthArticles, key = { it.title }) { article ->
+                ArticleCard(article = article, onClick = { selectedArticle = article })
+            }
         }
     }
 

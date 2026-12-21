@@ -124,7 +124,7 @@ fun HealthProfileScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Thông tin cá nhân", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            state.profile?.let { "Phiên bản hồ sơ ${it.version} · dữ liệu lưu trên máy chủ" }
+                            state.profile?.let { "Thông tin y tế cá nhân của bạn" }
                                 ?: "Thông tin sức khỏe do bạn cung cấp",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

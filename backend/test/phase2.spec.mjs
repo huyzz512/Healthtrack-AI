@@ -18,8 +18,8 @@ const metadata = { title: 'Example', type: 'OTHER' };
 describe('Phase 2 application validation', () => {
   let repo, profiles, documents, storage, locks;
   beforeEach(() => {
-    repo = { get: jest.fn(async () => null), update: jest.fn(async () => null), reserve: jest.fn(), upload: jest.fn(), mark: jest.fn(), complete: jest.fn() };
-    storage = { putPrivateObject: jest.fn(), getPrivateObject: jest.fn() };
+    repo = { get: jest.fn(async () => null), update: jest.fn(async () => null), softDelete: jest.fn(async () => false), reserve: jest.fn(), upload: jest.fn(), mark: jest.fn(), complete: jest.fn() };
+    storage = { putPrivateObject: jest.fn(), getPrivateObject: jest.fn(), deletePrivateObject: jest.fn(async () => undefined) };
     locks = { run: jest.fn((_owner, _key, work) => work({ assertHeld() {} })) };
     profiles = new HealthProfileApplicationService(auth, repo);
     documents = new MedicalRecordsApplicationService(auth, repo, locks, storage);
@@ -95,5 +95,21 @@ describe('Phase 2 application validation', () => {
     const closed = new EventEmitter(); closed.destroyed = true;
     expect(await firstValueFrom(interceptor.intercept({ switchToHttp: () => ({ getResponse: () => closed }) }, { handle: () => of('accepted') }))).toBe('accepted');
     releaseTwo('two'); await second;
+  });
+  it('deletes the underlying private storage object when removing a medical document', async () => {
+    const docId = randomUUID();
+    repo.get.mockResolvedValueOnce({ id: docId, storageKey: 'medical/test-key-123', deletedAt: null });
+    repo.softDelete.mockResolvedValueOnce(true);
+    await documents.remove(principal, docId);
+    expect(repo.softDelete).toHaveBeenCalledTimes(1);
+    expect(storage.deletePrivateObject).toHaveBeenCalledWith('medical/test-key-123');
+  });
+  it('still completes soft-delete cleanly if private object storage purge fails transiently', async () => {
+    const docId = randomUUID();
+    repo.get.mockResolvedValueOnce({ id: docId, storageKey: 'medical/test-key-456', deletedAt: null });
+    repo.softDelete.mockResolvedValueOnce(true);
+    storage.deletePrivateObject.mockRejectedValueOnce(new Error('storage-timeout'));
+    await expect(documents.remove(principal, docId)).resolves.toBeUndefined();
+    expect(storage.deletePrivateObject).toHaveBeenCalledWith('medical/test-key-456');
   });
 });

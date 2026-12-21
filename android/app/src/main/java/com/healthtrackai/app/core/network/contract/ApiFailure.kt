@@ -57,7 +57,7 @@ private fun fallbackApiErrorCode(httpStatus: Int): String = when (httpStatus) {
 }
 
 fun apiFailureMessage(code: String): String = when (code) {
-    "AI_PROVIDER_UNAVAILABLE" -> "Nhà cung cấp AI chưa sẵn sàng. Vui lòng kiểm tra cấu hình và số dư API."
+    "AI_PROVIDER_UNAVAILABLE" -> "Nhà cung cấp AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau."
     "AI_PROVIDER_TIMEOUT" -> "AI phản hồi quá thời gian chờ. Bạn có thể chủ động thử lại."
     "AI_BUDGET_EXCEEDED" -> "Đã chạm giới hạn chi phí AI của ứng dụng. Vui lòng đợi kỳ tiếp theo."
     "AI_RATE_LIMITED", "AI_CAPACITY_UNAVAILABLE" -> "AI đang giới hạn lượt xử lý. Vui lòng đợi rồi thử lại."
@@ -88,10 +88,9 @@ fun apiFailureMessage(code: String): String = when (code) {
     "WATER_INTAKE_INVALID" -> "Lượng nước hoặc ngày được chọn không hợp lệ."
     "NUTRITION_ENTRY_INVALID" -> "Thông tin dinh dưỡng chưa hợp lệ."
     "MOOD_ENTRY_INVALID" -> "Thông tin tâm trạng chưa hợp lệ."
-    "SERVER_UNAVAILABLE", "DATABASE_UNAVAILABLE" -> "Máy chủ tạm thời không khả dụng. Vui lòng thử lại."
-    "AI_PROVIDER_UNAVAILABLE" -> "Dịch vụ AI chưa sẵn sàng hoặc từ chối yêu cầu. Vui lòng thử lại sau."
-    "AI_HISTORY_UNAVAILABLE" -> "Không thể mã hóa lịch sử AI. Hãy kiểm tra khóa mã hóa hoặc tắt lưu lịch sử."
-    "NETWORK_UNAVAILABLE" -> "Không thể kết nối máy chủ. Hãy kiểm tra mạng và địa chỉ API."
+    "SERVER_UNAVAILABLE", "DATABASE_UNAVAILABLE" -> "Hệ thống tạm thời gián đoạn. Vui lòng thử lại sau ít phút."
+    "AI_HISTORY_UNAVAILABLE" -> "Không thể lưu lịch sử trò chuyện AI lúc này. Bạn có thể tắt lưu lịch sử để tiếp tục."
+    "NETWORK_UNAVAILABLE" -> "Chưa có kết nối mạng. Vui lòng kiểm tra Wi‑Fi hoặc 4G rồi thử lại."
     "SESSION_STORAGE_ERROR" -> "Không thể lưu phiên đăng nhập an toàn trên thiết bị."
     "SERVER_RESPONSE_INVALID" -> "Máy chủ trả về dữ liệu không hợp lệ."
     "REQUEST_REJECTED" -> "Máy chủ từ chối yêu cầu. Vui lòng kiểm tra thông tin."

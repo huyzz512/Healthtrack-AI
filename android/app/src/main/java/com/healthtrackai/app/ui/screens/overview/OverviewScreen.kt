@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import com.healthtrackai.app.feature.analytics.analyticsUnit
 
 import com.healthtrackai.app.core.presentation.formatHealthNumber
+import com.healthtrackai.app.core.presentation.formatHealthOneDecimal
+import com.healthtrackai.app.core.presentation.formatHealthPercent
 
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Sync
 
 import androidx.compose.foundation.layout.width
@@ -254,13 +258,14 @@ fun OverviewScreen(
         PullToRefreshBox(isRefreshing = state.backendStatus == BackendStatus.CHECKING || state.activityOverview.status == OverviewSummaryStatus.LOADING || state.sleepOverview.status == OverviewSummaryStatus.LOADING, onRefresh = { onEvent(DashboardUiEvent.Retry); onReminderEvent?.invoke(RemindersUiEvent.Refresh(LocalDate.now())) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 20.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Header(
                     backendStatus = state.backendStatus,
                     accountName = state.accountName,
+                    isAuthenticated = state.isAuthenticated != false,
                     onQuickAdd = { quickAddVisible = true },
                     onRetry = { onEvent(DashboardUiEvent.Retry) },
                 )
@@ -282,7 +287,14 @@ fun OverviewScreen(
                 }
             }
             item {
-                LatestMeasurementsSummary(healthState, state.latestBodyMetric, state.isLoadingBodyMetric, state.bodyMetricError) { onNavigate(FoundationFeature.BodyMetrics) }
+                LatestMeasurementsSummary(
+                    state = healthState,
+                    bodyMetric = state.latestBodyMetric,
+                    bodyLoading = state.isLoadingBodyMetric,
+                    bodyError = state.bodyMetricError,
+                    latestVital = state.latestVitalSign,
+                    onOpenBody = { onNavigate(FoundationFeature.BodyMetrics) },
+                )
             }
             item {
                 com.healthtrackai.app.feature.aiassistant.HealthBriefingCard(briefingState, onBriefing, onOpenBriefing)
@@ -292,7 +304,52 @@ fun OverviewScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { HealthSkeletonCard(); HealthSkeletonCard() }
                 } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (singleColumnMetrics) 1 else 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val moodValue = when {
+                        state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
+                        state.todayMood != null -> {
+                            if (state.todayMood.entryCount > 0) {
+                                state.todayMood.latestMood?.let(::moodTypeLabel) ?: stringResource(R.string.ui_overview_unknown)
+                            } else {
+                                stringResource(R.string.ui_overview_not_logged)
+                            }
+                        }
+                        state.isLoadingMood -> stringResource(R.string.overview_loading)
+                        state.moodError != null -> stringResource(R.string.overview_load_failed)
+                        else -> stringResource(R.string.ui_overview_not_logged)
+                    }
+                    val moodSubtitle = when {
+                        state.isAuthenticated == false -> stringResource(R.string.ui_overview_mood_sign_in)
+                        state.todayMood != null && state.todayMood.entryCount > 0 ->
+                            pluralStringResource(R.plurals.ui_overview_mood_entries, state.todayMood.entryCount, state.todayMood.entryCount)
+                        state.todayMood != null -> stringResource(R.string.ui_overview_mood_log)
+                        else -> state.moodError
+                    }
+                    val waterSummary = reminderState?.waterSummary
+                    val waterProgress = waterSummary?.let { summary ->
+                        val goal = summary.targetAmountMl
+                        if (goal != null && goal > 0) (summary.totalAmountMl.toFloat() / goal).coerceIn(0f, 1f) else null
+                    }
+                    val waterSubtitle = waterSummary?.let { summary ->
+                        val goal = summary.targetAmountMl
+                        if (goal != null) {
+                            stringResource(R.string.ui_overview_water_goal, formatVietnameseInteger(summary.totalAmountMl.toInt()), formatVietnameseInteger(goal))
+                        } else {
+                            stringResource(R.string.ui_overview_water_total, formatVietnameseInteger(summary.totalAmountMl.toInt()))
+                        }
+                    }
+                    val nutritionValue = when {
+                        state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
+                        state.foodSummary != null -> "${formatHealthNumber(state.foodSummary.totalCaloriesKcal)} kcal"
+                        state.isLoadingFoodSummary -> stringResource(R.string.overview_loading)
+                        state.foodSummaryError != null -> stringResource(R.string.overview_load_failed)
+                        else -> stringResource(R.string.analysis_no_data)
+                    }
+                    val mealPart = state.foodSummary?.let { pluralStringResource(R.plurals.ui_overview_meals, it.entryCount, it.entryCount) }
+                    val nutritionSubtitle = listOfNotNull(mealPart, waterSubtitle)
+                        .joinToString(" · ")
+                        .ifBlank { state.foodSummaryError }
+
+                    val activityCard: @Composable (Modifier) -> Unit = { cardMod ->
                         MetricCard(
                             title = stringResource(R.string.ui_overview_activity),
                             value = state.activityOverview.cardValue(),
@@ -301,29 +358,11 @@ fun OverviewScreen(
                             background = metricCardColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground),
                             accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent),
                             progress = state.activityOverview.goalProgress?.fraction,
-                            badge = state.activityOverview.goalProgress?.let { stringResource(R.string.polish_goal_badge, analyticsUnit(it.unit), formatHealthNumber(it.percent)) },
-                            modifier = Modifier.weight(1f),
+                            badge = state.activityOverview.goalProgress?.let { stringResource(R.string.polish_goal_badge, analyticsUnit(it.unit), formatHealthPercent(it.percent)) },
+                            modifier = cardMod,
                         ) { onNavigate(FoundationFeature.Activity) }
-                        val moodValue = when {
-                            state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
-                            state.todayMood != null -> {
-                                if (state.todayMood.entryCount > 0) {
-                                    state.todayMood.latestMood?.let(::moodTypeLabel) ?: stringResource(R.string.ui_overview_unknown)
-                                } else {
-                                    stringResource(R.string.ui_overview_not_logged)
-                                }
-                            }
-                            state.isLoadingMood -> stringResource(R.string.overview_loading)
-                            state.moodError != null -> stringResource(R.string.overview_load_failed)
-                            else -> stringResource(R.string.ui_overview_not_logged)
-                        }
-                        val moodSubtitle = when {
-                            state.isAuthenticated == false -> stringResource(R.string.ui_overview_mood_sign_in)
-                            state.todayMood != null && state.todayMood.entryCount > 0 ->
-                                pluralStringResource(R.plurals.ui_overview_mood_entries, state.todayMood.entryCount, state.todayMood.entryCount)
-                            state.todayMood != null -> stringResource(R.string.ui_overview_mood_log)
-                            else -> state.moodError
-                        }
+                    }
+                    val moodCard: @Composable (Modifier) -> Unit = { cardMod ->
                         MetricCard(
                             title = stringResource(R.string.analysis_mood),
                             value = moodValue,
@@ -335,34 +374,10 @@ fun OverviewScreen(
                             ),
                             accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent, com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent),
                             progress = null,
-                            modifier = Modifier.weight(1f),
+                            modifier = cardMod,
                         ) { onNavigate(FoundationFeature.Mood) }
                     }
-                    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (singleColumnMetrics) 1 else 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val waterSummary = reminderState?.waterSummary
-                        val waterProgress = waterSummary?.let { summary ->
-                            val goal = summary.targetAmountMl
-                            if (goal != null && goal > 0) (summary.totalAmountMl.toFloat() / goal).coerceIn(0f, 1f) else null
-                        }
-                        val waterSubtitle = waterSummary?.let { summary ->
-                            val goal = summary.targetAmountMl
-                            if (goal != null) {
-                                stringResource(R.string.ui_overview_water_goal, formatVietnameseInteger(summary.totalAmountMl.toInt()), formatVietnameseInteger(goal))
-                            } else {
-                                stringResource(R.string.ui_overview_water_total, formatVietnameseInteger(summary.totalAmountMl.toInt()))
-                            }
-                        }
-                        val nutritionValue = when {
-                            state.isAuthenticated == false -> stringResource(R.string.overview_sign_in)
-                            state.foodSummary != null -> "${formatHealthNumber(state.foodSummary.totalCaloriesKcal)} kcal"
-                            state.isLoadingFoodSummary -> stringResource(R.string.overview_loading)
-                            state.foodSummaryError != null -> stringResource(R.string.overview_load_failed)
-                            else -> stringResource(R.string.analysis_no_data)
-                        }
-                        val mealPart = state.foodSummary?.let { pluralStringResource(R.plurals.ui_overview_meals, it.entryCount, it.entryCount) }
-                        val nutritionSubtitle = listOfNotNull(mealPart, waterSubtitle)
-                        .joinToString(" · ")
-                        .ifBlank { state.foodSummaryError }
+                    val nutritionCard: @Composable (Modifier) -> Unit = { cardMod ->
                         MetricCard(
                             title = stringResource(R.string.analysis_nutrition),
                             value = nutritionValue,
@@ -377,8 +392,10 @@ fun OverviewScreen(
                                 com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent
                             ),
                             progress = waterProgress,
-                            modifier = Modifier.weight(1f),
+                            modifier = cardMod,
                         ) { onNavigate(FoundationFeature.Nutrition) }
+                    }
+                    val sleepCard: @Composable (Modifier) -> Unit = { cardMod ->
                         MetricCard(
                             title = stringResource(R.string.analysis_sleep),
                             value = state.sleepOverview.cardValue(),
@@ -390,7 +407,7 @@ fun OverviewScreen(
                             ),
                             accent = metricAccentColor(com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent, com.healthtrackai.app.ui.theme.HealthPalette.SleepAccent),
                             progress = null,
-                            modifier = Modifier.weight(1f),
+                            modifier = cardMod,
                             onChooseSource = if (state.sleepSources.isNotEmpty()) ({ sleepSourceDialogVisible = true }) else null,
                         ) {
                             when (state.sleepOverview.status) {
@@ -399,6 +416,24 @@ fun OverviewScreen(
                                 OverviewSummaryStatus.CHOOSE_SOURCE -> sleepSourceDialogVisible = true
                                 else -> onNavigate(FoundationFeature.Sleep)
                             }
+                        }
+                    }
+
+                    if (singleColumnMetrics) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            activityCard(Modifier.fillMaxWidth())
+                            moodCard(Modifier.fillMaxWidth())
+                            nutritionCard(Modifier.fillMaxWidth())
+                            sleepCard(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            activityCard(Modifier.weight(1f))
+                            moodCard(Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            nutritionCard(Modifier.weight(1f))
+                            sleepCard(Modifier.weight(1f))
                         }
                     }
                 }
@@ -438,8 +473,8 @@ fun OverviewScreen(
                 ) {
                     Column(Modifier.fillMaxWidth()) {
                         val bodyMetricSubtitle = state.latestBodyMetric?.let { metric ->
-                            val weight = metric.weightKg?.let { "${bodyMeasurementNumber(it)} kg" }
-                            val bmi = metric.bmi?.let { "BMI ${bodyMeasurementNumber(it)}" }
+                            val weight = metric.weightKg?.let { "${formatHealthOneDecimal(it)} kg" }
+                            val bmi = metric.bmi?.let { "BMI ${formatHealthOneDecimal(it)}" }
                             listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { stringResource(R.string.ui_overview_measurements_synced) }
                         } ?: if (state.isLoadingBodyMetric) {
                             stringResource(R.string.ui_overview_measurements_loading)
@@ -448,24 +483,15 @@ fun OverviewScreen(
                         } else {
                             stringResource(R.string.ui_overview_measurements_empty)
                         }
-                        QuickAccessRow(stringResource(R.string.ui_overview_body_metrics), bodyMetricSubtitle, Icons.Rounded.Straighten, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.BodyMetrics) }
+                        QuickAccessRow(stringResource(R.string.ui_overview_body_metrics), bodyMetricSubtitle, Icons.Rounded.Straighten, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground) { onNavigate(FoundationFeature.BodyMetrics) }
                         DividerInset()
-                        QuickAccessRow(stringResource(R.string.analysis_vitals), stringResource(R.string.overview_vitals_subtitle), Icons.Rounded.FavoriteBorder, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.Vitals) }
+                        QuickAccessRow(stringResource(R.string.analysis_vitals), stringResource(R.string.overview_vitals_subtitle), Icons.Rounded.FavoriteBorder, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground) { onNavigate(FoundationFeature.Vitals) }
                         DividerInset()
-                        QuickAccessRow(stringResource(R.string.ui_overview_medical_records), stringResource(R.string.overview_medical_subtitle), Icons.Rounded.MedicalInformation, com.healthtrackai.app.ui.theme.HealthPalette.Primary, MaterialTheme.colorScheme.primaryContainer, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.MedicalRecords) }
+                        QuickAccessRow(stringResource(R.string.ui_overview_medical_records), stringResource(R.string.overview_medical_subtitle), Icons.Rounded.MedicalInformation, com.healthtrackai.app.ui.theme.HealthPalette.Primary, MaterialTheme.colorScheme.primaryContainer) { onNavigate(FoundationFeature.MedicalRecords) }
                         DividerInset()
-                        QuickAccessRow("Health Connect", stringResource(R.string.overview_connect_subtitle), Icons.Rounded.HealthAndSafety, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground, stringResource(R.string.ui_action_view)) { onNavigate(FoundationFeature.HealthConnect) }
+                        QuickAccessRow("Health Connect", stringResource(R.string.overview_connect_subtitle), Icons.Rounded.HealthAndSafety, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground) { onNavigate(FoundationFeature.HealthConnect) }
                     }
                 }
-            }
-            item {
-                Text(
-                    stringResource(R.string.overview_confirmation_note),
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    fontSize = 11.sp,
-                    color = Muted,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
             }
         }
         }
@@ -500,7 +526,6 @@ fun OverviewScreen(
         ModalBottomSheet(onDismissRequest = { quickAddVisible = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.ui_overview_quick_add), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text(stringResource(R.string.ui_overview_quick_add_description), color = Muted)
                 if (onReminderEvent != null) {
                     Button(
                         onClick = {
@@ -514,10 +539,12 @@ fun OverviewScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
+                        Icon(Icons.Rounded.WaterDrop, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.ui_overview_add_water))
                     }
                 }
-                Button(
+                OutlinedButton(
                     onClick = {
                         quickAddVisible = false
                         heightInput = bodyMeasurementInput(state.latestBodyMetric?.heightCm)
@@ -525,23 +552,23 @@ fun OverviewScreen(
                         weightInputError = false
                         weightDialogVisible = true
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = Ink,
-                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
+                    Icon(Icons.Rounded.MonitorWeight, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.ui_overview_log_weight))
                 }
                 listOf(
-                    Triple(R.string.polish_quick_food, Icons.Rounded.Restaurant, FoundationFeature.Nutrition),
-                    Triple(R.string.polish_quick_mood, Icons.Rounded.Mood, FoundationFeature.Mood),
-                    Triple(R.string.polish_quick_vitals, Icons.Rounded.FavoriteBorder, FoundationFeature.Vitals),
-                    Triple(R.string.ui_overview_activity, Icons.AutoMirrored.Rounded.DirectionsRun, FoundationFeature.Activity),
-                    Triple(R.string.smart_alerts_title, Icons.Rounded.NotificationsActive, FoundationFeature.SmartAlerts),
+                    Triple("Ghi bữa ăn", Icons.Rounded.Restaurant, FoundationFeature.Nutrition),
+                    Triple("Ghi tâm trạng", Icons.Rounded.Mood, FoundationFeature.Mood),
+                    Triple("Ghi dấu hiệu sinh tồn", Icons.Rounded.FavoriteBorder, FoundationFeature.Vitals),
+                    Triple("Hoạt động & mục tiêu", Icons.AutoMirrored.Rounded.DirectionsRun, FoundationFeature.Activity),
+                    Triple("Cảnh báo theo dõi", Icons.Rounded.NotificationsActive, FoundationFeature.SmartAlerts),
                 ).forEach { (label, icon, feature) ->
                     OutlinedButton(onClick = { quickAddVisible = false; onNavigate(feature) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Icon(icon, null); Spacer(Modifier.width(8.dp)); Text(stringResource(label))
+                        Icon(icon, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(label)
                     }
                 }
             }
@@ -608,30 +635,69 @@ fun OverviewScreen(
 }
 
 @Composable
-private fun Header(backendStatus: BackendStatus, accountName: String?, onQuickAdd: () -> Unit, onRetry: () -> Unit) {
-    val statusLabel = when (backendStatus) {
-        BackendStatus.CONNECTED -> stringResource(R.string.ui_overview_server_ready)
-        BackendStatus.CHECKING -> stringResource(R.string.ui_overview_server_checking)
-        BackendStatus.UNAVAILABLE -> stringResource(R.string.ui_overview_offline)
-    }
+private fun Header(
+    backendStatus: BackendStatus,
+    accountName: String?,
+    isAuthenticated: Boolean,
+    onQuickAdd: () -> Unit,
+    onRetry: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Person, null, tint = Teal) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (accountName.isNullOrBlank()) stringResource(R.string.ui_overview_greeting) else stringResource(R.string.polish_greeting_name, accountName),
-                    style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text(
+                    if (accountName.isNullOrBlank()) stringResource(R.string.ui_overview_greeting)
+                    else stringResource(R.string.polish_greeting_name, accountName),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Ink,
+                )
                 Text(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("vi"))), style = MaterialTheme.typography.labelSmall, color = Muted)
             }
-            Surface(shape = CircleShape, color = Teal, modifier = Modifier.size(48.dp).bouncyClick(onClick = onQuickAdd)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, stringResource(R.string.ui_overview_quick_add_action), tint = MaterialTheme.colorScheme.onPrimary) }
+            if (isAuthenticated) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(48.dp).bouncyClick(onClick = onQuickAdd),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            stringResource(R.string.ui_overview_quick_add_action),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
             }
         }
         Text(stringResource(R.string.ui_overview_title), style = MaterialTheme.typography.headlineSmall, color = Ink)
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-            Text(statusLabel, style = MaterialTheme.typography.labelLarge)
+        if (backendStatus == BackendStatus.UNAVAILABLE) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = com.healthtrackai.app.ui.theme.HealthPalette.WarningContainer,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onRetry),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.CloudOff, null, tint = com.healthtrackai.app.ui.theme.HealthPalette.Warning, modifier = Modifier.size(18.dp))
+                    Text(
+                        "Đang ngoại tuyến · Chạm để thử kết nối lại",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = com.healthtrackai.app.ui.theme.HealthPalette.Warning,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        } else if (backendStatus == BackendStatus.CHECKING) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Sync, null, tint = Muted, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.ui_overview_server_checking), style = MaterialTheme.typography.labelMedium, color = Muted)
+            }
         }
     }
 }
@@ -708,7 +774,8 @@ private fun MetricCard(
                     progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                     color = accent,
-                    trackColor = accent.copy(.14f)
+                    trackColor = accent.copy(.14f),
+                    drawStopIndicator = {},
                 )
             }
         }
@@ -716,33 +783,29 @@ private fun MetricCard(
 }
 
 @Composable
-private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, accent: Color, pastel: Color, actionLabel: String, onClick: () -> Unit) {
-    val largeText = LocalDensity.current.fontScale >= 1.5f
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(38.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-            if (!largeText) QuickAccessAction(actionLabel, onClick)
-        }
-        if (largeText) QuickAccessAction(actionLabel, onClick, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun QuickAccessAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clickable(onClick = onClick),
+private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, accent: Color, pastel: Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = Teal, style = MaterialTheme.typography.labelLarge)
+        Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) }
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = Muted,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 

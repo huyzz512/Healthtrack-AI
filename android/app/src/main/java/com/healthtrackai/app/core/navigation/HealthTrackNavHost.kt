@@ -59,9 +59,12 @@ fun HealthTrackNavHost(
         ) {
             AuthRoute(
                 onAuthenticated = {
-                    navController.navigate(ACCOUNT_ROUTE) {
-                        popUpTo(DASHBOARD_ROUTE)
-                        launchSingleTop = true
+                    val popped = navController.popBackStack(DASHBOARD_ROUTE, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(DASHBOARD_ROUTE) {
+                            popUpTo(DASHBOARD_ROUTE) { inclusive = false }
+                            launchSingleTop = true
+                        }
                     }
                 },
             )

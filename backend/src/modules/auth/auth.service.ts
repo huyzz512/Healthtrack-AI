@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isEmail } from 'class-validator';
-import { OTP_PROVIDER } from '../../infrastructure/providers/provider.tokens.js';
+import { FILE_STORAGE, OTP_PROVIDER } from '../../infrastructure/providers/provider.tokens.js';
+import type { FileStorage } from '../../infrastructure/providers/storage/file-storage.js';
 import type { OTPProvider } from '../../infrastructure/providers/otp/otp-provider.js';
 import { AccountUnitOfWork } from '../users/account.port.js';
 import type { Account, Accounts, Identity } from '../users/account.port.js';
@@ -52,7 +53,10 @@ export class AuthApplicationService {
     @Inject(OTP_PROVIDER)
     private readonly otp: OTPProvider,
     @Inject(ConfigService)
-    private readonly config: ConfigService) { }
+    private readonly config: ConfigService,
+    @Optional()
+    @Inject(FILE_STORAGE)
+    private readonly storage?: FileStorage) { }
   private identity(input: Identity): Identity {
     if ((input.email !== undefined && typeof input.email !== 'string') || (input.phone !== undefined && typeof input.phone !== 'string'))
       throw authError(400, 'VALIDATION_FAILED');
@@ -523,6 +527,37 @@ export class AuthApplicationService {
       await this.requireSession(accounts, this.repository.in(scope), principal);
       return this.me(await accounts.rename(principal.userId, name));
     });
+  }
+  async exportMe(principal: Principal) {
+    return this.uow.read(async (accounts, scope) => {
+      const account = await this.requireSession(accounts, this.repository.in(scope), principal);
+      const personal = accounts.exportPersonalData ? await accounts.exportPersonalData(account.id) : {};
+      return {
+        exportedAt: this.clock.now().toISOString(),
+        account: this.me(account),
+        ...personal,
+      };
+    });
+  }
+  async deleteMe(principal: Principal, password: string): Promise<void> {
+    if (typeof password !== 'string' || password.length === 0 || password.length > 128) {
+      throw authError(400, 'VALIDATION_FAILED');
+    }
+    const keysToPurge = await this.uow.run(`account:${principal.userId}`, async (accounts, scope) => {
+      const records = this.repository.in(scope);
+      const account = await this.requireSession(accounts, records, principal);
+      if (!account.credential || !await this.crypto.passwordMatches(account.credential.passwordHash, password)) {
+        throw authError(401, 'AUTH_INVALID_CREDENTIALS');
+      }
+      const now = this.clock.now();
+      await records.revokeAll(account.id, now);
+      await records.invalidateChallenges(account.id, 'REGISTRATION', now);
+      await records.invalidateChallenges(account.id, 'PASSWORD_RESET', now);
+      return accounts.softDelete ? await accounts.softDelete(account.id, now) : [];
+    });
+    if (this.storage && keysToPurge.length > 0) {
+      await Promise.allSettled(keysToPurge.map((key) => this.storage!.deletePrivateObject(key)));
+    }
   }
   async forgotPassword(input: Identity): Promise<ChallengeResult> {
     this.crypto.ready();

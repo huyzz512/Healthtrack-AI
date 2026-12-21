@@ -14,6 +14,12 @@ export function configureApplication(app: INestApplication, logger: ConsoleLogge
   // 100 KiB JSON cap. The adapter skips bodies already
   // parsed by the matching parser. No new direct Express dependency is needed.
   const adapter = app.getHttpAdapter() as ExpressAdapter;
+  const trustProxyRaw = (process.env.APP_TRUST_PROXY ?? '').trim().toLowerCase();
+  if (trustProxyRaw === 'true') {
+    adapter.getInstance().set('trust proxy', true);
+  } else if (/^\d+$/.test(trustProxyRaw) && Number(trustProxyRaw) > 0) {
+    adapter.getInstance().set('trust proxy', Number(trustProxyRaw));
+  }
   app.use(healthSyncIngress());
   adapter.useBodyParser('json', false, {
     limit: 1048576,
@@ -45,6 +51,13 @@ export function configureApplication(app: INestApplication, logger: ConsoleLogge
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   addSwaggerExamples(document);
-  SwaggerModule.setup('api/docs', app, document);
+  const swaggerEnabled =
+    process.env.APP_SWAGGER_ENABLED === 'true' ||
+    (process.env.APP_SWAGGER_ENABLED !== 'false' &&
+      process.env.NODE_ENV !== 'production' &&
+      process.env.APP_ENV !== 'production');
+  if (swaggerEnabled) {
+    SwaggerModule.setup('api/docs', app, document);
+  }
   return document;
 }

@@ -50,6 +50,8 @@ interface AuthRepository {
     suspend fun updateFullName(fullName: String): AuthUserDto
     suspend fun signOut()
     suspend fun signOutAll() = signOut()
+    suspend fun exportPersonalData(): JsonObject = throw AuthFailure("AUTH_REQUIRED")
+    suspend fun deleteAccount(password: String): Unit = throw AuthFailure("AUTH_REQUIRED")
 }
 
 @Singleton
@@ -214,6 +216,17 @@ class DefaultAuthRepository @Inject constructor(
     override suspend fun signOut() = signOutWithScope("CURRENT")
 
     override suspend fun signOutAll() = signOutWithScope("ALL")
+
+    override suspend fun exportPersonalData(): JsonObject = authenticatedData { api.exportMe() }
+
+    override suspend fun deleteAccount(password: String) {
+        authenticatedUnit { api.deleteMe(DeleteMeRequest(password)) }
+        try {
+            clearStoredSession()
+        } finally {
+            authSessionEventBus.publish(AuthSessionEvent.SignedOut)
+        }
+    }
 
     private suspend fun signOutWithScope(scope: String) {
         val storedSession = try {

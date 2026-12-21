@@ -269,6 +269,10 @@ private class FakeAuthApi : AuthApi {
 
     override suspend fun updateMe(request: UpdateMeRequest): Response<ApiDataEnvelope<AuthUserDto>> =
         unusedResponse()
+
+    override suspend fun exportMe(): Response<ApiDataEnvelope<JsonObject>> = unusedResponse()
+
+    override suspend fun deleteMe(request: DeleteMeRequest): Response<Unit> = unusedResponse()
 }
 
 private fun validSession(accessToken: String) = StoredSession(

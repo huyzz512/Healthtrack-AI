@@ -1,48 +1,61 @@
 # HealthTrack AI repository instructions
 
-These instructions apply to the entire repository. More specific `AGENTS.md` files may add module rules but may not override shared governance without approval.
+These instructions apply to the entire repository. More specific `AGENTS.md` files may add module rules but may not override shared governance without explicit user approval.
 
-## Mission and scope
+## Mission, scope, and ownership
 
-This repository is in Foundation stage. Build repository structure, tooling, architecture, contracts, interfaces, provider abstractions, placeholder UI, CI, and test foundations. Do not implement the complete UC-01 through UC-20 business flows unless a later approved development task explicitly authorizes them.
+HealthTrack AI is an active full-stack personal health application (`android/` Kotlin + Compose Material 3, `backend/` NestJS + Prisma + PostgreSQL, `docs/api/` contracts). The repository operates under **single full-stack ownership**: coordinated changes across `android/`, `backend/`, `docs/api/`, and tests are permitted whenever they fix root-cause bugs or genuinely simplify UX.
+
+Keep backend/API and database changes disciplined:
+- Only change backend endpoints, DTOs, or contracts when it fixes a root-cause defect or meaningfully improves UX/maintainability.
+- Keep Prisma schemas and existing migrations safe and additive; never run destructive resets or edit already-applied migrations.
+- When changing a contract, update the backend, OpenAPI/integration docs, Android mapping, and tests together in the same change.
 
 ## Source of truth
 
 Use this order when resolving requirements:
 
-1. Approved HealthTrack AI business analysis.
-2. Approved Android–Backend integration contract.
-3. OpenAPI generated from the current integration branch.
-4. ADRs and architecture documentation.
-5. Database documentation.
-6. Code.
-7. Tests.
+1. Approved HealthTrack AI business analysis and explicit user specifications.
+2. Android–Backend integration contract (`docs/api/integration-contract.md`) and generated OpenAPI.
+3. ADRs and architecture documentation.
+4. Database schema and documentation.
+5. Code.
+6. Tests.
 
-Report conflicts. Do not silently choose a lower-priority source or redefine a released contract.
-
-## Shared approval boundary
-
-Changes to API paths, DTO fields, shared enums, error codes, authentication, date/time, units, Health Connect sync, uploads, AI consent, reports, or breaking behavior require Android and Backend review through the contract-change process.
-
-Architecture, security, privacy, database, dependency, and cross-owner decisions must be documented and approved before implementation. Internal naming or private refactoring that does not cross these boundaries may be decided locally.
-
-## Ownership
-
-- `backend/`, server persistence, authorization, provider adapters, Swagger, and server business rules: Backend Owner.
-- `android/`, Compose UI, Android state, permissions, Health Connect access, local scheduling, and lifecycle: Android Owner.
-- `docs/api/`, shared enums/errors, and integration behavior: shared ownership.
-- `infra/`, root contracts, and integration CI: Backend Owner acting as Integration Owner, with Android review where Android is affected.
-
-Do not edit another owner's implementation merely to make a build pass. Report the impact and fix the owning contract or ask the owner.
+Report conflicts. Do not silently redefine released behavior without updating the contract and tests together.
 
 ## Architecture constraints
 
-- Backend is a modular monolith. Controller → application service → repository → Prisma → PostgreSQL.
+- Backend is a modular monolith: Controller → application service → repository → Prisma → PostgreSQL.
 - Controllers and DTOs contain no business logic. Controllers do not access Prisma directly.
 - Modules do not query another module's tables directly; use an exported application/domain interface.
 - Android follows Presentation → Domain → Data with MVVM/UDF. UI does not call Retrofit, Room, or Health Connect directly.
 - External AI is called only by Backend after consent and data minimization.
-- Health Connect access exists only on Android; Backend owns authorization, validation, idempotency, and persistence.
+- Health Connect access exists only on Android; Backend owns authorization, validation, idempotency, and persistence. Never merge `HEALTH_CONNECT` and `USER_INPUT` data or coerce missing observations to `0`.
+
+## Permanent UI/UX, Copywriting, Formatting, and Motion Standards
+
+All Android screens, dialogs, bottom sheets, and user-facing backend messages MUST follow these rules:
+
+### 1. Copywriting & Information Density
+- **Strict copy budget:** No inline explanatory paragraphs longer than **12 words** on main screens, dialogs, or bottom sheets. Move detailed explanations, policies, and how-it-works notes behind a compact `(i)` info icon that opens an on-demand sheet/dialog. **Safety exception:** Data/AI consent checkboxes must keep a single concise plain-language disclosure visible inline (e.g., clearly naming what data leaves the device), with full legal/provider details behind `"Xem chi tiết"` or `(i)`.
+- **Zero raw developer jargon in UI:** Never display `API`, `Backend`, `JSON`, `capturedAt`, `connection`, `provenance`, `USER_INPUT`, raw enum names (`WALKING`, `G/ML/SERVING`), `"dữ liệu mẫu"`, raw IANA timezone IDs (`Asia/Ho_Chi_Minh`, `Asia/Saigon`), internal version numbers, or online server-ready banners (`Máy chủ sẵn sàng`). Only surface connectivity status when offline or degraded.
+- **Concise Vietnamese:** Use natural, calm, everyday Vietnamese. Every screen has one clear primary action; disabled buttons explain briefly why they are disabled when not obvious.
+
+### 2. Data Formatting
+- **Dates & times:** Always display dates as **`dd/MM/yyyy`** (never raw ISO `YYYY-MM-DD` or mixed month abbreviations) and timestamps as **`HH:mm · dd/MM/yyyy`** (or `dd/MM` on compact chart ticks).
+- **Numbers & units:** Use Vietnamese locale (`vi-VN`, comma decimal separator `,`). Keep value and unit on the **same baseline** with tabular numerals (`fontFeatureSettings = "tnum"`). Round percentages cleanly to integers (`14%`, not `13,89%`), except allow 1 decimal place when a tiny non-zero delta would misleadingly round to `0%` (e.g., `-0,5%`). Avoid noisy extra decimals elsewhere (e.g., max 1 decimal for BMI/weight/deltas, integers for BP/HR/kcal).
+
+### 3. Visual System & Layout
+- **Surface hierarchy:** Crisp white cards (`#FFFFFF`) with subtle hairline borders (`#E2E8F0`) on a soft neutral canvas (`#F8FAFC`) and primary teal accent (`#0D9488`) in Light Mode; cohesive slate surfaces (`#1E293B` cards, `#334155` borders, `#0B1120` canvas) with calm teal accents (`#26A69A`, or lighter teal verified for ≥ 4.5:1 contrast on `#1E293B`) in Dark Mode. Avoid muted lavender-gray default cards and **never nest bordered cards inside bordered cards**.
+- **Spacing & geometry:** Follow an **8dp spacing grid** (`8 / 12 / 16 / 24 dp`), consistent rounded corners (`16dp` cards, `12dp` chips/controls, `24dp` pills/sheets), and balanced grids (true `Row` 2-column grids on normal phones, 1-column stack at `<360dp` or `fontScale ≥ 1.3f`).
+- **Sheets over oversized dialogs:** Use scrollable `ModalBottomSheet` with sticky action footers and `imePadding()` instead of oversized centered `AlertDialog` pickers or multi-field forms.
+- **Zero overlap & accessibility:** Floating Action Buttons (FABs) must **never** overlap primary buttons, text, switches, Snackbars, or chart axis labels/values. Remove global AI FAB from detail screens; dock/shrink or move AI entry to TopAppBar/card actions where needed, and maintain ≥ `96dp` bottom scroll clearance whenever a FAB is present. Enforce ≥ `48dp` touch targets and full legibility at **320dp width** and **200% system font scale** (keeping BottomBar labels visible and stacking horizontal `[Text | Button]` rows vertically).
+
+### 4. Motion & Interaction Feedback
+- Use subtle, calming transitions (150–300ms ease-out) that never block fast daily logging.
+- Strictly respect Android **Reduce Motion** (`animator_duration_scale = 0`) and avoid infinite looping animations (e.g., pulsing icons or stuck refresh spinners) that stall accessibility or UI automation idle states.
+- Show at most **one** loading indicator per screen/refresh cycle; never stack PullToRefresh + LinearProgressIndicator + placeholder text simultaneously.
 
 ## Security and privacy
 
@@ -54,13 +67,10 @@ Do not commit real secrets. Do not claim HIPAA compliance, medical-grade behavio
 
 Use only dependencies recorded in project documentation and lockfiles. A new dependency needs a documented purpose, alternatives, security/maintenance impact, and approval. Do not silently upgrade major versions or use dynamic dependency versions.
 
-## Contract changes
+## Verification and testing
 
-Open a contract change using the template in `docs/governance/collaboration-rules.md`. Breaking changes require explicit Backend and Android approval. Update the integration contract, changelog, OpenAPI, mocks, and tests together.
-
-## Verification
-
-Run the relevant lint, typecheck, tests, and build before claiming success. If a command was not run, report `NOT VERIFIED`. Do not disable tests, weaken expectations, ignore exceptions, or comment out code to make a build green.
+- Run the relevant lint, typecheck, tests, and build before claiming success. If a command was not run, report `NOT VERIFIED`.
+- When verbose or technical UI copy is intentionally simplified, **update stale UI-text test assertions to match the improved copy** — never weaken functional, security, validation, or business-logic assertions, and never disable tests or swallow exceptions to make a build green.
 
 ## Prohibited destructive actions
 

@@ -214,6 +214,36 @@ fun RemindersScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            var busyDayActive by remember { mutableStateOf(AdaptiveReminderPreferences.isBusyDayActive(context)) }
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (busyDayActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Chế độ Hôm nay bận / nghỉ ngơi", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (busyDayActive) "Đang giảm áp lực nhắc vận động/nước trong hôm nay (vẫn giữ nhắc thuốc an toàn)."
+                            else "Bật 1 chạm khi bạn bận hoặc mệt mà không cần xóa lịch định kỳ.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = busyDayActive,
+                        onCheckedChange = { enabled ->
+                            busyDayActive = enabled
+                            AdaptiveReminderPreferences.setBusyDayActive(context, enabled)
+                        },
+                    )
+                }
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "ALL" to "Tất cả",
@@ -590,20 +620,25 @@ private fun ReminderCard(
             if (reminder.requiresReview) {
                 ReminderNotice("Lịch cũ chưa được xác nhận. Rà soát và lưu lại toàn bộ cấu hình trước khi bật thông báo.", isError = false)
             } else {
-                Text("Múi giờ ${reminder.timezone} · Chạm để sửa, nhấn giữ để xóa", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dueAt != null && !reported && reminder.status == "ACTIVE") {
                     Text(
-                        "Kỳ gần nhất: ${Instant.parse(dueAt).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))}",
+                        "Kỳ gần nhất: ${Instant.parse(dueAt).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("HH:mm · dd/MM"))}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { onReport("COMPLETED") }, enabled = !isSaving) { Text("Hoàn thành") }
                         TextButton(onClick = { onReport("SKIPPED") }, enabled = !isSaving) { Text("Bỏ qua") }
-                        TextButton(onClick = { onReport("MISSED") }, enabled = !isSaving) { Text("Đã lỡ") }
+                        TextButton(onClick = { onReport("MISSED") }, enabled = !isSaving) { Text("Bỏ qua lần này") }
                     }
                 } else if (reported) {
                     Text("Kỳ gần nhất đã được ghi nhận.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onEdit, enabled = !isSaving) { Text("Sửa") }
+                    TextButton(onClick = onDelete, enabled = !isSaving) {
+                        Text("Xóa", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

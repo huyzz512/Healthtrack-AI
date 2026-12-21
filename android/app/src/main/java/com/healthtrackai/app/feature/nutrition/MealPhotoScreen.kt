@@ -5,21 +5,29 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -30,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import kotlinx.serialization.json.*
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,67 +84,173 @@ fun MealPhotoRoute(date: LocalDate, onDismiss: () -> Unit, onChanged: () -> Unit
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Text("Bữa ăn ngày ${state.date}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Nhận diện → kiểm tra món và khẩu phần → xác nhận lưu. Ảnh và bản nháp chỉ giữ trong phiên này.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching { camera.launch(null) }.onFailure { vm.showError("Không mở được máy ảnh. Hãy chọn ảnh từ thư viện.") }
-                                },
-                                enabled = !state.busy && state.items.none { it.locked }
-                            ) { Text("Chụp ảnh") }
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.onFailure { vm.showError("Không mở được thư viện ảnh.") }
-                                },
-                                enabled = !state.busy && state.items.none { it.locked }
-                            ) { Text("Chọn ảnh") }
-                            TextButton(
-                                onClick = {
-                                    runCatching { documents.launch(arrayOf("image/*")) }.onFailure { vm.showError("Không mở được tệp ảnh.") }
-                                },
-                                enabled = !state.busy && state.items.none { it.locked }
-                            ) { Text("Chọn tệp ảnh") }
+                        val formattedDate = remember(state.date) {
+                            runCatching { LocalDate.parse(state.date.toString()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
+                                .getOrDefault(state.date.toString())
                         }
+                        Text("Bữa ăn ngày $formattedDate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Chụp hoặc chọn ảnh → kiểm tra món và khẩu phần → lưu vào nhật ký.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    state.image?.let { encoded ->
-                        item {
+                    item {
+                        val canPick = !state.busy && state.items.none { it.locked }
+                        val encoded = state.image
+                        if (encoded != null) {
                             val image = remember(encoded) {
                                 val bytes = Base64.decode(encoded, Base64.NO_WRAP)
                                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                             }
                             image?.let {
-                                Image(it, "Ảnh bữa ăn đã chọn", Modifier.fillMaxWidth().heightIn(max = 220.dp), contentScale = ContentScale.Fit)
+                                Image(
+                                    it,
+                                    "Ảnh bữa ăn đã chọn",
+                                    Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(enabled = canPick) {
+                                        runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                            .onFailure {
+                                                runCatching { documents.launch(arrayOf("image/*")) }
+                                                    .onFailure { vm.showError("Không mở được thư viện ảnh.") }
+                                            }
+                                    },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxSize().padding(16.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.CameraAlt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(36.dp),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Chạm để chọn ảnh bữa ăn",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        "Ảnh chỉ dùng tạm trong phiên này để gợi ý món ăn.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching { camera.launch(null) }.onFailure { vm.showError("Không mở được máy ảnh. Hãy chọn ảnh từ thư viện.") }
+                                },
+                                enabled = canPick,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) {
+                                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Chụp ảnh")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                        .onFailure {
+                                            runCatching { documents.launch(arrayOf("image/*")) }
+                                                .onFailure { vm.showError("Không mở được thư viện ảnh.") }
+                                        }
+                                },
+                                enabled = canPick,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Thư viện ảnh")
                             }
                         }
                     }
                     item {
                         val disclosure = state.options?.get("mealPhotos")?.jsonObject?.get("description")?.jsonPrimitive?.content
+                        var showFullPolicy by remember { mutableStateOf(false) }
                         if (disclosure != null) {
-                            Text(disclosure, style = MaterialTheme.typography.bodySmall)
-                            Row {
-                                Checkbox(checked = state.accepted, onCheckedChange = vm::accept, enabled = !state.busy)
-                                Text(
-                                    "Tôi đồng ý gửi ảnh và tra tên món theo chính sách trên.",
-                                    Modifier.weight(1f).padding(top = 10.dp),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "Ảnh chỉ được gửi tới dịch vụ AI để ước tính tên món và calo, không lưu lại trên hệ thống. Bạn luôn có thể chỉnh sửa trước khi lưu.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    TextButton(
+                                        onClick = { showFullPolicy = !showFullPolicy },
+                                        contentPadding = PaddingValues(0.dp),
+                                    ) {
+                                        Text(if (showFullPolicy) "Ẩn chi tiết quyền riêng tư" else "Xem chi tiết quyền riêng tư")
+                                    }
+                                    if (showFullPolicy) {
+                                        Text(disclosure, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { vm.accept(!state.accepted) },
+                                    ) {
+                                        Checkbox(checked = state.accepted, onCheckedChange = vm::accept, enabled = !state.busy)
+                                        Text(
+                                            "Tôi đồng ý gửi ảnh để gợi ý món ăn và calo ước tính.",
+                                            Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
                             }
-                        }else TextButton(onClick = { vm.loadOptions() }, enabled = !state.busy) { Text("Tải chính sách xử lý ảnh") }
+                        } else TextButton(onClick = { vm.loadOptions() }, enabled = !state.busy) { Text("Tải thông tin quyền riêng tư") }
                         if (state.uncertain) {
+                            Spacer(Modifier.height(6.dp))
                             Text(
-                                "Kết quả lượt trước chưa chắc chắn. Kiểm tra cùng lượt sẽ không tạo lượt tính phí mới.",
-                                style = MaterialTheme.typography.bodySmall
+                                "Kết quả lượt trước chưa chắc chắn. Bạn có thể kiểm tra lại hoặc chỉnh sửa thủ công.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            OutlinedButton(onClick = vm::newAttempt, enabled = !state.busy) { Text("Tạo lượt nhận diện mới") }
+                            OutlinedButton(onClick = vm::newAttempt, enabled = !state.busy) { Text("Thử nhận diện lại") }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        val canRecognize = state.accepted && state.image != null && !state.busy && state.items.none { it.locked }
                         Button(
                             onClick = { vm.recognize() },
-                            enabled = state.accepted && state.image != null && !state.busy && state.items.none { it.locked }
-                        ) { Text(if (state.uncertain)"Kiểm tra cùng lượt" else "Nhận diện món ăn") }
+                            enabled = canRecognize,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(if (state.uncertain) "Kiểm tra lại lượt này" else "Nhận diện món ăn") }
+                        if (!canRecognize && !state.busy && state.items.none { it.locked }) {
+                            Text(
+                                when {
+                                    state.image == null && !state.accepted -> "Chọn ảnh bữa ăn và đánh dấu đồng ý để bắt đầu nhận diện."
+                                    state.image == null -> "Hãy chụp hoặc chọn ảnh bữa ăn trước."
+                                    else -> "Đánh dấu đồng ý ở trên để bắt đầu nhận diện."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                     if (state.busy)item {
                         LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -30,6 +30,8 @@ export interface Accounts {
   failures(id: string, count: number, window: Date | null, lockedUntil: Date | null): Promise<void>;
   password(id: string, hash: string, now: Date): Promise<void>;
   rename(id: string, fullName: string): Promise<Account>;
+  softDelete?(id: string, now: Date): Promise<string[]>;
+  exportPersonalData?(id: string): Promise<Record<string, unknown>>;
 }
 
 // The scope is an opaque transaction capability. Only infrastructure adapters

@@ -156,9 +156,10 @@ fun HealthSelectionPanel(
     val vm: HealthSelectionViewModel = viewModel(key = "health-selection-${category ?: sections.joinToString()}", factory = factory)
     val state by vm.state.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
+    var showSourceHistory by remember { mutableStateOf(false) }
     LaunchedEffect(refreshKey) { vm.refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { showSettings = true }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Tune, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -166,72 +167,91 @@ fun HealthSelectionPanel(
                 val period = when {
                     state.selection.startDate == today.minusDays(6).toString() && state.selection.endDate == today.toString() -> "7 ngày gần nhất"
                     state.selection.startDate == today.toString() && state.selection.endDate == today.toString() -> "Hôm nay"
-                    else -> "${state.selection.startDate} – ${state.selection.endDate}"
+                    else -> {
+                        val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                        val s = runCatching { LocalDate.parse(state.selection.startDate).format(fmt) }.getOrDefault(state.selection.startDate)
+                        val e = runCatching { LocalDate.parse(state.selection.endDate).format(fmt) }.getOrDefault(state.selection.endDate)
+                        "$s – $e"
+                    }
                 }
                 val required = sections.filter { it in HEALTH_SECTIONS }
                 val selected = required.count { it in state.selection.sources }
-                Text("$period · Nguồn $selected/${required.size}")
+                Text("$period · $selected/${required.size} nguồn")
             }
             IconButton(onClick = vm::refresh, enabled = !state.loading) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Tải lại dữ liệu")
             }
         }
         if (category != null) {
-            val metrics = when (category) {
-                "body-metrics" -> listOf("WEIGHT", "HEIGHT", "BMI")
-                "vital-signs" -> listOf("HEART_RATE", "BLOOD_PRESSURE", "BODY_TEMPERATURE", "RESPIRATORY_RATE", "OXYGEN_SATURATION")
-                "activity" -> listOf("STEPS", "EXERCISE")
-                else -> emptyList()
+            OutlinedButton(
+                onClick = { showSourceHistory = !showSourceHistory },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (showSourceHistory) "Ẩn lịch sử theo nguồn (${state.total} bản ghi)"
+                    else "Xem lịch sử theo nguồn (${state.total} bản ghi)",
+                )
             }
-            val metricLabels = mapOf(
-                "WEIGHT" to "Cân nặng",
-                "HEIGHT" to "Chiều cao",
-                "HEART_RATE" to "Nhịp tim",
-                "BLOOD_PRESSURE" to "Huyết áp",
-                "BODY_TEMPERATURE" to "Nhiệt độ",
-                "RESPIRATORY_RATE" to "Nhịp thở",
-                "OXYGEN_SATURATION" to "SpO₂",
-                "STEPS" to "Số bước",
-                "EXERCISE" to "Bài tập"
-            )
-            if (metrics.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = state.metric == null, onClick = { vm.metric(null) }, label = { Text("Mọi chỉ số") })
-                metrics.forEach {metric ->
-                    FilterChip(selected = state.metric == metric, onClick = { vm.metric(metric) }, label = { Text(metricLabels[metric] ?: metric) })
+            if (showSourceHistory) {
+                val metrics = when (category) {
+                    "body-metrics" -> listOf("WEIGHT", "HEIGHT", "BMI")
+                    "vital-signs" -> listOf("HEART_RATE", "BLOOD_PRESSURE", "BODY_TEMPERATURE", "RESPIRATORY_RATE", "OXYGEN_SATURATION")
+                    "activity" -> listOf("STEPS", "EXERCISE")
+                    else -> emptyList()
                 }
-            }
-            Row {
-                Switch(checked = state.allSources, onCheckedChange = vm::allSources)
-                Text("Lịch sử tất cả nguồn", modifier = Modifier.padding(12.dp))
-            }
-            Text("${state.total} bản ghi · dữ liệu ngoài chỉ đọc", style = MaterialTheme.typography.labelLarge)
-            state.rows.forEach { row ->
-                Card(
-                    onClick = {
-                        if (row.kind in setOf("BODY_METRIC", "VITAL_SIGN", "WORKOUT") && onManualOpen != null) onManualOpen(row.id) else vm.detail(row)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(observationTitle(row), fontWeight = FontWeight.Bold)
-                        Text(observationTime(row.observedAt), style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            if (row.source.sourceType == "HEALTH_CONNECT") "Health Connect · ${row.source.sourceApp.orEmpty()}" else "Tự nhập · ${row.source.sourceType}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        observationLines(row).forEach { Text(it) }
-                        if (row.event.endTime != null) Text(
-                            "${observationTime(row.event.startTime)} – ${observationTime(row.event.endTime)}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        if (row.dataState != "VALID")Text("Dữ liệu cũ chưa đầy đủ.", color = MaterialTheme.colorScheme.error)
+                val metricLabels = mapOf(
+                    "WEIGHT" to "Cân nặng",
+                    "HEIGHT" to "Chiều cao",
+                    "HEART_RATE" to "Nhịp tim",
+                    "BLOOD_PRESSURE" to "Huyết áp",
+                    "BODY_TEMPERATURE" to "Nhiệt độ",
+                    "RESPIRATORY_RATE" to "Nhịp thở",
+                    "OXYGEN_SATURATION" to "SpO₂",
+                    "STEPS" to "Số bước",
+                    "EXERCISE" to "Bài tập"
+                )
+                if (metrics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = state.metric == null, onClick = { vm.metric(null) }, label = { Text("Mọi chỉ số") })
+                    metrics.forEach { metric ->
+                        FilterChip(selected = state.metric == metric, onClick = { vm.metric(metric) }, label = { Text(metricLabels[metric] ?: metric) })
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = state.allSources, onCheckedChange = vm::allSources)
+                    Text("Bao gồm mọi nguồn dữ liệu", modifier = Modifier.padding(start = 12.dp))
+                }
+                state.rows.forEach { row ->
+                    Card(
+                        onClick = {
+                            if (row.kind in setOf("BODY_METRIC", "VITAL_SIGN", "WORKOUT") && onManualOpen != null) onManualOpen(row.id) else vm.detail(row)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(observationTitle(row), fontWeight = FontWeight.Bold)
+                            Text(observationTime(row.observedAt).substringBeforeLast(':'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (row.source.sourceType == "HEALTH_CONNECT") {
+                                    listOfNotNull("Health Connect", row.source.sourceApp?.takeIf(String::isNotBlank)).joinToString(" · ")
+                                } else {
+                                    "Bạn tự nhập"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            observationLines(row).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                            if (row.dataState != "VALID") Text("Dữ liệu cũ chưa đầy đủ.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (state.rows.isEmpty() && !state.loading) Text("Chưa có dữ liệu trong khoảng ngày và nguồn đã chọn.")
+                if (state.rows.size < state.total) OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
             }
-            if (state.rows.isEmpty() && !state.loading)Text("Chưa có dữ liệu trong khoảng ngày và nguồn đã chọn.")
-            if (state.rows.size<state.total)OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
         }
-        if (state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     if (showSettings) AlertDialog(
@@ -514,29 +534,71 @@ fun observationTitle(row: HealthObservation) = when (row.kind) {
     else -> "Bản ghi sức khỏe"
 }
 fun observationLines(row: HealthObservation): List<String> {
+    val activityNames = mapOf(
+        "WALKING" to "Đi bộ",
+        "RUNNING" to "Chạy bộ",
+        "CYCLING" to "Đạp xe",
+        "SWIMMING" to "Bơi lội",
+        "STRENGTH" to "Tập sức mạnh",
+        "YOGA" to "Yoga",
+        "HIKING" to "Leo núi",
+        "OTHER" to "Khác",
+    )
     val labels = mapOf(
-        "weightKg" to "Cân nặng (kg)",
-        "heightCm" to "Chiều cao (cm)",
+        "weightKg" to "Cân nặng",
+        "heightCm" to "Chiều cao",
         "bmi" to "BMI",
-        "heartRateBpm" to "Nhịp tim (bpm)",
-        "lastBpm" to "Mẫu nhịp tim mới nhất (bpm)",
+        "heartRateBpm" to "Nhịp tim",
+        "lastBpm" to "Nhịp tim mới nhất",
         "count" to "Số bước",
         "selectedSampleCount" to "Số mẫu trong khoảng",
         "sampleCount" to "Tổng mẫu",
-        "stageCount" to "Giai đoạn được ghi",
-        "systolicMmHg" to "Huyết áp tâm thu (mmHg)",
-        "diastolicMmHg" to "Huyết áp tâm trương (mmHg)",
-        "bodyTemperatureCelsius" to "Nhiệt độ (°C)",
-        "oxygenSaturationPercent" to "SpO₂ (%)",
-        "respiratoryRatePerMin" to "Nhịp thở (/phút)",
+        "stageCount" to "Giai đoạn giấc ngủ",
+        "systolicMmHg" to "Huyết áp tâm thu",
+        "diastolicMmHg" to "Huyết áp tâm trương",
+        "bodyTemperatureCelsius" to "Nhiệt độ",
+        "oxygenSaturationPercent" to "SpO₂",
+        "respiratoryRatePerMin" to "Nhịp thở",
         "exerciseTypeCode" to "Loại bài tập",
-        "durationSeconds" to "Thời lượng (giây)",
+        "durationSeconds" to "Thời lượng",
         "steps" to "Số bước",
-        "distanceMeters" to "Quãng đường (m)",
-        "caloriesBurnedKcal" to "Năng lượng (kcal)",
+        "distanceMeters" to "Quãng đường",
+        "caloriesBurnedKcal" to "Năng lượng tiêu hao",
         "activityType" to "Hoạt động"
     )
+    val units = mapOf(
+        "weightKg" to "kg",
+        "heightCm" to "cm",
+        "heartRateBpm" to "bpm",
+        "lastBpm" to "bpm",
+        "systolicMmHg" to "mmHg",
+        "diastolicMmHg" to "mmHg",
+        "bodyTemperatureCelsius" to "°C",
+        "oxygenSaturationPercent" to "%",
+        "respiratoryRatePerMin" to "lần/phút",
+        "distanceMeters" to "m",
+        "caloriesBurnedKcal" to "kcal",
+    )
     return row.summary.mapNotNull { (key, value) ->
-        if (key == "lastSampleTime" || value == JsonNull)null else "${labels[key]?:key}: ${(value as? JsonPrimitive)?.contentOrNull ?: "—"}"
+        if (key == "lastSampleTime" || value == JsonNull) return@mapNotNull null
+        val raw = (value as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val formatted = when (key) {
+            "activityType" -> activityNames[raw] ?: raw
+            "durationSeconds" -> {
+                val secs = raw.toLongOrNull()
+                if (secs != null) {
+                    val mins = (secs + 30) / 60
+                    if (mins >= 1) "$mins phút" else "$secs giây"
+                } else raw
+            }
+            else -> {
+                val num = raw.toBigDecimalOrNull()?.let {
+                    com.healthtrackai.app.core.presentation.formatHealthNumber(it)
+                } ?: raw
+                val unit = units[key]
+                if (unit != null) "$num $unit" else num
+            }
+        }
+        "${labels[key] ?: key}: $formatted"
     }
 }

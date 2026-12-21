@@ -168,10 +168,14 @@ fun TodayScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        PullToRefreshBox(isRefreshing = reminderState.isLoading || nutritionState.isLoading, onRefresh = { onReminderEvent(RemindersUiEvent.Refresh(selectedDate)); onNutritionEvent(NutritionUiEvent.Refresh(selectedDate)) }, modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = (reminderState.isLoading || nutritionState.isLoading) && timelineItems.isNotEmpty(),
+            onRefresh = { onReminderEvent(RemindersUiEvent.Refresh(selectedDate)); onNutritionEvent(NutritionUiEvent.Refresh(selectedDate)) },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, top = 20.dp, end = 18.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
@@ -220,7 +224,9 @@ fun TodayScreen(
                     if (selectedDate != today) TextButton(onClick = { selectDate(today) }) { Text("Về hôm nay") }
                 }
             }
-            if (reminderState.isLoading || nutritionState.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if ((reminderState.isLoading || nutritionState.isLoading) && timelineItems.isEmpty()) {
+                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
             if (reminderState.isOffline || nutritionState.isOffline || reminderState.errorMessage != null || nutritionState.errorMessage != null) item {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
@@ -301,25 +307,40 @@ fun TodayScreen(
                     }
                 }
             } else {
-                items(
-                    items = timelineItems,
-                    key = TodayTimelineItem::key,
-                ) { timelineItem ->
-                    when (timelineItem) {
-                        is TodayTimelineItem.Water -> TimelineRow(
-                            title = "Uống nước",
-                            detail = "${formatWaterVolume(timelineItem.intake.amountMl.toLong())} ml · Đã ghi nhận",
-                            time = formatIntakeTime(timelineItem.intake.consumedAt),
-                            icon = Icons.Rounded.WaterDrop,
-                            tint = Teal,
-                        )
-                        is TodayTimelineItem.Food -> TimelineRow(
-                            title = timelineItem.entry.foodName,
-                            detail = "${mealTypeLabel(timelineItem.entry.mealType)} · ${formatFoodDecimal(timelineItem.entry.caloriesKcal)} kcal",
-                            time = formatIntakeTime(timelineItem.entry.consumedAt),
-                            icon = Icons.Rounded.Restaurant,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                item(key = "today-timeline-card") {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            timelineItems.forEachIndexed { index, timelineItem ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 66.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    )
+                                }
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                    when (timelineItem) {
+                                        is TodayTimelineItem.Water -> TimelineRow(
+                                            title = "Uống nước",
+                                            detail = "${formatWaterVolume(timelineItem.intake.amountMl.toLong())} ml",
+                                            time = formatIntakeTime(timelineItem.intake.consumedAt),
+                                            icon = Icons.Rounded.WaterDrop,
+                                            tint = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
+                                        )
+                                        is TodayTimelineItem.Food -> TimelineRow(
+                                            title = timelineItem.entry.foodName,
+                                            detail = "${mealTypeLabel(timelineItem.entry.mealType)} · ${formatFoodDecimal(timelineItem.entry.caloriesKcal)} kcal",
+                                            time = formatIntakeTime(timelineItem.entry.consumedAt),
+                                            icon = Icons.Rounded.Restaurant,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -422,9 +443,11 @@ private fun NutritionAndWaterSummaryCard(
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
                     color = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
                     trackColor = com.healthtrackai.app.ui.theme.HealthPalette.NutritionTrack,
+                    drawStopIndicator = {},
                 )
+                val pct = ((waterTotal * 100L) / waterGoal).coerceIn(0L, 100L)
                 Text(
-                    if (waterTotal >= waterGoal) "Đã đạt mục tiêu nước bạn thiết lập." else "Còn ${formatWaterVolume(waterGoal.toLong() - waterTotal)} ml để đạt mục tiêu đã đặt.",
+                    if (waterTotal >= waterGoal) "Đã đạt mục tiêu nước hôm nay (100%)." else "Đạt $pct% · Còn ${formatWaterVolume(waterGoal.toLong() - waterTotal)} ml nữa.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

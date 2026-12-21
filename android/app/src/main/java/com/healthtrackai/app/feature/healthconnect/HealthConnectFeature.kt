@@ -280,13 +280,19 @@ private fun HealthConnectScreen(
                 ConnectCard(icon = { Icon(Icons.Rounded.HealthAndSafety, null) }, title = "Thiết bị") {
                     Text(state.providerMessage)
                     Text("Quyền đã cấp: ${availableTypes.joinToString { healthTypeLabel(it) }.ifBlank { "chưa có" }}")
-                    OutlinedButton(enabled = state.available && !busy, onClick = requestPermissions) {
-                        Icon(Icons.Rounded.FavoriteBorder, null)
+                    FilledTonalButton(
+                        enabled = state.available && !busy,
+                        onClick = requestPermissions,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Rounded.FavoriteBorder, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Chọn quyền đọc")
                     }
                     Text(
                         "Health Connect cần có dữ liệu từ ứng dụng nguồn. Cấp quyền đọc không tự tạo nhịp tim, cân nặng hoặc dữ liệu khác.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -298,45 +304,61 @@ private fun HealthConnectScreen(
             val localActive = active?.str("installationId") == state.installationId
             item {
                 ConnectCard(icon = { Icon(Icons.Rounded.CloudSync, null) }, title = "Đồng ý tải dữ liệu") {
-                    if (active == null) {
-                        Text("Chọn loại dữ liệu bạn muốn tải lên. Chỉ loại đang có quyền đọc mới được kết nối.")
-                        Column {
-                            HealthSyncRepository.TYPES_BY_PERMISSION.keys.forEach { type ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = type in selectedTypes,
-                                        onCheckedChange = { selectedTypes = if (it) selectedTypes + type else selectedTypes - type },
-                                        enabled = !busy && type in availableTypes
-                                    )
-                                    Text(healthTypeLabel(type))
+                    if (!state.available && active == null) {
+                        Text(
+                            "Cài đặt hoặc cập nhật Health Connect và cấp quyền đọc ở bước trên để chọn loại dữ liệu cần đồng bộ.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        if (active == null) {
+                            Text("Chọn loại dữ liệu bạn muốn tải lên. Chỉ loại đang có quyền đọc mới được kết nối.")
+                            Column {
+                                HealthSyncRepository.TYPES_BY_PERMISSION.keys.forEach { type ->
+                                    val hasPerm = type in availableTypes
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = hasPerm && type in selectedTypes,
+                                            onCheckedChange = { selectedTypes = if (it) selectedTypes + type else selectedTypes - type },
+                                            enabled = !busy && hasPerm,
+                                        )
+                                        Text(
+                                            healthTypeLabel(type),
+                                            color = if (hasPerm) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = consentChecked, onCheckedChange = { consentChecked = it })
-                        Text("Tôi đồng ý tải các loại đã chọn lên tài khoản hiện tại.")
-                    }
-                    when {
-                        active != null -> {
-                            val allowed = active["allowedDataTypes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
-                            Text("Đã kết nối: ${allowed.joinToString { healthTypeLabel(it) }}")
-                            if (!localActive) Text("Kết nối này thuộc lần cài đặt khác. Ngắt kết nối cũ trước khi tạo kết nối trên điện thoại này.")
-                            if (allowed.any { it !in availableTypes }) Text("Một số loại dữ liệu chưa có quyền đọc; lượt đồng bộ chỉ thực hiện phần được cấp quyền.")
-                            Button(
-                                enabled = !busy && state.available && localActive && consentChecked && allowed.any { it in availableTypes },
-                                onClick = { sync(active) }
-                            ) { Text("Đồng bộ ngay") }
-                            TextButton(enabled = !busy, onClick = { disconnect(active) }) { Text("Ngắt kết nối máy chủ") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = consentChecked,
+                                onCheckedChange = { consentChecked = it },
+                                enabled = !busy && (state.available || active != null),
+                            )
+                            Text("Tôi đồng ý tải các loại đã chọn lên tài khoản hiện tại.")
                         }
-                        historical != null -> Button(
-                            enabled = !busy && state.available && consentChecked && selectedTypes.any { it in availableTypes },
-                            onClick = { reconnect(historical, consentChecked, selectedTypes) }
-                        ) { Text("Kết nối lại theo đồng ý mới") }
-                        else -> Button(
-                            enabled = !busy && state.available && consentChecked && selectedTypes.any { it in availableTypes },
-                            onClick = { connect(consentChecked, selectedTypes) }
-                        ) { Text("Kết nối tài khoản máy chủ") }
+                        when {
+                            active != null -> {
+                                val allowed = active["allowedDataTypes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
+                                Text("Đã kết nối: ${allowed.joinToString { healthTypeLabel(it) }}")
+                                if (!localActive) Text("Kết nối này thuộc lần cài đặt khác. Ngắt kết nối cũ trước khi tạo kết nối trên điện thoại này.")
+                                if (allowed.any { it !in availableTypes }) Text("Một số loại dữ liệu chưa có quyền đọc; lượt đồng bộ chỉ thực hiện phần được cấp quyền.")
+                                Button(
+                                    enabled = !busy && state.available && localActive && consentChecked && allowed.any { it in availableTypes },
+                                    onClick = { sync(active) }
+                                ) { Text("Đồng bộ ngay") }
+                                TextButton(enabled = !busy, onClick = { disconnect(active) }) { Text("Ngắt kết nối") }
+                            }
+                            historical != null -> Button(
+                                enabled = !busy && state.available && consentChecked && selectedTypes.any { it in availableTypes },
+                                onClick = { reconnect(historical, consentChecked, selectedTypes) }
+                            ) { Text("Kết nối lại theo đồng ý mới") }
+                            else -> Button(
+                                enabled = !busy && state.available && consentChecked && selectedTypes.any { it in availableTypes },
+                                onClick = { connect(consentChecked, selectedTypes) }
+                            ) { Text("Bắt đầu kết nối") }
+                        }
                     }
                 }
             }
@@ -391,12 +413,14 @@ private fun HealthConnectScreen(
             }
             item {
                 Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 ) {
                     Text(
-                        "Bản ghi Health Connect được giữ riêng theo connection và provenance. Màn này không sửa bản ghi nguồn hoặc trộn chúng vào dữ liệu nhập tay.",
-                        Modifier.padding(16.dp)
+                        "Dữ liệu từ Health Connect được lưu tách biệt với số đo bạn tự nhập và không làm thay đổi dữ liệu gốc trên thiết bị.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(16.dp),
                     )
                 }
             }

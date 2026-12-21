@@ -69,6 +69,15 @@ export class PdfKitRenderer implements PdfRenderer {
         achievedPeriods: number;
         completionPercent: number | null;
       };
+      clinicalProfile?: {
+        birthDate: string | null;
+        sex: string;
+        bloodType: string | null;
+        allergies: { name: string; notes: string | null }[];
+        medicalHistory: { name: string; notes: string | null }[];
+        currentMedications: { name: string; notes: string | null; startDate: string | null; endDate: string | null }[];
+        notes: string | null;
+      } | null;
     };
     const doc = new PDFDocument({
       size: 'A4',
@@ -124,6 +133,44 @@ export class PdfKitRenderer implements PdfRenderer {
       line('Báo cáo ứng dụng, không phải chẩn đoán hoặc hồ sơ y tế được cơ sở y tế xác nhận.');
       line('Không có tóm tắt AI. Thiếu dữ liệu được giữ là thiếu; không suy diễn nguyên nhân bệnh lý.');
       doc.moveDown();
+      if (model.clinicalProfile) {
+        const profile = model.clinicalProfile;
+        const hasClinicalData = Boolean(
+          profile.bloodType ||
+          profile.birthDate ||
+          (profile.sex && profile.sex !== 'UNSPECIFIED') ||
+          profile.allergies.length > 0 ||
+          profile.currentMedications.length > 0 ||
+          profile.medicalHistory.length > 0 ||
+          profile.notes,
+        );
+        if (hasClinicalData) {
+          space(95);
+          line('Hồ sơ y tế cá nhân (Người dùng tự khai báo — hỗ trợ trao đổi khi đi khám)', true, 13);
+          const sexLabel = profile.sex === 'FEMALE' ? 'Nữ' : profile.sex === 'MALE' ? 'Nam' : profile.sex === 'OTHER' ? 'Khác' : 'Chưa khai báo';
+          line(`Nhóm máu: ${profile.bloodType ?? 'Chưa khai báo'} | Ngày sinh: ${profile.birthDate ?? 'Chưa khai báo'} | Giới tính: ${sexLabel}`);
+          if (profile.allergies.length > 0) {
+            line(`Dị ứng (${profile.allergies.length}): ${profile.allergies.map(a => a.notes ? `${a.name} (${a.notes})` : a.name).join('; ')}`);
+          } else {
+            line('Dị ứng: Chưa khai báo');
+          }
+          if (profile.currentMedications.length > 0) {
+            line(`Thuốc đang dùng (${profile.currentMedications.length}): ${profile.currentMedications.map(m => {
+              const period = m.startDate || m.endDate ? ` [${m.startDate ?? '?'} → ${m.endDate ?? 'nay'}]` : '';
+              return m.notes ? `${m.name}${period} — ${m.notes}` : `${m.name}${period}`;
+            }).join('; ')}`);
+          } else {
+            line('Thuốc đang dùng: Chưa khai báo');
+          }
+          if (profile.medicalHistory.length > 0) {
+            line(`Tiền sử bệnh / Bệnh nền: ${profile.medicalHistory.map(h => h.notes ? `${h.name} (${h.notes})` : h.name).join('; ')}`);
+          }
+          if (profile.notes) {
+            line(`Ghi chú y tế / Liên hệ khẩn cấp: ${profile.notes}`);
+          }
+          doc.moveDown();
+        }
+      }
       for (const section of model.sections) {
         space(70);
         line(SECTIONS[section.section] ?? section.section, true, 14);
