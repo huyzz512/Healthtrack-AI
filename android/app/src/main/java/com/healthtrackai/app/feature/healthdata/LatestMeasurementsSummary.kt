@@ -50,13 +50,11 @@ fun LatestMeasurementsSummary(
     }
     val sources = measurements.mapNotNull { it.sourceType }.distinct()
     val commonSource = sources.singleOrNull()
-    val formattedTimes = measurements.map { formatMeasurementTime(it.observedAt) }
-    val uniqueNonNullTimes = formattedTimes.filterNotNull().distinct()
-    val sharedTime = if (uniqueNonNullTimes.size == 1 && formattedTimes.all { it == null || it == uniqueNonNullTimes.first() }) {
-        uniqueNonNullTimes.first()
-    } else {
-        null
-    }
+    val latestTimestamp = measurements
+        .mapNotNull { it.observedAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } }
+        .maxOrNull()
+        ?.atZone(ZoneId.systemDefault())
+        ?.format(DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy"))
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -84,12 +82,7 @@ fun LatestMeasurementsSummary(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (sharedTime == null) {
-                                        MeasurementTime(measurement, commonSource == null)
-                                    }
-                                }
+                                Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 MeasurementValue(measurement)
                             }
                         }
@@ -100,9 +93,6 @@ fun LatestMeasurementsSummary(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 MeasurementValue(measurement)
-                                if (sharedTime == null) {
-                                    MeasurementTime(measurement, commonSource == null)
-                                }
                             }
                         }
                     }
@@ -113,14 +103,12 @@ fun LatestMeasurementsSummary(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (sharedTime != null) {
-                    Text(
-                        "Cập nhật: $sharedTime",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    text = latestTimestamp?.let { "Cập nhật $it" } ?: "Chưa có số đo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
                 TextButton(
                     onClick = onOpenBody,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -128,7 +116,6 @@ fun LatestMeasurementsSummary(
                     Text("Nhập số đo")
                 }
             }
-            if (state.loading || bodyLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.error != null) Text("Chưa cập nhật được sinh hiệu. Hãy thử tải lại.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             if (bodyError != null) Text("Chưa cập nhật được số đo bạn nhập; đang giữ số đã xác nhận nếu có.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }

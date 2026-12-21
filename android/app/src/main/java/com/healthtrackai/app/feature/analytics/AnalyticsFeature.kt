@@ -296,7 +296,7 @@ private fun AnalyticsScreen(
                             }
                         }
                         if (isNonDefault) {
-                            AssistChip(
+                            IconButton(
                                 onClick = {
                                     viewMode = AnalyticsViewMode.CHART
                                     val reset = AnalyticsSelection(
@@ -307,11 +307,14 @@ private fun AnalyticsScreen(
                                     applySelection(reset)
                                 },
                                 enabled = !state.loading,
-                                leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text("Đặt lại", maxLines = 1) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            )
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.RestartAlt,
+                                    contentDescription = "Đặt lại bộ lọc",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -392,9 +395,9 @@ private fun FilterBarPill(
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = label,
@@ -728,30 +731,35 @@ private fun AnalyticsResultPanel(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (onExplain != null && sectionKey.isNotBlank()) {
-                                Surface(
-                                    onClick = { onExplain(sectionKey, section.objects("series").firstOrNull()?.text("metric")) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    modifier = Modifier.heightIn(min = 40.dp),
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable { onExplain(sectionKey, section.objects("series").firstOrNull()?.text("metric")) },
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                        Text(
-                                            text = "AI giải thích",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = "AI giải thích",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
                                 }
                             }

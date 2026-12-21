@@ -1,6 +1,8 @@
 package com.healthtrackai.app.feature.aiassistant
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -18,11 +20,16 @@ import kotlinx.serialization.json.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HealthBriefingCard(state: AiUiState, onCreate: (Int) -> Unit, onOpen: () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Bản tin sức khỏe AI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(state.briefingText ?: "Điểm đáng chú ý từ dữ liệu của bạn, kèm nguồn và thời điểm cập nhật.",
-                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Bản tin sức khỏe AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(state.briefingText ?: "Tóm tắt điểm nổi bật từ dữ liệu của bạn.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             state.briefingAsOf?.let { Text("Dữ liệu lúc: ${analysisTime(it)}", style = MaterialTheme.typography.labelSmall) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onCreate(1) }, enabled = !state.sending) { Text("Hôm nay") }

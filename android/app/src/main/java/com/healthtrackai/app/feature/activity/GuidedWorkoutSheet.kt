@@ -1,6 +1,7 @@
 package com.healthtrackai.app.feature.activity
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,8 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,7 +46,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 enum class EnergyLevel(val label: String) {
-    LOW("Hơi mệt / Căng thẳng"),
+    LOW("Hơi mệt"),
     MEDIUM("Bình thường"),
     HIGH("Sung sức"),
 }
@@ -138,9 +142,11 @@ fun GuidedWorkoutLauncherCard(
     saving: Boolean,
     onCompletedWorkout: (type: String, startedAt: String, durationMinutes: Int, note: String, kcal: Double) -> Unit,
     modifier: Modifier = Modifier,
+    defaultExpanded: Boolean = false,
 ) {
     var selectedEnergy by remember { mutableStateOf(EnergyLevel.MEDIUM) }
     var selectedMinutes by remember { mutableIntStateOf(10) }
+    var expanded by remember { mutableStateOf(defaultExpanded) }
     var activePlan by remember { mutableStateOf<GuidedWorkoutPlan?>(null) }
 
     val recommended = remember(selectedEnergy, selectedMinutes) {
@@ -149,49 +155,73 @@ fun GuidedWorkoutLauncherCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Icon(
                     if (selectedEnergy == EnergyLevel.LOW) Icons.Rounded.SelfImprovement else Icons.Rounded.FitnessCenter,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
                 )
-                Text("Tập nhanh theo sức hôm nay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            Text("Chọn thời gian rảnh & cảm giác hiện tại — hoàn thành sẽ tự lưu vào nhật ký vận động.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(5, 10, 15).forEach { mins ->
-                    FilterChip(
-                        selected = selectedMinutes == mins,
-                        onClick = { selectedMinutes = mins },
-                        label = { Text("$mins phút") },
-                    )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Tập nhanh theo sức hôm nay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (!expanded) {
+                        Text(
+                            "${recommended.title} · ~${recommended.estimatedKcal.toInt()} kcal",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Thu gọn tập nhanh" else "Mở rộng tập nhanh",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EnergyLevel.entries.forEach { level ->
-                    FilterChip(
-                        selected = selectedEnergy == level,
-                        onClick = { selectedEnergy = level },
-                        label = { Text(level.label) },
-                    )
+            if (expanded) {
+                Text("Chọn thời gian và thể trạng để bắt đầu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(5, 10, 15).forEach { mins ->
+                        FilterChip(
+                            selected = selectedMinutes == mins,
+                            onClick = { selectedMinutes = mins },
+                            label = { Text("$mins phút") },
+                        )
+                    }
                 }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(recommended.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                Text("${recommended.summary} (~${recommended.estimatedKcal.toInt()} kcal)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(
-                onClick = { activePlan = recommended },
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text("Bắt đầu tập có đếm giờ", modifier = Modifier.padding(start = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EnergyLevel.entries.forEach { level ->
+                        FilterChip(
+                            selected = selectedEnergy == level,
+                            onClick = { selectedEnergy = level },
+                            label = { Text(level.label, maxLines = 1) },
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(recommended.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+                    Text("${recommended.summary} (~${recommended.estimatedKcal.toInt()} kcal)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button(
+                    onClick = { activePlan = recommended },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Text("Bắt đầu tập", modifier = Modifier.padding(start = 6.dp))
+                }
             }
         }
     }

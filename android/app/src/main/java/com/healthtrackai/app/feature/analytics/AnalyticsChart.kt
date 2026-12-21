@@ -3,7 +3,7 @@ package com.healthtrackai.app.feature.analytics
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,6 +132,21 @@ private fun formatDeltaPercent(pct: Double): String {
     return "$sign$mag%"
 }
 
+private fun formatDeltaArrowPercent(pct: Double): String {
+    val absPct = kotlin.math.abs(pct)
+    val arrow = when {
+        pct > 0.05 -> "↑ "
+        pct < -0.05 -> "↓ "
+        else -> ""
+    }
+    val mag = when {
+        absPct < 0.05 -> "0"
+        absPct < 1.0 -> formatHealthOneDecimal(absPct)
+        else -> formatHealthPercent(absPct)
+    }
+    return "$arrow$mag%"
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsSeries(series: JsonObject, section: String, summaryOnly: Boolean = false) {
@@ -147,22 +162,50 @@ fun AnalyticsSeries(series: JsonObject, section: String, summaryOnly: Boolean = 
             return
         }
         if (summaryOnly) {
+            val moodCounts = labels.map { mood ->
+                mood to ((counts?.get(mood) as? JsonPrimitive)?.intOrNull ?: 0)
+            }.sortedByDescending { it.second }
+            val totalCheckins = moodCounts.sumOf { it.second }
+            val maxCount = moodCounts.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                labels.forEach { mood ->
+                if (totalCheckins > 0) {
+                    Text(
+                        text = "$totalCheckins lượt ghi nhận",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                moodCounts.forEach { (mood, count) ->
                     val label = analyticsLabel(mood)
-                    val countText = (counts?.get(mood) as? JsonPrimitive)?.contentOrNull ?: "—"
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            "$countText lần",
-                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                    val isZero = count <= 0
+                    val valueColor = if (isZero) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else MaterialTheme.colorScheme.primary
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isZero) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "$count lần",
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = if (isZero) FontWeight.Normal else FontWeight.Bold,
+                                color = valueColor,
+                            )
+                        }
+                        if (!isZero) {
+                            LinearProgressIndicator(
+                                progress = { (count.toFloat() / maxCount).coerceIn(0.08f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(5.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                drawStopIndicator = {},
+                            )
+                        }
                     }
                 }
             }
@@ -238,9 +281,14 @@ fun AnalyticsSeries(series: JsonObject, section: String, summaryOnly: Boolean = 
                     }
                 }
                 comparison?.let { stats ->
-                    val deltaText = stats.deltaPercent?.let(::formatDeltaPercent)?.let { " · $it" }.orEmpty()
+                    val deltaText = stats.deltaPercent?.let(::formatDeltaArrowPercent)?.let { " · $it" }.orEmpty()
+                    val summaryLine = if (section == "NUTRITION") {
+                        "Tổng ${stats.observedCount}/${stats.totalCount} ngày · ${formatChartValue(stats.minValue, unit)}–${formatChartValue(stats.maxValue, unit)}/ngày$deltaText"
+                    } else {
+                        "${stats.observedCount}/${stats.totalCount} ngày · ${formatChartValue(stats.minValue, unit)}–${formatChartValue(stats.maxValue, unit)} $unit$deltaText"
+                    }
                     Text(
-                        text = "${stats.observedCount}/${stats.totalCount} ngày · ${formatChartValue(stats.minValue, unit)}–${formatChartValue(stats.maxValue, unit)} $unit$deltaText",
+                        text = summaryLine,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -523,13 +571,13 @@ fun AnalyticsChart(points: List<AnalyticsPoint>, title: String, unit: String, ba
             if (hasMissingDays) {
                 IconButton(
                     onClick = { showMissingInfo = true },
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = Icons.Outlined.Info,
                         contentDescription = "Giải thích khoảng trống biểu đồ",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

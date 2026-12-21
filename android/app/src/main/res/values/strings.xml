@@ -180,10 +180,10 @@
     <string name="overview_minutes">%1$s phút</string>
     <string name="overview_sessions">%1$s buổi tập</string>
     <string name="overview_activity_today">Hôm nay · nhập tay</string>
-    <string name="overview_record_activity">Ghi buổi tập hoặc xem mục tiêu</string>
+    <string name="overview_record_activity">Ghi buổi tập hoặc mục tiêu</string>
     <string name="overview_activity_sign_in">Đăng nhập để xem vận động</string>
     <string name="overview_not_synced">Chưa đồng bộ</string>
-    <string name="overview_connect_sleep">Kết nối và đồng bộ Health Connect</string>
+    <string name="overview_connect_sleep">Đồng bộ qua Health&#160;Connect</string>
     <string name="overview_select_source">Chọn nguồn</string>
     <string name="overview_sleep_sources">Nguồn giấc ngủ</string>
     <string name="overview_sleep_range">Xem ngày có dữ liệu gần nhất trong 30 ngày. Chọn riêng một nguồn Health Connect.</string>
@@ -502,7 +502,7 @@
     <string name="polish_mood_trends">Xu hướng</string>
     <string name="polish_manual_source">Nhập tay</string>
     <string name="polish_goal_badge">Mục tiêu %1$s · %2$s%%</string>
-    <string name="polish_greeting_name">Chào %1$s,</string>
+    <string name="polish_greeting_name">Chào %1$s</string>
     <string name="polish_quick_food">+ Ghi bữa ăn</string>
     <string name="polish_quick_mood">+ Ghi tâm trạng</string>
     <string name="polish_quick_vitals">+ Ghi sinh tồn</string>

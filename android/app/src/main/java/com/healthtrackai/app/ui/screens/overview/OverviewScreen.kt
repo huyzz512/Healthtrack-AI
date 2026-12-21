@@ -207,7 +207,7 @@ fun OverviewScreen(
     val waterGoalCelebration = stringResource(R.string.ui_overview_water_goal_celebration)
     val snackbarHostState = remember { SnackbarHostState() }
     val hapticFeedback = LocalHapticFeedback.current
-    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val windowSize = LocalWindowInfo.current.containerSize
     val singleColumnMetrics = largeText || with(LocalDensity.current) { windowSize.width.toDp() < 360.dp }
     LaunchedEffect(reminderState?.waterSummary?.totalAmountMl, reminderState?.waterSummary?.targetAmountMl) {
@@ -258,7 +258,7 @@ fun OverviewScreen(
         PullToRefreshBox(isRefreshing = state.backendStatus == BackendStatus.CHECKING || state.activityOverview.status == OverviewSummaryStatus.LOADING || state.sleepOverview.status == OverviewSummaryStatus.LOADING, onRefresh = { onEvent(DashboardUiEvent.Retry); onReminderEvent?.invoke(RemindersUiEvent.Refresh(LocalDate.now())) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -440,12 +440,21 @@ fun OverviewScreen(
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.ui_overview_quick_access), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text(stringResource(R.string.ui_overview_quick_access_description), fontSize = 12.sp, color = Muted)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.ui_overview_quick_access),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Ink,
+                    )
+                    TextButton(onClick = { onNavigate(FoundationFeature.Analytics) }) {
+                        Text(stringResource(R.string.ui_overview_analytics))
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
-                    TextButton(onClick = { onNavigate(FoundationFeature.Analytics) }) { Text(stringResource(R.string.ui_overview_analytics)) }
                 }
             }
             item {
@@ -466,30 +475,67 @@ fun OverviewScreen(
                 }
             }
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        val bodyMetricSubtitle = state.latestBodyMetric?.let { metric ->
-                            val weight = metric.weightKg?.let { "${formatHealthOneDecimal(it)} kg" }
-                            val bmi = metric.bmi?.let { "BMI ${formatHealthOneDecimal(it)}" }
-                            listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { stringResource(R.string.ui_overview_measurements_synced) }
-                        } ?: if (state.isLoadingBodyMetric) {
-                            stringResource(R.string.ui_overview_measurements_loading)
-                        } else if (state.bodyMetricError != null) {
-                            stringResource(R.string.ui_overview_measurements_error)
-                        } else {
-                            stringResource(R.string.ui_overview_measurements_empty)
+                val bodyMetricSubtitle = state.latestBodyMetric?.let { metric ->
+                    val weight = metric.weightKg?.let { "${formatHealthOneDecimal(it)} kg" }
+                    val bmi = metric.bmi?.let { "BMI ${formatHealthOneDecimal(it)}" }
+                    listOfNotNull(weight, bmi).joinToString(" · ").ifBlank { "Đã cập nhật" }
+                } ?: if (state.isLoadingBodyMetric) {
+                    "Đang tải…"
+                } else {
+                    "Chưa có số đo"
+                }
+                val bentoItems = listOf(
+                    BentoItem(
+                        title = "Cơ thể",
+                        subtitle = bodyMetricSubtitle,
+                        icon = Icons.Rounded.Straighten,
+                        accent = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
+                        pastel = com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground,
+                        onClick = { onNavigate(FoundationFeature.BodyMetrics) },
+                    ),
+                    BentoItem(
+                        title = "Sinh tồn",
+                        subtitle = "Huyết áp, SpO₂",
+                        icon = Icons.Rounded.FavoriteBorder,
+                        accent = com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent,
+                        pastel = com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground,
+                        onClick = { onNavigate(FoundationFeature.Vitals) },
+                    ),
+                    BentoItem(
+                        title = "Hồ sơ y tế",
+                        subtitle = "Tài liệu khám",
+                        icon = Icons.Rounded.MedicalInformation,
+                        accent = com.healthtrackai.app.ui.theme.HealthPalette.Primary,
+                        pastel = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = { onNavigate(FoundationFeature.MedicalRecords) },
+                    ),
+                    BentoItem(
+                        title = "Health Connect",
+                        subtitle = "Thiết bị đeo",
+                        icon = Icons.Rounded.HealthAndSafety,
+                        accent = com.healthtrackai.app.ui.theme.HealthPalette.MoodAccent,
+                        pastel = com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground,
+                        onClick = { onNavigate(FoundationFeature.HealthConnect) },
+                    ),
+                )
+                if (singleColumnMetrics) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        bentoItems.forEach { item ->
+                            BentoAccessCard(item = item, modifier = Modifier.fillMaxWidth())
                         }
-                        QuickAccessRow(stringResource(R.string.ui_overview_body_metrics), bodyMetricSubtitle, Icons.Rounded.Straighten, com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent, com.healthtrackai.app.ui.theme.HealthPalette.NutritionBackground) { onNavigate(FoundationFeature.BodyMetrics) }
-                        DividerInset()
-                        QuickAccessRow(stringResource(R.string.analysis_vitals), stringResource(R.string.overview_vitals_subtitle), Icons.Rounded.FavoriteBorder, com.healthtrackai.app.ui.theme.HealthPalette.ActivityAccent, com.healthtrackai.app.ui.theme.HealthPalette.ActivityBackground) { onNavigate(FoundationFeature.Vitals) }
-                        DividerInset()
-                        QuickAccessRow(stringResource(R.string.ui_overview_medical_records), stringResource(R.string.overview_medical_subtitle), Icons.Rounded.MedicalInformation, com.healthtrackai.app.ui.theme.HealthPalette.Primary, MaterialTheme.colorScheme.primaryContainer) { onNavigate(FoundationFeature.MedicalRecords) }
-                        DividerInset()
-                        QuickAccessRow("Health Connect", stringResource(R.string.overview_connect_subtitle), Icons.Rounded.HealthAndSafety, com.healthtrackai.app.ui.theme.HealthPalette.Primary, com.healthtrackai.app.ui.theme.HealthPalette.MoodBackground) { onNavigate(FoundationFeature.HealthConnect) }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        bentoItems.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                rowItems.forEach { item ->
+                                    BentoAccessCard(item = item, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -741,7 +787,12 @@ private fun MetricCard(
     onClick: () -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.5f
-    Card(modifier = modifier.heightIn(min = 138.dp).bouncyClick(onClick), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = background), border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .16f))) {
+    Card(
+        modifier = modifier.heightIn(min = 112.dp).bouncyClick(onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = background),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .18f)),
+    ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = .12f), modifier = Modifier.size(29.dp)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp)) } }
@@ -782,36 +833,66 @@ private fun MetricCard(
     }
 }
 
-@Composable
-private fun QuickAccessRow(title: String, subtitle: String, icon: ImageVector, accent: Color, pastel: Color, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(shape = CircleShape, color = pastel, modifier = Modifier.size(40.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp)) }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
-        }
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = Muted,
-            modifier = Modifier.size(22.dp),
-        )
-    }
-}
+private data class BentoItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val pastel: Color,
+    val onClick: () -> Unit,
+)
 
 @Composable
-private fun DividerInset() {
-    HorizontalDivider(Modifier.padding(start = 62.dp), color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+private fun BentoAccessCard(item: BentoItem, modifier: Modifier = Modifier) {
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    Card(
+        onClick = item.onClick,
+        modifier = modifier.heightIn(min = if (largeText) 88.dp else 112.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = RoundedCornerShape(12.dp), color = item.pastel, modifier = Modifier.size(38.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(item.icon, contentDescription = null, tint = item.accent, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = Muted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    maxLines = if (largeText) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 private data class QuickAction(
