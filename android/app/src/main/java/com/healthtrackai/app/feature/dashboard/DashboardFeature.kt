@@ -885,7 +885,8 @@ private fun DashboardAccountContent(
         }
     }
     val isDetailRoute = currentRoute.startsWith("detail/") || currentRoute == "health-guide"
-    val showAiBubbleOverlay = (!isDetailRoute && state.isAuthenticated != false) || assistantPresentation != AiAssistantPresentation.BUBBLE
+    val isAnalyticsTab = currentRoute == DashboardTab.SOURCES.route
+    val showAiBubbleOverlay = (!isDetailRoute && !isAnalyticsTab && state.isAuthenticated != false) || assistantPresentation != AiAssistantPresentation.BUBBLE
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,

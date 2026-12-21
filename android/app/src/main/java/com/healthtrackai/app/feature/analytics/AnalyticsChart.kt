@@ -1,16 +1,18 @@
 package com.healthtrackai.app.feature.analytics
 
 import androidx.compose.material.icons.rounded.BarChart
-
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.Icons
-
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import com.healthtrackai.app.ui.components.HealthEmptyState
-
 import com.healthtrackai.app.core.presentation.formatHealthDate
-
 import com.healthtrackai.app.core.presentation.formatHealthDecimal
-
 import com.healthtrackai.app.core.presentation.formatHealthNumber
+import com.healthtrackai.app.core.presentation.formatHealthOneDecimal
+import com.healthtrackai.app.core.presentation.formatHealthPercent
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -105,35 +107,203 @@ fun analyticsPoints(series: JsonObject): List<AnalyticsPoint> = series.objects("
     AnalyticsPoint(bucket.text("date").orEmpty(), text?.toDoubleOrNull()?.takeIf { it.isFinite() }, text ?: "—", bucket.text("state").orEmpty())
 }
 
+private fun formatChartValue(value: Double, unit: String): String {
+    val integerUnits = setOf("kcal", "mmHg", "bpm", "bước", "phút", "buổi", "m", "lần")
+    return if (unit in integerUnits) {
+        formatHealthPercent(value)
+    } else {
+        formatHealthOneDecimal(value)
+    }
+}
+
+private fun formatChartDecimalText(raw: String?, unit: String): String {
+    val parsed = raw?.toDoubleOrNull() ?: return raw ?: "—"
+    return formatChartValue(parsed, unit)
+}
+
+private fun formatDeltaPercent(pct: Double): String {
+    val absPct = kotlin.math.abs(pct)
+    val sign = if (pct > 0.05) "+" else if (pct < -0.05) "-" else ""
+    val mag = when {
+        absPct < 0.05 -> "0"
+        absPct < 1.0 -> formatHealthOneDecimal(absPct)
+        else -> formatHealthPercent(absPct)
+    }
+    return "$sign$mag%"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AnalyticsSeries(series: JsonObject, section: String) {
+fun AnalyticsSeries(series: JsonObject, section: String, summaryOnly: Boolean = false) {
     val title = analyticsLabel(series.text("metric").orEmpty())
     val unit = analyticsUnit(series.text("unit").orEmpty())
     val summary = series["summary"] as? JsonObject
     val buckets = series.objects("buckets")
     val counts = summary?.get("counts") as? JsonObject
     if (section == "MOOD") {
-        Text(analyticsLabel("MOOD"), style = MaterialTheme.typography.titleSmall)
-        // Mood categories are frequencies, never numeric mood scores.
         val labels = (counts?.keys.orEmpty() + buckets.flatMap { (it["counts"] as? JsonObject)?.keys.orEmpty() }).toSet()
-        if (labels.isEmpty()) Text(stringResource(R.string.analysis_no_data))
-        labels.forEach { mood ->
-            val points = buckets.map { bucket ->
-                val count = ((bucket["counts"] as? JsonObject)?.get(mood) as? JsonPrimitive)?.intOrNull
-                val available = bucket.text("state") in setOf("AVAILABLE", "PARTIAL")
-                AnalyticsPoint(bucket.text("date").orEmpty(), if (available) count?.toDouble() else null,
-                    if (available) count?.toString() ?: "—" else "—", bucket.text("state").orEmpty())
+        if (labels.isEmpty()) {
+            Text(stringResource(R.string.analysis_no_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return
+        }
+        if (summaryOnly) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                labels.forEach { mood ->
+                    val label = analyticsLabel(mood)
+                    val countText = (counts?.get(mood) as? JsonPrimitive)?.contentOrNull ?: "—"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            "$countText lần",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
-            val label = analyticsLabel(mood)
-            Text("$label · ${(counts?.get(mood) as? JsonPrimitive)?.contentOrNull ?: "—"} lần")
-            AnalyticsChart(points, label, "lần", bars = true)
+        } else {
+            labels.forEachIndexed { idx, mood ->
+                if (idx > 0) Spacer(Modifier.height(4.dp))
+                val points = buckets.map { bucket ->
+                    val count = ((bucket["counts"] as? JsonObject)?.get(mood) as? JsonPrimitive)?.intOrNull
+                    val available = bucket.text("state") in setOf("AVAILABLE", "PARTIAL")
+                    AnalyticsPoint(
+                        bucket.text("date").orEmpty(),
+                        if (available) count?.toDouble() else null,
+                        if (available) count?.toString() ?: "—" else "—",
+                        bucket.text("state").orEmpty(),
+                    )
+                }
+                val label = analyticsLabel(mood)
+                val countText = (counts?.get(mood) as? JsonPrimitive)?.contentOrNull ?: "—"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "$countText lần",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                AnalyticsChart(points, label, "lần", bars = true)
+            }
         }
     } else {
-        Text(stringResource(R.string.analysis_summary, title, formatHealthDecimal(summary?.let(::analyticsDecimal)) ?: "—", unit), style = MaterialTheme.typography.titleSmall)
-        if (series.text("state") != "AVAILABLE") Text(analyticsLabel(series.text("state").orEmpty()), style = MaterialTheme.typography.bodySmall)
+        val summaryRaw = summary?.let(::analyticsDecimal)
+        val summaryDisplay = formatChartDecimalText(summaryRaw, unit)
         val source = series["source"] as? JsonObject
-        source?.text("sourceType")?.let { Text(listOfNotNull(analyticsLabel(it), source.text("sourceApp")).joinToString(" · "), style = MaterialTheme.typography.labelSmall) }
-        AnalyticsChart(analyticsPoints(series), title, unit, bars = section in setOf("NUTRITION", "ACTIVITY", "SLEEP"))
+        val sourceLabel = source?.text("sourceType")?.let {
+            listOfNotNull(analyticsLabel(it), source.text("sourceApp")).joinToString(" · ")
+        }
+        val points = remember(series) { analyticsPoints(series) }
+        val comparison = remember(points) { computePeriodComparison(points) }
+
+        if (summaryOnly) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        sourceLabel?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = summaryDisplay,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (unit.isNotBlank()) {
+                            Text(
+                                text = unit,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                        }
+                    }
+                }
+                comparison?.let { stats ->
+                    val deltaText = stats.deltaPercent?.let(::formatDeltaPercent)?.let { " · $it" }.orEmpty()
+                    Text(
+                        text = "${stats.observedCount}/${stats.totalCount} ngày · ${formatChartValue(stats.minValue, unit)}–${formatChartValue(stats.maxValue, unit)} $unit$deltaText",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (section != "NUTRITION") {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = summaryDisplay,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (unit.isNotBlank()) {
+                            Text(
+                                text = unit,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp),
+                            )
+                        }
+                    }
+                    sourceLabel?.let { badge ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+                if (series.text("state") != "AVAILABLE") {
+                    Text(
+                        analyticsLabel(series.text("state").orEmpty()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            AnalyticsChart(points, title, unit, bars = section in setOf("NUTRITION", "ACTIVITY", "SLEEP"))
+        }
     }
 }
 
@@ -172,13 +342,15 @@ fun AnalyticsChart(points: List<AnalyticsPoint>, title: String, unit: String, ba
         return
     }
     val comparison = remember(points) { computePeriodComparison(points) }
+    val hasMissingDays = remember(points) { points.any { it.value == null } }
+    var showMissingInfo by remember { mutableStateOf(false) }
     // Reset only the visual reveal when the dataset changes, never interpolate missing values.
     val reveal = key(points, bars) {
         var visible by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { visible = true }
         val fraction by animateFloatAsState(
             targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(550, easing = FastOutSlowInEasing),
+            animationSpec = tween(280, easing = FastOutSlowInEasing),
             label = "analytics-data-reveal",
         )
         fraction
@@ -190,26 +362,25 @@ fun AnalyticsChart(points: List<AnalyticsPoint>, title: String, unit: String, ba
     val bottom = if (bars) minimum else minimum - spread * 0.1
     val top = maximum + spread * 0.1
     val point = points[selected]
-    val selectedText = stringResource(
-        R.string.analysis_selected_point,
-        formatHealthDate(point.date) ?: point.date,
-        formatHealthDecimal(point.display) ?: point.display,
-        unit,
-    ) + if (point.state != "AVAILABLE") " · " + analyticsLabel(point.state) else ""
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    val pointDisplayValue = formatChartDecimalText(point.display, unit)
+    val selectedDateText = formatHealthDate(point.date) ?: point.date
+    val selectedText = "$selectedDateText · $pointDisplayValue $unit" +
+        if (point.state != "AVAILABLE" && point.value != null) " · ${analyticsLabel(point.state)}" else ""
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            selectedText,
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
+            "${formatChartValue(bottom, unit)} $unit",
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("${formatHealthNumber(bottom)} $unit", style = MaterialTheme.typography.labelSmall)
-        Text("${formatHealthNumber(top)} $unit", style = MaterialTheme.typography.labelSmall)
+        Text(
+            "${formatChartValue(top, unit)} $unit",
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     Canvas(Modifier.fillMaxWidth().height(160.dp)
         .semantics { contentDescription = "$baseDescription. Đang chọn: $selectedText" }
@@ -292,39 +463,92 @@ fun AnalyticsChart(points: List<AnalyticsPoint>, title: String, unit: String, ba
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         chartTickIndices(points.size).forEach { index ->
-            Text(formatHealthDate(points[index].date)?.take(5) ?: points[index].date, style = MaterialTheme.typography.labelSmall,
-                color = if (index == selected) primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                formatHealthDate(points[index].date)?.take(5) ?: points[index].date,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = if (index == selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(onClick = { selected--; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, enabled = selected > 0) { Text(stringResource(R.string.analysis_previous)) }
-        TextButton(onClick = { selected++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, enabled = selected < points.lastIndex) { Text(stringResource(R.string.analysis_next)) }
-    }
-    comparison?.let { stats ->
-        val deltaText = stats.deltaPercent?.let { pct ->
-            val sign = if (pct > 0.5) "+" else ""
-            "$sign${formatHealthNumber(pct)}%"
-        } ?: "—"
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Góc nhìn mô tả (${stats.observedCount}/${stats.totalCount} ngày có dữ liệu)",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Dao động: ${formatHealthNumber(stats.minValue)} – ${formatHealthNumber(stats.maxValue)} $unit · Nửa sau so với nửa đầu: $deltaText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            IconButton(
+                onClick = { selected--; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                enabled = selected > 0,
+            ) {
+                Icon(Icons.Rounded.ChevronLeft, contentDescription = stringResource(R.string.analysis_previous))
+            }
+            Text(
+                text = selectedText,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            IconButton(
+                onClick = { selected++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                enabled = selected < points.lastIndex,
+            ) {
+                Icon(Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.analysis_next))
             }
         }
     }
-    Text(stringResource(R.string.analysis_chart_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (comparison != null || hasMissingDays) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val stripText = comparison?.let { stats ->
+                val deltaText = stats.deltaPercent?.let(::formatDeltaPercent)?.let { " · $it" }.orEmpty()
+                "${stats.observedCount}/${stats.totalCount} ngày có dữ liệu · ${formatChartValue(stats.minValue, unit)}–${formatChartValue(stats.maxValue, unit)} $unit$deltaText"
+            } ?: "Một số ngày chưa có dữ liệu"
+            Text(
+                text = stripText,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (hasMissingDays) {
+                IconButton(
+                    onClick = { showMissingInfo = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = "Giải thích khoảng trống biểu đồ",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (showMissingInfo) {
+        AlertDialog(
+            onDismissRequest = { showMissingInfo = false },
+            title = { Text("Cách đọc biểu đồ") },
+            text = {
+                Text(
+                    "Khoảng trống trên biểu đồ thể hiện ngày chưa có số đo. Ứng dụng không tự điền số 0 hoặc nối liền qua ngày thiếu dữ liệu.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showMissingInfo = false }) { Text("Đã hiểu") }
+            },
+        )
+    }
 }
 
