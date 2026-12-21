@@ -93,8 +93,8 @@ fun calculateDynamicCalorieBudget(
         else -> -78.0
     }
     val hasBody = weightKg != null && heightCm != null && weightKg in 25.0..250.0 && heightCm in 100.0..240.0
-    val base = if (hasBody) {
-        val bmr = 10.0 * weightKg!! + 6.25 * heightCm!! - 5.0 * ageYears + sexOffset
+    val base = if (weightKg != null && heightCm != null && weightKg in 25.0..250.0 && heightCm in 100.0..240.0) {
+        val bmr = 10.0 * weightKg + 6.25 * heightCm - 5.0 * ageYears + sexOffset
         (bmr * 1.375).roundToInt().coerceIn(1200, 3400)
     } else {
         1850

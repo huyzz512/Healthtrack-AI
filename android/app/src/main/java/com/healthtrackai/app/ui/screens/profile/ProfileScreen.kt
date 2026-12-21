@@ -99,10 +99,10 @@ fun ProfileScreen(
     activeGoalCount: Int? = null,
     activityStatus: OverviewSummaryStatus = OverviewSummaryStatus.LOADING,
 ) {
-    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -110,7 +110,7 @@ fun ProfileScreen(
         }
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -256,8 +256,29 @@ fun ProfileScreen(
                             Modifier.weight(1f),
                         )
                     }
-                    Text(bodyMetric?.let { "Bạn tự nhập · Lần đo gần nhất: ${bodyMeasurementTime(it.measuredAt)}" } ?: "Bạn chưa nhập số đo cơ thể.", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    androidx.compose.material3.TextButton(onClick = { onNavigate(FoundationFeature.BodyMetrics) }) { Text("Nhập số đo") }
+                    val formattedMeasureTime = bodyMetric?.measuredAt?.let { raw ->
+                        runCatching {
+                            java.time.Instant.parse(raw)
+                                .atZone(java.time.ZoneId.systemDefault())
+                                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy"))
+                        }.getOrDefault(bodyMeasurementTime(raw))
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            formattedMeasureTime?.let { "Cập nhật $it" } ?: "Bạn chưa nhập số đo cơ thể.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Muted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { onNavigate(FoundationFeature.BodyMetrics) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) { Text("Nhập số đo") }
+                    }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileMetricColumn(formatHealthDate(healthProfile?.birthDate) ?: stringResource(R.string.ui_profile_metric_missing), stringResource(R.string.ui_profile_birthday), Modifier.fillMaxWidth())
@@ -298,7 +319,7 @@ fun ProfileScreen(
         item { SectionTitle(stringResource(R.string.ui_profile_management), stringResource(R.string.ui_profile_management_description)) }
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -306,8 +327,8 @@ fun ProfileScreen(
                     ProfileAccessRow(
                         stringResource(R.string.ui_overview_body_metrics),
                         when {
-                            isLoadingBodyMetric -> "Đang tải từ máy chủ…"
-                            bodyMetricError != null -> "Không tải được số đo máy chủ"
+                            isLoadingBodyMetric -> "Đang tải…"
+                            bodyMetricError != null -> "Chưa tải được số đo"
                             bodyMetric != null -> "Số đo bạn nhập gần nhất"
                             else -> "Bạn chưa nhập số đo"
                         },
@@ -367,7 +388,7 @@ fun ProfileScreen(
         item { SectionTitle(stringResource(R.string.ui_profile_goals), stringResource(R.string.ui_profile_goals_description)) }
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -396,21 +417,12 @@ fun ProfileScreen(
         item { SectionTitle(stringResource(R.string.ui_profile_settings), stringResource(R.string.ui_profile_settings_description)) }
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 ThemeModeSettingRow(themeMode, onThemeModeChange)
             }
-        }
-        item {
-            Text(
-                stringResource(R.string.ui_profile_measurements_hint),
-                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                fontSize = 12.sp,
-                color = Muted,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

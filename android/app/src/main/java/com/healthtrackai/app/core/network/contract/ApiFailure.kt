@@ -120,7 +120,6 @@ fun apiFailureMessage(code: String): String = when (code) {
     "REPORT_CONTENT_UNAVAILABLE" -> "Tệp PDF hiện chưa tải được. Hãy thử tải lại sau."
     "REPORT_AUTHORIZATION_EXPIRED" -> "Phiên tạo báo cáo đã hết hiệu lực. Hãy đăng nhập rồi chọn thử lại."
     "REPORT_AI_SUMMARY_UNAVAILABLE" -> "Báo cáo hiện chưa hỗ trợ tóm tắt AI."
-    "RESOURCE_VERSION_CONFLICT" -> "Dữ liệu đã thay đổi. Hãy tải lại trước khi thử lại thao tác."
     "ACTIVITY_GOAL_CONFLICT" -> "Đã có mục tiêu trùng thời gian và nguồn. Hãy kiểm tra mục tiêu đang có."
     "ACTIVITY_ENTRY_INVALID" -> "Thông tin hoạt động chưa hợp lệ. Hãy kiểm tra thời lượng, thời gian và giá trị đã nhập."
     "ACTIVITY_NO_RECOMMENDATION" -> "Hiện chưa có gợi ý phù hợp với lựa chọn này."

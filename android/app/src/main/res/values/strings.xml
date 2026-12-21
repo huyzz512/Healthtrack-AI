@@ -6,7 +6,7 @@
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
     <string name="water_goal_title">Nước uống</string>
-    <string name="water_goal_server_value">%1$s ml / ngày · máy chủ</string>
+    <string name="water_goal_server_value">%1$s ml / ngày</string>
     <string name="water_goal_missing">Chưa có mục tiêu nước được lưu trên máy chủ</string>
     <string name="notification_channel_name">Nhắc lịch sức khỏe</string>
     <string name="notification_channel_silent_name">Nhắc lịch sức khỏe (im lặng)</string>
@@ -267,10 +267,10 @@
     <string name="ui_profile_measurements_hint">Chiều cao, cân nặng và BMI chỉ hiển thị khi có số đo trên máy chủ.</string>
     <string name="ui_profile_settings_description">Tùy chọn được áp dụng trực tiếp trên giao diện</string>
     <string name="ui_profile_settings">Cài đặt ứng dụng</string>
-    <string name="ui_profile_goals_description">Mục tiêu nước lấy từ nhắc uống nước trên máy chủ</string>
+    <string name="ui_profile_goals_description">Mục tiêu nước và vận động hằng ngày</string>
     <string name="ui_profile_goals">Mục tiêu cá nhân</string>
     <string name="ui_profile_alerts_description">Ngưỡng do bạn tự cấu hình · thông tin tham khảo</string>
-    <string name="ui_profile_reminders_description">Nhắc nước được đồng bộ với máy chủ</string>
+    <string name="ui_profile_reminders_description">Lịch uống nước, thuốc và giấc ngủ</string>
     <string name="ui_profile_profile_not_loaded">Chưa tải được hồ sơ sức khỏe</string>
     <string name="ui_profile_profile_empty">Chưa có thông tin khai báo</string>
     <string name="ui_profile_version">Đã đồng bộ, phiên bản %1$s</string>
@@ -285,7 +285,7 @@
     <string name="ui_profile_metric_missing">Chưa ghi nhận</string>
     <string name="ui_profile_sex">Giới tính</string>
     <string name="ui_profile_birthday">Ngày sinh</string>
-    <string name="ui_profile_synced_description">Tài khoản được đồng bộ từ máy chủ</string>
+    <string name="ui_profile_synced_description">Đã đồng bộ tài khoản</string>
     <string name="ui_profile_sign_in_description">Đăng nhập để đồng bộ hồ sơ</string>
     <string name="ui_profile_measurements_empty">Chưa có số đo</string>
     <string name="ui_profile_measurements_error">Không tải được</string>

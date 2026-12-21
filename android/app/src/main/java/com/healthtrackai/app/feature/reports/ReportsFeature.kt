@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.MedicalInformation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
@@ -247,16 +248,35 @@ fun ReportsRoute(onBack: (() -> Unit)? = null) {
 @Composable
 private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh: () -> Unit, change: (AnalyticsSelection) -> Unit,
     create: () -> Unit, retry: (JsonObject) -> Unit, more: () -> Unit, fileError: String?, onFile: (String, Boolean) -> Unit) {
-    var customizationExpanded by rememberSaveable { mutableStateOf(true) }
+    var customizationExpanded by rememberSaveable { mutableStateOf(false) }
+    var showReportInfo by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val pdfEnabled = (((state.options?.get("capabilities") as? JsonObject)?.get("realPdfEnabled")) as? JsonPrimitive)?.booleanOrNull == true
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it) } }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = { TopAppBar(expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp, title = { Text(stringResource(R.string.report_title), style = MaterialTheme.typography.titleMedium) },
-        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
-        actions = { IconButton(onClick = refresh, enabled = !state.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) } }) }) { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 96.dp else 64.dp,
+                title = { Text(stringResource(R.string.report_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+                actions = {
+                    IconButton(onClick = { showReportInfo = true }) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Thông tin báo cáo",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IconButton(onClick = refresh, enabled = !state.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
+                },
+            )
+        },
+    ) { padding ->
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = { if (!state.loading && !state.saving) refresh() }, modifier = Modifier.fillMaxSize().padding(padding)) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text(stringResource(R.string.report_intro), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "doctor-visit-presets") {
                 DoctorVisitPresetsCard(
                     selection = state.selection,
@@ -264,7 +284,6 @@ private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh:
                     enabled = !state.saving,
                     onApplyPreset = { presetSelection ->
                         change(presetSelection)
-                        customizationExpanded = true
                     },
                 )
             }
@@ -272,23 +291,29 @@ private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh:
                 TextButton(onClick = { customizationExpanded = !customizationExpanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(if (customizationExpanded) R.string.report_customize_hide else R.string.report_customize_show))
                 }
-                AnimatedVisibility(visible = customizationExpanded, enter = expandVertically(tween(300)) + fadeIn(tween(250)), exit = shrinkVertically(tween(250)) + fadeOut(tween(200))) {
+                AnimatedVisibility(visible = customizationExpanded, enter = expandVertically(tween(240)) + fadeIn(tween(200)), exit = shrinkVertically(tween(200)) + fadeOut(tween(180))) {
                     AnalyticsFilters(state.selection, state.options, state.goals, !state.saving, change)
                 }
             }
-            if (state.options != null && !pdfEnabled) item { Text(stringResource(R.string.report_pdf_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { Button(onClick = create, enabled = !state.saving && pdfEnabled && state.selection.sections.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.report_create)) } }
+            if (state.options != null && !pdfEnabled) item { Text(stringResource(R.string.report_pdf_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+            item {
+                Button(
+                    onClick = create,
+                    enabled = !state.saving && pdfEnabled && state.selection.sections.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.report_create)) }
+            }
             if (state.loading && state.reports.isEmpty()) item { HealthSkeletonCard() }
             else if (state.saving || state.downloading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            fileError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            item { Text(stringResource(R.string.report_history), style = MaterialTheme.typography.titleMedium) }
+            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
+            fileError?.let { item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
+            item { Text(stringResource(R.string.report_history), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             if (state.reports.isEmpty() && !state.loading && state.error == null) item { HealthEmptyState(Icons.Rounded.Assessment, stringResource(R.string.report_empty), stringResource(R.string.health_empty_description)) }
             items(state.reports, key = { it.text("id") ?: it.hashCode().toString() }) { report ->
                 val query = report["query"] as? JsonObject
                 val status = report.text("status").orEmpty()
                 Card(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,6 +346,19 @@ private fun ReportsScreen(state: ReportsUiState, onBack: (() -> Unit)?, refresh:
             if (state.hasMore) item { OutlinedButton(onClick = more, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.report_more)) } }
         }
         }
+    }
+    if (showReportInfo) {
+        AlertDialog(
+            onDismissRequest = { showReportInfo = false },
+            title = { Text("Báo cáo PDF sức khỏe") },
+            text = {
+                Text(
+                    "Báo cáo tổng hợp số liệu theo khoảng ngày và nguồn bạn chọn. Nguồn tự nhập luôn tách biệt với Health Connect để bác sĩ dễ đối chiếu.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = { TextButton(onClick = { showReportInfo = false }) { Text("Đã hiểu") } },
+        )
     }
 }
 
@@ -378,12 +416,12 @@ private fun DoctorVisitPresetsCard(
     onApplyPreset: (AnalyticsSelection) -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -397,13 +435,13 @@ private fun DoctorVisitPresetsCard(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "Gói chuẩn bị đi khám bác sĩ (1 chạm)",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "Gói chuẩn bị đi khám",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
             }
             Text(
-                text = "Chọn nhanh bộ chỉ số phù hợp; nguồn nhập tay được gán sẵn khi khả dụng và tách biệt hoàn toàn với Health Connect.",
+                text = "Chọn nhanh bộ chỉ số phù hợp khi đi khám.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -59,8 +59,8 @@ internal fun InsightEvidence(preview: JsonObject) {
             val available = summary?.get("state")?.jsonPrimitive?.content == "AVAILABLE"
             val caption=when(series["aggregation"]?.jsonPrimitive?.content){"MEAN"->"Trung bình trong kỳ";"SUM","UNION"->"Tổng trong kỳ";"COUNT"->"Số lần trong kỳ";else->"Trong kỳ"}
             Text(caption,style=MaterialTheme.typography.labelSmall)
-            val number = if(available && metric=="mood") summary?.get("latestMood")?.jsonPrimitive?.contentOrNull?.let(::analysisMood)
-                else if(available) summary?.get("value")?.jsonPrimitive?.contentOrNull?.let(::analysisNumber) else null
+            val number = if (available && metric == "mood") summary["latestMood"]?.jsonPrimitive?.contentOrNull?.let(::analysisMood)
+                else if (available) summary["value"]?.jsonPrimitive?.contentOrNull?.let(::analysisNumber) else null
             Text("${analysisMetricLabels[metric] ?: metric}: ${number ?: "Chưa đủ dữ liệu"} ${if(number != null && metric!="mood") analysisUnit(series["unit"]?.jsonPrimitive?.content) else ""} · ${if(series["sourceType"]?.jsonPrimitive?.content == "USER_INPUT") "Bạn tự ghi" else "Health Connect"}", style = MaterialTheme.typography.bodySmall)
             summary?.get("latestAt")?.jsonPrimitive?.contentOrNull?.let { Text("Quan sát gần nhất: ${analysisTime(it)}", style = MaterialTheme.typography.labelSmall) }
         }

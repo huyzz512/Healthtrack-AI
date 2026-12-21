@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -116,6 +117,7 @@ fun TodayScreen(
         runCatching { LocalDate.parse(selectedDateText) }.getOrDefault(today)
     }
     var celebrationActive by remember { mutableStateOf(false) }
+    var showTodayInfo by remember { mutableStateOf(false) }
     var previousWaterTotal by remember { mutableStateOf<Long?>(null) }
     var previousWaterDate by remember { mutableStateOf<LocalDate?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -175,17 +177,30 @@ fun TodayScreen(
         ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HealthScreenHeader(if (selectedDate == today) "Hôm nay" else "Nhật ký", "Nước uống và bữa ăn của bạn", Modifier.weight(1f))
+                    IconButton(onClick = { showTodayInfo = true }) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Thông tin nhật ký",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     IconButton(onClick = refresh, enabled = !reminderState.isLoading && !nutritionState.isLoading) { Icon(Icons.Rounded.Refresh, "Làm mới nhật ký") }
                 }
             }
             item {
-                OutlinedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedCard(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { selectDate(selectedDate.minusDays(1)) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Ngày trước") }
                         TextButton(
@@ -223,9 +238,6 @@ fun TodayScreen(
                     )
                     if (selectedDate != today) TextButton(onClick = { selectDate(today) }) { Text("Về hôm nay") }
                 }
-            }
-            if ((reminderState.isLoading || nutritionState.isLoading) && timelineItems.isEmpty()) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
             if (reminderState.isOffline || nutritionState.isOffline || reminderState.errorMessage != null || nutritionState.errorMessage != null) item {
                 OutlinedCard(Modifier.fillMaxWidth()) {
@@ -345,7 +357,13 @@ fun TodayScreen(
                 }
             }
             item {
-                OutlinedCard(onClick = onOpenAnalytics, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                OutlinedCard(
+                    onClick = onOpenAnalytics,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
                     Row(
                         Modifier.padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -353,18 +371,31 @@ fun TodayScreen(
                     ) {
                         Icon(Icons.Rounded.Insights, null, tint = Teal)
                         Column(Modifier.weight(1f)) {
-                            Text("Phân tích sức khỏe", fontWeight = FontWeight.SemiBold)
+                            Text("Phân tích", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Xem vận động, giấc ngủ và số đo theo khoảng ngày đã chọn.",
+                                "Xem biểu đồ và xu hướng theo khoảng ngày.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Mở phân tích sức khỏe")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Mở phân tích")
                     }
                 }
             }
         }
+        }
+        if (showTodayInfo) {
+            AlertDialog(
+                onDismissRequest = { showTodayInfo = false },
+                title = { Text("Nhật ký hôm nay") },
+                text = {
+                    Text(
+                        "Tổng năng lượng được tính từ những món bạn đã ghi nhận trong ngày, chưa bao gồm các bữa chưa nhập. Thao tác khi mất mạng sẽ tự đồng bộ khi có kết nối.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showTodayInfo = false }) { Text("Đã hiểu") } },
+            )
         }
         if (celebrationActive) {
             ConfettiCelebration(active = true, onFinished = { celebrationActive = false })
@@ -385,15 +416,15 @@ private fun NutritionAndWaterSummaryCard(
     canAddFood: Boolean,
 ) {
     Card(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Tổng quan trong ngày", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Tổng quan trong ngày", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -405,7 +436,7 @@ private fun NutritionAndWaterSummaryCard(
                     tint = com.healthtrackai.app.ui.theme.HealthPalette.NutritionAccent,
                     modifier = Modifier.size(22.dp)
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Nước uống", fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
@@ -416,9 +447,9 @@ private fun NutritionAndWaterSummaryCard(
                             reminderState.isOffline -> "Chưa có tổng đã xác nhận"
                             else -> "Chưa có tổng nước uống"
                         },
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 androidx.compose.material3.TextButton(
@@ -426,14 +457,14 @@ private fun NutritionAndWaterSummaryCard(
                     enabled = !reminderState.isSaving && canAddWater,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Ghi 250 ml")
+                    Text("+250 ml")
                 }
             }
             if (waterTotal != null && waterGoal != null && waterGoal > 0) {
                 val progress by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = (waterTotal.toFloat() / waterGoal).coerceIn(0f, 1f),
                     animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 900,
+                        durationMillis = 300,
                         easing = androidx.compose.animation.core.FastOutSlowInEasing,
                     ),
                     label = "today-water-progress",
@@ -447,8 +478,8 @@ private fun NutritionAndWaterSummaryCard(
                 )
                 val pct = ((waterTotal * 100L) / waterGoal).coerceIn(0L, 100L)
                 Text(
-                    if (waterTotal >= waterGoal) "Đã đạt mục tiêu nước hôm nay (100%)." else "Đạt $pct% · Còn ${formatWaterVolume(waterGoal.toLong() - waterTotal)} ml nữa.",
-                    style = MaterialTheme.typography.bodySmall,
+                    if (waterTotal >= waterGoal) "Đã đạt mục tiêu nước (100%)" else "Đạt $pct% · Còn ${formatWaterVolume(waterGoal.toLong() - waterTotal)} ml",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -464,7 +495,7 @@ private fun NutritionAndWaterSummaryCard(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Bữa ăn", fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
@@ -475,12 +506,12 @@ private fun NutritionAndWaterSummaryCard(
                             nutritionState.errorMessage != null -> nutritionState.errorMessage
                             else -> "Chưa ghi bữa ăn"
                         },
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
                         color = if (nutritionState.errorMessage != null && nutritionState.summary == null) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.onSurface
                         },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -501,12 +532,6 @@ private fun NutritionAndWaterSummaryCard(
                     Text("Ghi bữa ăn")
                 }
             }
-            Text(
-                "Năng lượng được tính từ những món bạn đã ghi, chưa bao gồm các bữa chưa nhập.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 18.sp,
-            )
         }
     }
 }

@@ -315,7 +315,6 @@ class DashboardViewModel(
                         refreshNutrition()
                         refreshMood()
                     }
-                    null -> Unit
                 }
             }
         }

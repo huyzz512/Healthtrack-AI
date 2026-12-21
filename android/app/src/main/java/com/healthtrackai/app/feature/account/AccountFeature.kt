@@ -2,7 +2,9 @@ package com.healthtrackai.app.feature.account
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.serialization.encodeToString
@@ -80,6 +82,7 @@ private val Ink: Color
     @Composable get() = MaterialTheme.colorScheme.onSurface
 private val Muted: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+private val AccountExportJson = Json { prettyPrint = true }
 
 data class AccountUiState(
     val user: AuthUserDto? = null,
@@ -207,7 +210,7 @@ class AccountViewModel(
             _uiState.value = _uiState.value.copy(isExporting = true, errorMessage = null, statusMessage = null)
             try {
                 val payload: JsonObject = repository.exportPersonalData()
-                val prettyJson = Json { prettyPrint = true }.encodeToString(payload)
+                val prettyJson = AccountExportJson.encodeToString(payload)
                 val date = java.time.LocalDate.now().toString()
                 _uiState.value = _uiState.value.copy(isExporting = false, statusMessage = "Đã chuẩn bị tệp dữ liệu cá nhân. Chọn thư mục để lưu.")
                 effectChannel.send(AccountUiEffect.ExportReady("healthtrack-data-$date.json", prettyJson))
@@ -387,15 +390,26 @@ private fun AccountScreen(
     onBack: () -> Unit,
 ) {
     var editDialogVisible by remember { mutableStateOf(false) }
+    var showAccountInfo by remember { mutableStateOf(false) }
     var editedName by remember(state.user?.fullName) { mutableStateOf(state.user?.fullName.orEmpty()) }
 
     Scaffold(
         topBar = {
             androidx.compose.material3.TopAppBar(
-                title = { Text(stringResource(R.string.profile_account_action), style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.profile_account_action), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = { androidx.compose.material3.IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
-                actions = { androidx.compose.material3.IconButton(onClick = { onEvent(AccountUiEvent.Refresh) }, enabled = !state.isLoading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) } },
-                expandedHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
+                actions = {
+                    androidx.compose.material3.IconButton(onClick = { showAccountInfo = true }) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Thông tin tài khoản",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    androidx.compose.material3.IconButton(onClick = { onEvent(AccountUiEvent.Refresh) }, enabled = !state.isLoading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
+                },
+                expandedHeight = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 96.dp else 64.dp,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -403,26 +417,12 @@ private fun AccountScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Text(stringResource(R.string.ui_account_description), style = MaterialTheme.typography.bodyMedium, color = Muted) }
             if (state.isLoading) {
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                    ) {
-                        Column(
-                            Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(color = Teal)
-                            Text(stringResource(R.string.ui_account_loading), color = Muted)
-                        }
-                    }
+                    com.healthtrackai.app.ui.components.HealthSkeletonCard()
                 }
             } else if (state.user == null) {
                 item {
@@ -460,8 +460,9 @@ private fun AccountScreen(
                 }
                 item {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(
                             Modifier.fillMaxWidth().padding(16.dp),
@@ -493,14 +494,6 @@ private fun AccountScreen(
                     }
                 }
                 item {
-                    Text(
-                        stringResource(R.string.ui_account_help),
-                        fontSize = 12.sp,
-                        color = Muted,
-                        lineHeight = 18.sp,
-                    )
-                }
-                item {
                     var confirmSignOutAll by remember { mutableStateOf(false) }
                     var confirmDeleteAccount by remember { mutableStateOf(false) }
                     var deletePassword by remember { mutableStateOf("") }
@@ -522,12 +515,12 @@ private fun AccountScreen(
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Quyền riêng tư & Dữ liệu cá nhân", fontWeight = FontWeight.Bold, color = Ink)
                                 Text(
-                                    "Bạn có thể tải xuống bản sao dữ liệu sức khỏe của mình hoặc xóa vĩnh viễn tài khoản bất cứ lúc nào.",
+                                    "Tải bản sao dữ liệu hoặc xóa tài khoản của bạn.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Muted,
                                 )
@@ -622,6 +615,20 @@ private fun AccountScreen(
         }
     }
 
+    if (showAccountInfo) {
+        AlertDialog(
+            onDismissRequest = { showAccountInfo = false },
+            title = { Text("Tài khoản & Dữ liệu") },
+            text = {
+                Text(
+                    "Bạn có thể đổi tên hiển thị, xác minh thông tin liên hệ, tải bản sao dữ liệu sức khỏe hoặc xóa tài khoản bất cứ lúc nào.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = { TextButton(onClick = { showAccountInfo = false }) { Text("Đã hiểu") } },
+        )
+    }
+
     if (state.verification.isOpen && state.user != null) {
         ContactVerificationDialog(state.verification, onEvent)
     }
@@ -667,11 +674,11 @@ private fun AccountIdentityCard(
     user: AuthUserDto,
     onEditName: () -> Unit,
 ) {
-    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         if (largeText) {
             Column(
