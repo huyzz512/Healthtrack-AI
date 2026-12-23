@@ -7,7 +7,7 @@
     <string name="theme_dark">Tối</string>
     <string name="water_goal_title">Nước uống</string>
     <string name="water_goal_server_value">%1$s ml / ngày</string>
-    <string name="water_goal_missing">Chưa có mục tiêu nước được lưu trên máy chủ</string>
+    <string name="water_goal_missing">Chưa đặt mục tiêu nước hằng ngày</string>
     <string name="notification_channel_name">Nhắc lịch sức khỏe</string>
     <string name="notification_channel_silent_name">Nhắc lịch sức khỏe (im lặng)</string>
     <string name="notification_channel_description">Thông báo nhắc lịch do bạn thiết lập trong ứng dụng.</string>
@@ -186,7 +186,7 @@
     <string name="overview_connect_sleep">Đồng bộ qua Health&#160;Connect</string>
     <string name="overview_select_source">Chọn nguồn</string>
     <string name="overview_sleep_sources">Nguồn giấc ngủ</string>
-    <string name="overview_sleep_range">Xem ngày có dữ liệu gần nhất trong 30 ngày. Chọn riêng một nguồn Health Connect.</string>
+    <string name="overview_sleep_range">Đồng bộ qua Health&#160;Connect</string>
     <string name="overview_sleep_no_data">Chưa có dữ liệu ngủ</string>
     <string name="overview_sleep_no_recent">Không có dữ liệu trong 30 ngày gần nhất</string>
     <string name="overview_sleep_sign_in">Đăng nhập để xem giấc ngủ</string>

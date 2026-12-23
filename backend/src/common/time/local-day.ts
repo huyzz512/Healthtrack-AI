@@ -1,3 +1,26 @@
+const IANA_TIMEZONE_ALIASES: Record<string, string> = {
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Etc/UTC': 'UTC',
+  'Etc/GMT': 'UTC',
+};
+
+export function canonicalizeTimezone(value: string): string {
+  const resolved = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+  return IANA_TIMEZONE_ALIASES[resolved] ?? resolved;
+}
+
+export function sameTimezone(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return canonicalizeTimezone(a) === canonicalizeTimezone(b);
+  } catch {
+    return false;
+  }
+}
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 function formatter(zone: string): Intl.DateTimeFormat {
   let result = formatters.get(zone);

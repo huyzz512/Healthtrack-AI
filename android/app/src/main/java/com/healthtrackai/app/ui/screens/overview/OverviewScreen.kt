@@ -412,7 +412,6 @@ fun OverviewScreen(
                         ) {
                             when (state.sleepOverview.status) {
                                 OverviewSummaryStatus.SIGN_IN_REQUIRED -> onNavigate(FoundationFeature.Auth)
-                                OverviewSummaryStatus.NOT_SYNCED -> onNavigate(FoundationFeature.HealthConnect)
                                 OverviewSummaryStatus.CHOOSE_SOURCE -> sleepSourceDialogVisible = true
                                 else -> onNavigate(FoundationFeature.Sleep)
                             }
@@ -605,6 +604,7 @@ fun OverviewScreen(
                     Text(stringResource(R.string.ui_overview_log_weight))
                 }
                 listOf(
+                    Triple("Ghi giấc ngủ", Icons.Rounded.Bedtime, FoundationFeature.Sleep),
                     Triple("Ghi bữa ăn", Icons.Rounded.Restaurant, FoundationFeature.Nutrition),
                     Triple("Ghi tâm trạng", Icons.Rounded.Mood, FoundationFeature.Mood),
                     Triple("Ghi dấu hiệu sinh tồn", Icons.Rounded.FavoriteBorder, FoundationFeature.Vitals),

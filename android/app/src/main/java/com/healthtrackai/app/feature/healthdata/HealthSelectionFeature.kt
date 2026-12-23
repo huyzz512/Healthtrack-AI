@@ -256,7 +256,7 @@ fun HealthSelectionPanel(
                 if (state.rows.size < state.total) OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
             }
         }
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.loading && showSourceHistory) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     var sourceInfoSection by remember { mutableStateOf<String?>(null) }
@@ -698,16 +698,9 @@ fun healthOverviewState(key: String): HealthOverviewState {
     val state by vm.state.collectAsStateWithLifecycle()
     return state
 }
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepHistoryRoute(onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Giấc ngủ") }, navigationIcon = { TextButton(onClick = onBack) { Text("Quay lại") } })
-        }
-    ) {padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) { HealthSelectionPanel(listOf("SLEEP"), "sleep", "SLEEP") }
-    }
+    com.healthtrackai.app.feature.sleep.SleepRoute(onBack = onBack)
 }
 fun observationTime(value: String?): String = runCatching {
     Instant.parse(value).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
@@ -717,7 +710,7 @@ fun observationTitle(row: HealthObservation) = when (row.kind) {
     "HC_HEIGHT" -> "Chiều cao"
     "HC_HEART_RATE", "VITAL_SIGN" -> "Dấu hiệu sinh tồn"
     "HC_STEPS" -> "Số bước"
-    "HC_SLEEP" -> "Giấc ngủ"
+    "HC_SLEEP", "SLEEP_SESSION" -> "Giấc ngủ"
     "HC_EXERCISE", "WORKOUT" -> "Buổi vận động"
     else -> "Bản ghi sức khỏe"
 }
@@ -742,6 +735,8 @@ fun observationLines(row: HealthObservation): List<String> {
         "selectedSampleCount" to "Số mẫu trong khoảng",
         "sampleCount" to "Tổng mẫu",
         "stageCount" to "Giai đoạn giấc ngủ",
+        "durationMinutes" to "Thời lượng ngủ",
+        "quality" to "Chất lượng",
         "systolicMmHg" to "Huyết áp tâm thu",
         "diastolicMmHg" to "Huyết áp tâm trương",
         "bodyTemperatureCelsius" to "Nhiệt độ",
@@ -766,6 +761,7 @@ fun observationLines(row: HealthObservation): List<String> {
         "respiratoryRatePerMin" to "lần/phút",
         "distanceMeters" to "m",
         "caloriesBurnedKcal" to "kcal",
+        "durationMinutes" to "phút",
     )
     return row.summary.mapNotNull { (key, value) ->
         if (key == "lastSampleTime" || value == JsonNull) return@mapNotNull null

@@ -47,9 +47,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -203,20 +203,22 @@ fun RemindersScreen(
                     IconButton(onClick = { onEvent(RemindersUiEvent.Refresh()) }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Đồng bộ")
                     }
+                    IconButton(
+                        onClick = { requireNotificationPermission(::openCreateEditor) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Tạo nhắc lịch")
+                    }
                 },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { requireNotificationPermission(::openCreateEditor) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Icon(Icons.Rounded.Add, contentDescription = "Tạo nhắc lịch") }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { innerPadding ->
         Column(
-            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 96.dp),
+            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

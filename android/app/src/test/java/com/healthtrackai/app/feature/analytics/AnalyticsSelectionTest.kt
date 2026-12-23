@@ -35,10 +35,10 @@ class AnalyticsSelectionTest {
             .forEach { selection -> assertThrows(IllegalArgumentException::class.java) { selection.request() } }
     }
 
-    @Test fun sleepRequiresAnExplicitHealthConnectSource() {
+    @Test fun sleepRequiresAnExplicitSourceAndSupportsManualOrHealthConnect() {
         assertThrows(IllegalArgumentException::class.java) { base.copy(sections = setOf("SLEEP")).request() }
-        assertThrows(IllegalArgumentException::class.java) { base.copy(sections = setOf("SLEEP"), sources = mapOf("SLEEP" to manual)).request() }
         assertThrows(IllegalArgumentException::class.java) { base.copy(sections = setOf("SLEEP"), sources = mapOf("SLEEP" to buildJsonObject { put("sourceType", "HEALTH_CONNECT") })).request() }
+        assertEquals("USER_INPUT", (base.copy(sections = setOf("SLEEP"), sources = mapOf("SLEEP" to manual)).request()["sleepSource"] as JsonObject).text("sourceType"))
         assertEquals(imported.text("sourceApp"), (base.copy(sections = setOf("SLEEP"), sources = mapOf("SLEEP" to imported)).request()["sleepSource"] as JsonObject).text("sourceApp"))
     }
 
@@ -47,9 +47,10 @@ class AnalyticsSelectionTest {
         assertThrows(IllegalArgumentException::class.java) { base.copy(sections = setOf("GOALS"), goalIds = (1..11).map { "goal-$it" }.toSet()).request() }
     }
 
-    @Test fun sourceChoicesRespectSupportedSectionsAndNeverOfferManualSleep() {
-        val options = buildJsonObject { put("sources", JsonArray(listOf(manual, imported, buildJsonObject { put("sourceType", "USER_INPUT"); put("supportedSections", buildJsonArray { add("SLEEP") }) }))) }
-        assertEquals(listOf(imported), supportedSources(options, "SLEEP"))
+    @Test fun sourceChoicesRespectSupportedSections() {
+        val manualSleep = buildJsonObject { put("sourceType", "USER_INPUT"); put("supportedSections", buildJsonArray { add("SLEEP") }) }
+        val options = buildJsonObject { put("sources", JsonArray(listOf(manual, imported, manualSleep))) }
+        assertEquals(listOf(imported, manualSleep), supportedSources(options, "SLEEP"))
         assertEquals(listOf(manual), supportedSources(options, "BODY_METRICS"))
     }
 }

@@ -4,6 +4,7 @@ import type { Principal } from '../auth/auth.crypto.js';
 import { BodyMetricsApplicationService } from '../body-metrics/body-metrics.service.js';
 import { VitalSignsApplicationService } from '../vital-signs/vital-signs.service.js';
 import { ActivityApplicationService } from '../activity/activity.service.js';
+import { SleepApplicationService } from '../sleep/sleep.service.js';
 import { HealthSyncApplicationService } from '../health-sync/health-sync.service.js';
 import { AnalyticsApplicationService } from '../analytics/analytics.service.js';
 import type { SyncType } from '../health-sync/health-sync.input.js';
@@ -13,7 +14,7 @@ import { QueryBudget } from '../../common/analytics/source.js';
 import { database, resourceError } from '../../common/validation/health-input.js';
 import { historyInput } from './health-data.input.js';
 import type { Category } from './health-data.input.js';
-import { compareRows, importedObservation, manualMeasurement, manualWorkout, matches } from './health-data.mapping.js';
+import { compareRows, importedObservation, manualMeasurement, manualSleep, manualWorkout, matches } from './health-data.mapping.js';
 import type { HealthDataRow } from './health-data.mapping.js';
 
 const TYPES: Record<Category, SyncType[]> = { 'body-metrics': ['WEIGHT','HEIGHT'], 'vital-signs': ['HEART_RATE'], activity: ['STEPS','EXERCISE'], sleep: ['SLEEP'] };
@@ -23,6 +24,7 @@ export class HealthDataApplicationService {
     @Inject(BodyMetricsApplicationService) private readonly body: BodyMetricsApplicationService,
     @Inject(VitalSignsApplicationService) private readonly vitals: VitalSignsApplicationService,
     @Inject(ActivityApplicationService) private readonly activity: ActivityApplicationService,
+    @Inject(SleepApplicationService) private readonly sleep: SleepApplicationService,
     @Inject(HealthSyncApplicationService) private readonly sync: HealthSyncApplicationService,
     @Inject(AnalyticsApplicationService) private readonly analytics: AnalyticsApplicationService,
     @Inject(MeasurementClock) private readonly clock: MeasurementClock) {}
@@ -45,6 +47,8 @@ export class HealthDataApplicationService {
         for (const row of await this.vitals.healthHistory(principal, scope, query)) { budget.addRecord('vital', row.id); rows.push(manualMeasurement(row, true)); }
       } else if (!query.source && category === 'activity') {
         for (const row of await this.activity.healthHistory(principal, scope, query.from, query.to)) { budget.addRecord('workout', row.id); rows.push(manualWorkout(row)); }
+      } else if (!query.source && category === 'sleep') {
+        for (const row of await this.sleep.healthHistory(principal, scope, query.from, query.to)) { budget.addRecord('sleep', row.id); rows.push(manualSleep(row)); }
       }
       if (query.sourceType === null || query.sourceType === 'HEALTH_CONNECT') {
         for (const type of TYPES[category]) {

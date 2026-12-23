@@ -48,9 +48,56 @@ const SECTIONS: Record<string, string> = {
   VITAL_SIGNS: 'Chỉ số sinh tồn',
   ACTIVITY: 'Vận động',
   NUTRITION: 'Dinh dưỡng',
-  MOOD: 'Cảm xúc',
+  MOOD: 'Tâm trạng',
   GOALS: 'Mục tiêu',
-  SLEEP: 'Thời lượng phiên ngủ'
+  SLEEP: 'Giấc ngủ'
+};
+const METRICS: Record<string, string> = {
+  heightCm: 'Chiều cao',
+  weightKg: 'Cân nặng',
+  bmi: 'BMI',
+  heartRateBpm: 'Nhịp tim',
+  systolicMmHg: 'Huyết áp tâm thu',
+  diastolicMmHg: 'Huyết áp tâm trương',
+  bodyTemperatureCelsius: 'Nhiệt độ cơ thể',
+  respiratoryRatePerMin: 'Nhịp thở',
+  oxygenSaturationPercent: 'SpO₂',
+  steps: 'Số bước',
+  activeMinutes: 'Phút vận động',
+  workoutSessions: 'Số buổi tập',
+  distanceMeters: 'Quãng đường',
+  caloriesBurnedKcal: 'Calo tiêu hao',
+  caloriesKcal: 'Năng lượng nạp vào',
+  mood: 'Tâm trạng',
+  sleepDurationMinutes: 'Thời lượng ngủ'
+};
+const AGGREGATIONS: Record<string, string> = {
+  MEAN: 'Trung bình',
+  SUM: 'Tổng',
+  UNION: 'Tổng hợp',
+  COUNT: 'Số lần',
+  LATEST: 'Gần nhất'
+};
+const MOODS: Record<string, string> = {
+  HAPPY: 'Vui vẻ',
+  NORMAL: 'Bình thường',
+  SAD: 'Buồn',
+  STRESSED: 'Căng thẳng',
+  ANXIOUS: 'Lo lắng'
+};
+const PERIODS: Record<string, string> = {
+  DAILY: 'Hằng ngày',
+  WEEKLY: 'Hằng tuần'
+};
+const formatIsoDate = (value: string | null | undefined): string => {
+  if (!value) return 'Chưa khai báo';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : value;
+};
+const formatSource = (source: { sourceType: string; sourceApp?: string | null }): string => {
+  if (source.sourceType === 'USER_INPUT') return 'Bạn tự nhập';
+  if (source.sourceType === 'HEALTH_CONNECT') return source.sourceApp ? `Health Connect (${source.sourceApp})` : 'Health Connect';
+  return source.sourceApp || 'Nguồn đồng bộ';
 };
 const text = (value: unknown) => Array.from(String(value ?? ''), c => c.codePointAt(0)! < 32 || c.codePointAt(0) === 127 ? ' ' : c).join('').normalize('NFC');
 @Injectable()
@@ -127,9 +174,8 @@ export class PdfKitRenderer implements PdfRenderer {
     };
     try {
       line('Báo cáo HealthTrack AI', true, 18);
-      line(`Mã báo cáo: ${request.documentId}`);
-      line(`Khoảng ngày: ${model.startDate} — ${model.endDate}; múi giờ: ${model.timezone}`);
-      line(`Thời điểm yêu cầu: ${model.createdAt}; dữ liệu ghi nhận đến: ${model.asOf}`);
+      line(`Khoảng ngày: ${formatIsoDate(model.startDate)} – ${formatIsoDate(model.endDate)}`);
+      line(`Thời điểm tạo: ${formatIsoDate(model.createdAt)} · Dữ liệu ghi nhận đến: ${formatIsoDate(model.asOf)}`);
       line('Báo cáo ứng dụng, không phải chẩn đoán hoặc hồ sơ y tế được cơ sở y tế xác nhận.');
       line('Không có tóm tắt AI. Thiếu dữ liệu được giữ là thiếu; không suy diễn nguyên nhân bệnh lý.');
       doc.moveDown();
@@ -148,7 +194,7 @@ export class PdfKitRenderer implements PdfRenderer {
           space(95);
           line('Hồ sơ y tế cá nhân (Người dùng tự khai báo — hỗ trợ trao đổi khi đi khám)', true, 13);
           const sexLabel = profile.sex === 'FEMALE' ? 'Nữ' : profile.sex === 'MALE' ? 'Nam' : profile.sex === 'OTHER' ? 'Khác' : 'Chưa khai báo';
-          line(`Nhóm máu: ${profile.bloodType ?? 'Chưa khai báo'} | Ngày sinh: ${profile.birthDate ?? 'Chưa khai báo'} | Giới tính: ${sexLabel}`);
+          line(`Nhóm máu: ${profile.bloodType ?? 'Chưa khai báo'} | Ngày sinh: ${formatIsoDate(profile.birthDate)} | Giới tính: ${sexLabel}`);
           if (profile.allergies.length > 0) {
             line(`Dị ứng (${profile.allergies.length}): ${profile.allergies.map(a => a.notes ? `${a.name} (${a.notes})` : a.name).join('; ')}`);
           } else {
@@ -156,7 +202,7 @@ export class PdfKitRenderer implements PdfRenderer {
           }
           if (profile.currentMedications.length > 0) {
             line(`Thuốc đang dùng (${profile.currentMedications.length}): ${profile.currentMedications.map(m => {
-              const period = m.startDate || m.endDate ? ` [${m.startDate ?? '?'} → ${m.endDate ?? 'nay'}]` : '';
+              const period = m.startDate || m.endDate ? ` [${m.startDate ? formatIsoDate(m.startDate) : '?'} → ${m.endDate ? formatIsoDate(m.endDate) : 'nay'}]` : '';
               return m.notes ? `${m.name}${period} — ${m.notes}` : `${m.name}${period}`;
             }).join('; ')}`);
           } else {
@@ -177,19 +223,21 @@ export class PdfKitRenderer implements PdfRenderer {
         line(STATES[section.state] ?? section.state);
         for (const series of section.series) {
           space(70);
-          line(`${series.metric} (${series.unit}) — ${series.aggregation}`, true, 11);
-          line(`Nguồn: ${series.source.sourceType}${series.source.sourceType === 'HEALTH_CONNECT' ? ' / ' + series.source.sourceApp : ''}`);
+          const metricName = METRICS[series.metric] ?? series.metric;
+          const aggName = AGGREGATIONS[series.aggregation] ?? series.aggregation;
+          line(`${metricName}${series.unit ? ` (${series.unit})` : ''} — ${aggName}`, true, 11);
+          line(`Nguồn: ${formatSource(series.source)}`);
           line(`${STATES[series.state] ?? series.state}; số quan sát: ${series.summary.observationCount}; loại trừ: ${series.summary.excludedCount}`);
-          line(series.summary.value === null ? 'Giá trị tổng hợp: chưa đủ dữ liệu tin cậy' : `Giá trị tổng hợp: ${series.summary.value} ${series.unit}; min: ${series.summary.min ?? '—'}; max: ${series.summary.max ?? '—'}`);
-          if (series.coverage)
-            line(`Phạm vi nguồn: ${text((series.coverage as {
-              state?: string;
-            }).state)}`);
+          line(series.summary.value === null ? 'Giá trị tổng hợp: chưa đủ dữ liệu tin cậy' : `Giá trị tổng hợp: ${series.summary.value} ${series.unit}; thấp nhất: ${series.summary.min ?? '—'}; cao nhất: ${series.summary.max ?? '—'}`);
+          if (series.coverage) {
+            const covState = (series.coverage as { state?: string }).state;
+            line(`Phạm vi nguồn: ${text(covState ? (STATES[covState] ?? covState) : '')}`);
+          }
           this.chart(doc, series, space);
           for (const bucket of series.buckets) {
             space(22);
-            const value = bucket.counts ? Object.entries(bucket.counts).map(([k, v]) => `${k}: ${v}`).join(', ') : bucket.value === null ? '—' : `${bucket.value} ${series.unit}`;
-            line(`${bucket.date} | ${value} | ${STATES[bucket.state] ?? bucket.state}`, false, 8);
+            const value = bucket.counts ? Object.entries(bucket.counts).map(([k, v]) => `${MOODS[k] ?? k}: ${v}`).join(', ') : bucket.value === null ? '—' : `${bucket.value} ${series.unit}`;
+            line(`${formatIsoDate(bucket.date)} | ${value} | ${STATES[bucket.state] ?? bucket.state}`, false, 8);
           }
           doc.moveDown();
         }
@@ -198,7 +246,7 @@ export class PdfKitRenderer implements PdfRenderer {
           line(`Kỳ có tiến độ khả dụng: ${summary.availablePeriods}; kỳ đạt mục tiêu: ${summary.achievedPeriods}; tỷ lệ: ${summary.completionPercent === null ? 'Chưa có dữ liệu' : summary.completionPercent + '%'}`);
           for (const goal of section.goalPeriods) {
             space(35);
-            line(`${goal.goalId} | ${goal.date} | ${goal.period} / ${goal.timezone ?? 'chưa cấu hình'}`);
+            line(`${formatIsoDate(goal.date)} | ${PERIODS[goal.period] ?? goal.period}`);
             line(`Thực tế ${goal.actualValue ?? '—'} / mục tiêu ${goal.targetValue} ${goal.unit}; ${STATES[goal.state] ?? goal.state}`);
           }
         }

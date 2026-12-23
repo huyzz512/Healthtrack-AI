@@ -14,7 +14,8 @@ const code=(work,expected)=>{try{work();throw new Error('Expected rejection');}c
 describe('approved Phase 8 query, time and exact observations',()=>{
  it('canonicalizes selected sections, source shapes and goal IDs without permissive extra fields',()=>{
   expect(queryInput({...q,sections:['MOOD','NUTRITION']})).toEqual(q);
-  for(const value of [{...q,userId:'x'},{...q,bodySource:{sourceType:'USER_INPUT'}},{...q,sections:['MOOD','MOOD']},{...q,sections:['GOALS'],goalIds:[]},{...q,sections:['BODY_METRICS']},{...q,sections:['SLEEP'],sleepSource:{sourceType:'USER_INPUT'}}])expect(()=>queryInput(value)).toThrow();
+  for(const value of [{...q,userId:'x'},{...q,bodySource:{sourceType:'USER_INPUT'}},{...q,sections:['MOOD','MOOD']},{...q,sections:['GOALS'],goalIds:[]},{...q,sections:['BODY_METRICS']},{...q,sections:['SLEEP']}])expect(()=>queryInput(value)).toThrow();
+  expect(queryInput({...q,sections:['SLEEP'],sleepSource:{sourceType:'USER_INPUT'}}).sleepSource).toEqual({sourceType:'USER_INPUT'});
   expect(()=>queryInput({...q,includeAiSummary:true},true)).toThrow();expect(queryInput({...q,includeAiSummary:false},true)).toEqual(q);
  });
  it.each([{startDate:'2026-12-06'}, {startDate:'2026-02-30'}, {startDate:'0000-01-01'}, {startDate:'2025-12-01'}, {timezone:'+07:00'}, {timezone:'Invalid/Zone'}])('rejects invalid/too-long range or zone %j',change=>code(()=>queryInput({...q,...change}),'ANALYTICS_RANGE_INVALID'));

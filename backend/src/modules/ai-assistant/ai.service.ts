@@ -94,16 +94,16 @@ export class AiApplicationService {
           provider: 'OpenAI',
           model: MODEL,
           endpoint: 'https://api.openai.com/v1/responses',
-          description: 'Câu hỏi và dữ liệu bạn chọn được gửi tới OpenAI; store=false không đồng nghĩa không lưu giữ. Theo chính sách mặc định, abuse monitoring có thể giữ dữ liệu tối đa 30 ngày; cache có quy tắc riêng.',
+          description: 'Câu hỏi và dữ liệu bạn chọn được gửi tới OpenAI để tạo câu trả lời. Theo chính sách mặc định, nhà cung cấp có thể tạm giữ dữ liệu để giám sát lạm dụng tối đa 30 ngày.',
           reference: 'https://developers.openai.com/api/docs/guides/your-data'
         },
         context: {
           version: this.crypto.contextPolicy,
-          description: 'Chỉ dùng nhóm, nguồn và khoảng ngày bạn chọn. Không tự gửi hồ sơ y tế, contact, ghi chú hoặc toàn bộ lịch sử.'
+          description: 'Chỉ dùng nhóm, nguồn và khoảng ngày bạn chọn. Không tự gửi hồ sơ y tế, thông tin liên hệ, ghi chú hoặc toàn bộ lịch sử.'
         },
         history: {
           version: this.crypto.historyPolicy,
-          description: 'Mặc định không lưu nội dung trên Backend. Lưu lịch sử là lựa chọn riêng; xóa khỏi lịch sử là đánh dấu xóa, không hứa xóa ngay bản sao lưu hoặc dữ liệu nhà cung cấp.'
+          description: 'Mặc định không lưu nội dung trên hệ thống. Lưu lịch sử là lựa chọn riêng; xóa khỏi lịch sử không đảm bảo xóa ngay bản sao lưu hoặc dữ liệu phía nhà cung cấp.'
         }
       }
     }));

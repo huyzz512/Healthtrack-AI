@@ -43,7 +43,16 @@ fun ActivityOverview.cardSubtitle(): String = when (status) {
 fun SleepOverview.cardValue(): String = when (status) {
     OverviewSummaryStatus.LOADING -> stringResource(R.string.overview_loading)
     OverviewSummaryStatus.SIGN_IN_REQUIRED -> stringResource(R.string.overview_sign_in)
-    OverviewSummaryStatus.AVAILABLE -> minutes?.let { stringResource(R.string.overview_minutes, overviewNumber(it)) } ?: stringResource(R.string.overview_partial)
+    OverviewSummaryStatus.AVAILABLE -> minutes?.let {
+        val total = it.toInt()
+        val h = total / 60
+        val m = total % 60
+        when {
+            h > 0 && m > 0 -> "${h}g ${m}p"
+            h > 0 -> "${h}g"
+            else -> stringResource(R.string.overview_minutes, overviewNumber(it))
+        }
+    } ?: stringResource(R.string.overview_partial)
     OverviewSummaryStatus.NO_DATA -> stringResource(R.string.overview_sleep_no_data)
     OverviewSummaryStatus.PARTIAL -> stringResource(R.string.overview_partial)
     OverviewSummaryStatus.NOT_SYNCED -> stringResource(R.string.overview_not_synced)
@@ -58,7 +67,8 @@ fun SleepOverview.cardSubtitle(source: OverviewSleepSource?): String = when (sta
     OverviewSummaryStatus.CHOOSE_SOURCE -> stringResource(R.string.overview_sleep_range)
     OverviewSummaryStatus.AVAILABLE -> {
         val displayDate = runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrDefault(date.orEmpty())
-        stringResource(R.string.overview_sleep_day, displayDate, source?.sourceApp.orEmpty())
+        val srcLabel = source?.sourceApp?.takeIf(String::isNotBlank) ?: stringResource(R.string.polish_manual_source)
+        stringResource(R.string.overview_sleep_day, displayDate, srcLabel)
     }
     OverviewSummaryStatus.NO_DATA -> stringResource(R.string.overview_sleep_no_recent)
     OverviewSummaryStatus.UNAVAILABLE -> error ?: stringResource(R.string.overview_load_failed)

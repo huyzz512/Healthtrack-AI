@@ -6,7 +6,7 @@ export const PURPOSES=['AI_HEALTH_CONTEXT','AI_MEDICAL_DOCUMENT','AI_REPORT_SUMM
 export const PROVIDER_POLICY='openai-terra-privacy-v1';
 export const CONTEXT_POLICY='ai-health-context-v1';
 export const HISTORY_POLICY='ai-history-v1';
-export const MODEL='gpt-6.1-terra';
+export const MODEL='gpt-5.1';
 export const DISCLAIMER='Nội dung do AI tạo để tham khảo, không thay thế tư vấn chuyên môn; không dùng để tự chẩn đoán, kê đơn hoặc đổi liều thuốc.';
 export const REFUSAL='Tôi không thể chẩn đoán chắc chắn hoặc kê đơn. Với vấn đề về bệnh hay thuốc, bạn nên trao đổi với nhân viên y tế phù hợp. Tôi có thể giải thích thông tin sức khỏe chung.';
 export const fail=(status:number,code:string):never=>{throw resourceError(status,code);};

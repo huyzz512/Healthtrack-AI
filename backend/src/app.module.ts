@@ -20,6 +20,7 @@ import { MoodModule } from './modules/mood/mood.module.js';
 import { NutritionModule } from './modules/nutrition/nutrition.module.js';
 import { RemindersModule } from './modules/reminders/reminders.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { SleepModule } from './modules/sleep/sleep.module.js';
 import { SmartAlertsModule } from './modules/smart-alerts/smart-alerts.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { VitalSignsModule } from './modules/vital-signs/vital-signs.module.js';
@@ -46,6 +47,7 @@ import { VitalSignsModule } from './modules/vital-signs/vital-signs.module.js';
     SmartAlertsModule,
     NutritionModule,
     MoodModule,
+    SleepModule,
     HealthSyncModule,
     AiAssistantModule,
     ActivityModule,

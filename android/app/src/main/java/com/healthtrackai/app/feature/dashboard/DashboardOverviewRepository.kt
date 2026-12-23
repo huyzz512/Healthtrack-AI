@@ -60,6 +60,7 @@ interface DashboardOverviewRepository {
     suspend fun daily(date: LocalDate, timezone: String): DailyOverview
     suspend fun sleepSources(): List<OverviewSleepSource>
     suspend fun sleep(date: LocalDate, timezone: String, source: OverviewSleepSource): SleepOverview
+    suspend fun manualSleep(date: LocalDate, timezone: String): SleepOverview = SleepOverview(OverviewSummaryStatus.NOT_SYNCED)
 }
 
 /** Read-only CCR-010 APIs. Never combines Health Connect applications or infers missing quantities. */
@@ -125,5 +126,17 @@ class ApiDashboardOverviewRepository(private val api: PhaseApi, private val auth
             else -> OverviewSummaryStatus.UNAVAILABLE
         }
         return SleepOverview(status, minutes, latest?.text("date"))
+    }
+
+    override suspend fun manualSleep(date: LocalDate, timezone: String): SleepOverview {
+        val response = auth.authorizedRequest { api.sleepSessions(page = 1, pageSize = 1) }
+        if (!response.isSuccessful) return SleepOverview(OverviewSummaryStatus.NOT_SYNCED)
+        val latest = response.body()?.data?.firstOrNull() ?: return SleepOverview(OverviewSummaryStatus.NOT_SYNCED)
+        val mins = (latest["durationMinutes"] as? JsonPrimitive)?.intOrNull?.let { BigDecimal(it) }
+            ?: return SleepOverview(OverviewSummaryStatus.NOT_SYNCED)
+        val wakeDate = latest.text("endedAt")?.let {
+            runCatching { java.time.Instant.parse(it).atZone(java.time.ZoneId.of(timezone)).toLocalDate().toString() }.getOrNull()
+        } ?: date.toString()
+        return SleepOverview(OverviewSummaryStatus.AVAILABLE, mins, wakeDate)
     }
 }

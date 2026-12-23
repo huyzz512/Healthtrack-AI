@@ -1,14 +1,14 @@
+import { canonicalizeTimezone, firstWallInstant, localTime } from '../../common/time/local-day.js';
 import { resourceError } from '../../common/validation/health-input.js';
 import type { Revision } from './reminders.port.js';
 
 export function scheduleInvalid(): never { throw resourceError(422, 'REMINDER_INVALID_SCHEDULE'); }
 export function timezone(value: unknown): string {
   if (typeof value !== 'string' || value.length > 100 || (value.toUpperCase() !== 'UTC' && !value.includes('/'))) return scheduleInvalid();
-  try { return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone; }
+  try { return canonicalizeTimezone(value); }
   catch { return scheduleInvalid(); }
 }
 export { localTime, firstWallInstant, localDayExists } from '../../common/time/local-day.js';
-import { localTime, firstWallInstant } from '../../common/time/local-day.js';
 export function eligible(revision: Revision, due: Date): boolean {
   if (revision.status !== 'ACTIVE' || due < revision.effectiveFrom || (revision.effectiveTo && due >= revision.effectiveTo)) return false;
   const schedule = revision.schedule;

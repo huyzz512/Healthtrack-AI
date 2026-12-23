@@ -1,7 +1,7 @@
 import { invalid, object } from '../../common/validation/health-input.js';
 import { answerText, fail } from './ai.policy.js';
 export const MEAL_PHOTO_POLICY = 'meal-photo-v1';
-export const MEAL_PHOTO_DISCLOSURE = 'Ảnh bữa ăn bạn chọn được gửi tới OpenAI để gợi ý món và khẩu phần. Backend không lưu ảnh hoặc lịch sử nhận diện; nhà cung cấp có thể giữ dữ liệu theo chính sách đã công bố (abuse monitoring mặc định tối đa 30 ngày). Tên món khi tra dinh dưỡng được gửi tới USDA FoodData Central. Khẩu phần và kcal là ước tính cần bạn kiểm tra trước khi lưu. Bạn có thể nhập tay thay thế.';
+export const MEAL_PHOTO_DISCLOSURE = 'Ảnh bữa ăn bạn chọn được gửi tới OpenAI để gợi ý món và khẩu phần. Hệ thống không lưu ảnh hoặc lịch sử nhận diện; nhà cung cấp có thể giữ dữ liệu theo chính sách đã công bố (giám sát lạm dụng mặc định tối đa 30 ngày). Tên món khi tra dinh dưỡng được gửi tới USDA FoodData Central. Khẩu phần và kcal là ước tính cần bạn kiểm tra trước khi lưu. Bạn có thể nhập tay thay thế.';
 // No image decoder/dependency or file storage is needed. Only bounded baseline
 // JPEGs with a single frame/scan and no EXIF/comment metadata pass.
 export function validateMealJpeg(value: unknown): string {

@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
-import com.healthtrackai.app.core.presentation.UiStrings
 import com.healthtrackai.app.feature.aiassistant.AiAssistantViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,12 +33,8 @@ class LiveAiConversationFlowTest {
         assertEquals("Hồ sơ minh họa", auth.currentUser()?.fullName)
         val store = ViewModelStore()
         lateinit var vm: AiAssistantViewModel
-        val strings = object : UiStrings {
-            override fun get(id: Int, vararg args: Any): String = context.getString(id, *args)
-            override fun quantity(id: Int, count: Int, vararg args: Any): String = context.resources.getQuantityString(id, count, *args)
-        }
         instrumentation.runOnMainSync {
-            val factory = viewModelFactory { initializer { AiAssistantViewModel(api, auth, strings) } }
+            val factory = viewModelFactory { initializer { AiAssistantViewModel(api, auth) } }
             vm = ViewModelProvider(store, factory)[AiAssistantViewModel::class.java]
         }
         val receipts = mutableListOf<JsonObject>()

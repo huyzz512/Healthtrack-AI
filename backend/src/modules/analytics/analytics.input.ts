@@ -24,7 +24,7 @@ export function queryInput(input: unknown, report = false): AnalyticsQuery {
   const selected=raw.sections.map(v=>member(v,SECTIONS));if(new Set(selected).size!==selected.length)return invalid();
   const q:AnalyticsQuery={startDate,endDate,timezone,sections:SECTIONS.filter(s=>selected.includes(s))};
   for(const [section,key]of [['BODY_METRICS','bodySource'],['VITAL_SIGNS','vitalsSource'],['ACTIVITY','activitySource'],['SLEEP','sleepSource']] as const){
-    if(q.sections.includes(section)){q[key]=source(raw[key]);if(section==='SLEEP'&&q[key]!.sourceType!=='HEALTH_CONNECT')return failure('ANALYTICS_SOURCE_UNAVAILABLE');}
+    if(q.sections.includes(section)){q[key]=source(raw[key]);}
     else if(Object.hasOwn(raw,key))return invalid();
   }
   if(q.sections.includes('GOALS')){if(!Array.isArray(raw.goalIds)||!raw.goalIds.length||raw.goalIds.length>10)return invalid();q.goalIds=raw.goalIds.map(uuid).sort();if(new Set(q.goalIds).size!==q.goalIds.length)return invalid();}

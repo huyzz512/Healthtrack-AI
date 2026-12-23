@@ -3,6 +3,7 @@ package com.healthtrackai.app.feature.android
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -56,7 +57,7 @@ class BackendEndToEndTest {
 
             typeInto("Mật khẩu", password)
             composeRule.onAllNodesWithText("Đăng nhập")[1].performScrollTo().performClick()
-            awaitText("Thông tin đồng bộ từ máy chủ")
+            awaitText("Tài khoản")
 
             composeRule.activityRule.scenario.onActivity { activity ->
                 activity.onBackPressedDispatcher.onBackPressed()
@@ -107,12 +108,12 @@ class BackendEndToEndTest {
         awaitText("Hồ sơ")
         scrollUntilVisible("Nhắc lịch")
         composeRule.onNodeWithText("Nhắc lịch").performClick()
-        awaitText("Tạo")
-        composeRule.onNodeWithText("Tạo", substring = true).performScrollTo().performClick()
+        awaitText("Nhắc lịch")
+        composeRule.onNodeWithContentDescription("Tạo nhắc lịch").performClick()
         awaitText("Tạo nhắc lịch")
         typeInto("Tên nhắc lịch", "E2E water $runId")
-        typeInto("Mục tiêu do bạn chọn (ml)", "2100")
-        composeRule.onNodeWithText("Tạo lịch").performClick()
+        typeInto("Mục tiêu nước (ml)", "2100")
+        composeRule.onAllNodesWithText("Tạo nhắc lịch").onLast().performClick()
         awaitText("E2E water $runId")
     }
 

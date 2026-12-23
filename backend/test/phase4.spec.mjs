@@ -22,6 +22,7 @@ describe('approved reminder configuration',()=>{
   it('honors 150 code-point titles and canonicalizes supported aliases',()=>{
     expect(configuration({...water,title:'🙂'.repeat(150),timezone:'US/Eastern'}).title.length).toBe(300);
     expect(timezone('US/Eastern')).toBe('America/New_York');expect(timezone('Etc/UTC')).toBe('UTC');
+    expect(timezone('Asia/Saigon')).toBe('Asia/Ho_Chi_Minh');expect(timezone('Asia/Ho_Chi_Minh')).toBe('Asia/Ho_Chi_Minh');
     expect(()=>configuration({...water,title:'x'.repeat(151)})).toThrow();
     for(const zone of ['EST','GMT+7','+07:00','No/SuchZone'])expect(()=>timezone(zone)).toThrow();
   });
@@ -117,6 +118,17 @@ describe('private application behavior',()=>{
     repo.waterTotal.mockResolvedValue({exists:true,total:'9007199254740993',count:'4'});
     await expect(intakes.summary(principal,{date:'2026-11-01',timezone:'UTC'})).rejects.toEqual(code('DATABASE_UNAVAILABLE'));
     expect(auth.runAuthorized).toHaveBeenCalled();
+  });
+  it('matches water reminder targetAmountMl across Asia/Saigon and Asia/Ho_Chi_Minh aliases',async()=>{
+    repo.waterTotal.mockResolvedValue({exists:true,total:'500',count:'2'});
+    for(const storedZone of ['Asia/Saigon','Asia/Ho_Chi_Minh']){
+      const row={...stored(configuration({...water,timezone:'Asia/Ho_Chi_Minh',targetAmountMl:2200})),timezone:storedZone};
+      repo.reminder.mockResolvedValue(row);
+      for(const queryZone of ['Asia/Saigon','Asia/Ho_Chi_Minh']){
+        const summary=await intakes.summary(principal,{date:'2026-11-01',timezone:queryZone,reminderId:row.id});
+        expect(summary).toMatchObject({date:'2026-11-01',timezone:'Asia/Ho_Chi_Minh',totalAmountMl:500,entryCount:2,reminderId:row.id,targetAmountMl:2200,targetVersion:1});
+      }
+    }
   });
   it('rejects non-positive/fractional/future intake and does not guess quantity',async()=>{
     for(const amountMl of [0,-1,1.5,2147483648])await expect(intakes.create(principal,{amountMl,consumedAt:now.toISOString()},randomUUID())).rejects.toEqual(code('WATER_INTAKE_INVALID'));

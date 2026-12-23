@@ -452,9 +452,20 @@ class DashboardViewModel(
                     val sources = overviewRepository.sleepSources()
                     if (sequence != sleepSourcesSequence || account != overviewAccountId) return@launch
                     val selected = sources.firstOrNull { it.sameSource(_uiState.value.selectedSleepSource) }
-                    val status = if (sources.isEmpty()) OverviewSummaryStatus.NOT_SYNCED else OverviewSummaryStatus.CHOOSE_SOURCE
-                    _uiState.value = _uiState.value.copy(sleepSources = sources, selectedSleepSource = selected, sleepOverview = SleepOverview(status))
-                    if (selected != null) refreshSleep(selected)
+                    if (selected != null) {
+                        _uiState.value = _uiState.value.copy(sleepSources = sources, selectedSleepSource = selected, sleepOverview = SleepOverview())
+                        refreshSleep(selected)
+                    } else if (sources.isEmpty()) {
+                        val zone = ZoneId.systemDefault()
+                        val manual = runCatching {
+                            overviewRepository.manualSleep(serverTimeProvider.now().atZone(zone).toLocalDate(), zone.id)
+                        }.getOrDefault(SleepOverview(OverviewSummaryStatus.NOT_SYNCED))
+                        if (sequence == sleepSourcesSequence && account == overviewAccountId) {
+                            _uiState.value = _uiState.value.copy(sleepSources = sources, selectedSleepSource = null, sleepOverview = manual)
+                        }
+                    } else {
+                        _uiState.value = _uiState.value.copy(sleepSources = sources, selectedSleepSource = null, sleepOverview = SleepOverview(OverviewSummaryStatus.CHOOSE_SOURCE))
+                    }
                 } catch (failure: Exception) {
                     if (failure is CancellationException) throw failure
                     if (sequence == sleepSourcesSequence && account == overviewAccountId) {
@@ -1091,10 +1102,9 @@ private fun DashboardAccountContent(
                 } else if (feature == FoundationFeature.Activity) {
                     ActivityRoute(onBack = { tabsNavController.popBackStack() })
                 } else if (feature == FoundationFeature.Sleep) {
-                    AnalyticsRoute(
+                    com.healthtrackai.app.feature.sleep.SleepRoute(
                         onBack = { tabsNavController.popBackStack() },
-                        sleepOnly = true,
-                        onHealthConnect = { navigateToFeature(FoundationFeature.HealthConnect) },
+                        onOpenHealthConnect = { navigateToFeature(FoundationFeature.HealthConnect) },
                     )
                 } else if (feature == FoundationFeature.HealthConnect) {
                     HealthConnectRoute(onBack = { tabsNavController.popBackStack() })
