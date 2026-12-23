@@ -1,6 +1,6 @@
 import { calendar, invalid, member, object, resourceError, text, uuid } from '../../common/validation/health-input.js';
 import { instant as manualInstant } from '../../common/measurements/measurement.js';
-import { localDayExists, localTime, firstWallInstant } from '../../common/time/local-day.js';
+import { canonicalizeTimezone, localDayExists, localTime, firstWallInstant } from '../../common/time/local-day.js';
 import { digest, nanos, instant, integer, pagination } from '../health-sync/health-sync.input.js';
 export { digest, nanos, instant, integer, pagination, manualInstant };
 export const ACTIVITIES = ['WALKING', 'RUNNING', 'CYCLING', 'SWIMMING', 'STRENGTH_TRAINING', 'YOGA', 'OTHER'] as const;
@@ -28,7 +28,7 @@ export function source(value: unknown): SourcePolicy {
 }
 export function zone(value: unknown): string {
   if (typeof value !== 'string' || value.length > 100 || (value.toUpperCase() !== 'UTC' && !value.includes('/'))) return error();
-  try { return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone; } catch { return error(); }
+  try { return canonicalizeTimezone(value); } catch { return error(); }
 }
 export function date(value: unknown): string { return calendar(value) ?? invalid(); }
 export function shift(day: string, days: number): string {

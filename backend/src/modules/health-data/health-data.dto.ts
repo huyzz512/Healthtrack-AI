@@ -56,6 +56,10 @@ export class HeartHealthSummaryDto {
 }
 export class StepsHealthSummaryDto { @P({ type: 'integer', minimum: 0 }) count!: number; }
 export class SleepHealthSummaryDto { @P({ type: 'integer', minimum: 0 }) stageCount!: number; }
+export class ManualSleepHealthSummaryDto {
+  @P({ type: 'integer', minimum: 1 }) durationMinutes!: number;
+  @P({ type: String, nullable: true }) quality!: string | null;
+}
 export class ExerciseHealthSummaryDto { @P({ type: 'integer', minimum: 0 }) exerciseTypeCode!: number; }
 export class HealthRowBaseDto {
   @P({ format: 'uuid' }) id!: string;
@@ -70,13 +74,14 @@ export class HealthRowBaseDto {
 export class BodyHealthRowDto extends HealthRowBaseDto { @P({ enum: ['BODY_METRIC'] }) kind!: string; @P({ type: BodyHealthSummaryDto }) summary!: BodyHealthSummaryDto; }
 export class VitalHealthRowDto extends HealthRowBaseDto { @P({ enum: ['VITAL_SIGN'] }) kind!: string; @P({ type: VitalHealthSummaryDto }) summary!: VitalHealthSummaryDto; }
 export class WorkoutHealthRowDto extends HealthRowBaseDto { @P({ enum: ['WORKOUT'] }) kind!: string; @P({ type: WorkoutHealthSummaryDto }) summary!: WorkoutHealthSummaryDto; }
+export class ManualSleepHealthRowDto extends HealthRowBaseDto { @P({ enum: ['SLEEP_SESSION'] }) kind!: string; @P({ type: ManualSleepHealthSummaryDto }) summary!: ManualSleepHealthSummaryDto; }
 export class WeightHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_WEIGHT'] }) kind!: string; @P({ type: WeightHealthSummaryDto }) summary!: WeightHealthSummaryDto; }
 export class HeightHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_HEIGHT'] }) kind!: string; @P({ type: HeightHealthSummaryDto }) summary!: HeightHealthSummaryDto; }
 export class HeartHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_HEART_RATE'] }) kind!: string; @P({ type: HeartHealthSummaryDto }) summary!: HeartHealthSummaryDto; }
 export class StepsHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_STEPS'] }) kind!: string; @P({ type: StepsHealthSummaryDto }) summary!: StepsHealthSummaryDto; }
 export class SleepHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_SLEEP'] }) kind!: string; @P({ type: SleepHealthSummaryDto }) summary!: SleepHealthSummaryDto; }
 export class ExerciseHealthRowDto extends HealthRowBaseDto { @P({ enum: ['HC_EXERCISE'] }) kind!: string; @P({ type: ExerciseHealthSummaryDto }) summary!: ExerciseHealthSummaryDto; }
-export const HEALTH_ROW_DTOS = [BodyHealthRowDto,VitalHealthRowDto,WorkoutHealthRowDto,WeightHealthRowDto,HeightHealthRowDto,HeartHealthRowDto,StepsHealthRowDto,SleepHealthRowDto,ExerciseHealthRowDto];
+export const HEALTH_ROW_DTOS = [BodyHealthRowDto,VitalHealthRowDto,WorkoutHealthRowDto,ManualSleepHealthRowDto,WeightHealthRowDto,HeightHealthRowDto,HeartHealthRowDto,StepsHealthRowDto,SleepHealthRowDto,ExerciseHealthRowDto];
 export class HealthPageMetaDto { @P({ type: 'integer' }) page!: number; @P({ type: 'integer' }) pageSize!: number; @P({ type: 'integer' }) total!: number; }
 export class HealthHistoryEnvelopeDto {
   @P({ type: 'array', items: { oneOf: HEALTH_ROW_DTOS.map(dto => ({ $ref: getSchemaPath(dto) })) } }) data!: unknown[];

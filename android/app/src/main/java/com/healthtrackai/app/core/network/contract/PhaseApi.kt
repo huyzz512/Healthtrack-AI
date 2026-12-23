@@ -118,4 +118,13 @@ interface PhaseApi {
     suspend fun finishSyncSnapshot(@Path("id") id: String, @Path("snapshotId") snapshotId: String, @Header("Idempotency-Key") key: String, @Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
     @GET("health-sync/records") @RequiresAuthentication
     suspend fun importedRecords(@Query("connectionId") connectionId: String, @Query("recordType") recordType: String, @Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 20): Response<ApiPageEnvelope<JsonObject>>
+
+    @GET("sleep-sessions") @RequiresAuthentication
+    suspend fun sleepSessions(@Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 50, @Query("from") from: String? = null, @Query("to") to: String? = null): Response<ApiPageEnvelope<JsonObject>>
+    @POST("sleep-sessions") @RequiresAuthentication
+    suspend fun createSleepSession(@Header("Idempotency-Key") key: String, @Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
+    @PATCH("sleep-sessions/{id}") @RequiresAuthentication
+    suspend fun updateSleepSession(@Path("id") id: String, @Body body: JsonObject): Response<ApiDataEnvelope<JsonObject>>
+    @HTTP(method = "DELETE", path = "sleep-sessions/{id}", hasBody = true) @RequiresAuthentication
+    suspend fun deleteSleepSession(@Path("id") id: String, @Body body: JsonObject): Response<Unit>
 }

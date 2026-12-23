@@ -5,7 +5,7 @@ import type { Principal } from '../../modules/auth/auth.crypto.js';
 import { PageResult } from '../http/private-resource.js';
 import { expectedVersion, instant } from '../measurements/measurement.js';
 import { calendar, database, invalid, object, resourceError, uuid } from '../validation/health-input.js';
-import { localDayExists, localTime } from '../time/local-day.js';
+import { canonicalizeTimezone, localDayExists, localTime } from '../time/local-day.js';
 import type { OwnedObservation, ReadWindow } from '../analytics/source.js';
 
 export const MEALS = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
@@ -38,7 +38,7 @@ export function domainError(kind: 'food' | 'mood'): never {
 export function zone(value: unknown, kind: 'food' | 'mood'): string {
   if (typeof value !== 'string') return invalid();
   if (value.length > 100 || (value.toUpperCase() !== 'UTC' && !value.includes('/'))) return domainError(kind);
-  try { return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone; }
+  try { return canonicalizeTimezone(value); }
   catch { return domainError(kind); }
 }
 export function day(value: unknown): string { return calendar(value) ?? invalid(); }

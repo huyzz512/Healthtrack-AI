@@ -8,7 +8,7 @@
     ["health-data/smart-alert-rules/{id}","delete"], ["health-data/smart-alerts","get"],
     ["health-data/smart-alerts/{id}","get"], ["health-data/smart-alerts/{id}","patch"]
   ],
-  "kinds": ["BODY_METRIC","VITAL_SIGN","WORKOUT","HC_WEIGHT","HC_HEIGHT","HC_HEART_RATE","HC_STEPS","HC_SLEEP","HC_EXERCISE"],
+  "kinds": ["BODY_METRIC","VITAL_SIGN","WORKOUT","SLEEP_SESSION","HC_WEIGHT","HC_HEIGHT","HC_HEART_RATE","HC_STEPS","HC_SLEEP","HC_EXERCISE"],
   "rowFields": ["id","kind","source","event","observedAt","summary","editable","version","dataState","detailPath"],
   "newErrors": ["HEALTH_DATA_SOURCE_UNAVAILABLE"],
   "hcPolicy": "personal-threshold-info-hc-v2",

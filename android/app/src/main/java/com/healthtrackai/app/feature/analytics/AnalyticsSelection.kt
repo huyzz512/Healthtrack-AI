@@ -48,7 +48,6 @@ data class AnalyticsSelection(
                 val source = requireNotNull(sources[section])
                 val type = source.text("sourceType")
                 require(type in setOf("USER_INPUT", "HEALTH_CONNECT")) { "Nguồn dữ liệu chưa được hỗ trợ." }
-                require(section != "SLEEP" || type == "HEALTH_CONNECT") { "Giấc ngủ hiện chỉ hỗ trợ Health Connect." }
                 put(key, buildJsonObject {
                     put("sourceType", type)
                     if (type == "HEALTH_CONNECT") {
@@ -66,8 +65,7 @@ data class AnalyticsSelection(
 fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 fun supportedSources(options: JsonObject?, section: String): List<JsonObject> = options?.objects("sources").orEmpty().filter {
-    (it["supportedSections"] as? JsonArray)?.any { item -> (item as? JsonPrimitive)?.contentOrNull == section } == true &&
-        (section != "SLEEP" || it.text("sourceType") == "HEALTH_CONNECT")
+    (it["supportedSections"] as? JsonArray)?.any { item -> (item as? JsonPrimitive)?.contentOrNull == section } == true
 }
 
 /** Reuses existing authentication; no client-side source merging or inferred HC identity. */

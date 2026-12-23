@@ -33,7 +33,7 @@ fun AiAssistantBubble(presentation: AiAssistantPresentation, vm: AiAssistantView
     val collapse = { onPresentationChange(AiAssistantPresentation.BUBBLE) }
     val expand = { onPresentationChange(AiAssistantPresentation.FULL_SCREEN) }
     Dialog(
-        onDismissRequest = { onPresentationChange(if (fullScreen) AiAssistantPresentation.CHAT else AiAssistantPresentation.BUBBLE) },
+        onDismissRequest = collapse,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(if (fullScreen) 0.dp else 12.dp)) {
@@ -48,7 +48,7 @@ fun AiAssistantBubble(presentation: AiAssistantPresentation, vm: AiAssistantView
             ) {
                 AiAssistantWorkspace(
                     state, vm,
-                    onBack = if (fullScreen) ({ onPresentationChange(AiAssistantPresentation.CHAT) }) else null,
+                    onBack = if (fullScreen) collapse else null,
                     onExpand = if (fullScreen) null else expand,
                     onMinimize = collapse,
                 )

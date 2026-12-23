@@ -4,7 +4,8 @@ import {ConfigService} from '@nestjs/config';
 import {OpenAiProvider} from '../dist/infrastructure/providers/ai/openai.provider.js';
 import {AiCrypto} from '../dist/modules/ai-assistant/ai.crypto.js';
 import {turnInput,selection} from '../dist/modules/ai-assistant/ai.input.js';
-import {answerText,MODEL,REFUSAL} from '../dist/modules/ai-assistant/ai.policy.js';
+import {answerText,DISCLAIMER,MODEL,REFUSAL} from '../dist/modules/ai-assistant/ai.policy.js';
+import {calculateUsageMicroUsd,reserve,settle} from '../dist/modules/ai-assistant/ai.budget.js';
 import {validateEnvironment} from '../dist/config/environment.js';
 const cfg=()=>new ConfigService({AI_REAL_ENABLED:true,OPENAI_API_KEY:'synthetic-key',AI_IDEMPOTENCY_SECRET:randomBytes(48).toString('hex'),AI_HISTORY_KEY_BASE64:randomBytes(32).toString('base64'),AI_HISTORY_KEY_ID:'test-v1'});
 const response=(answer='Thông tin sức khỏe chung.',extra={})=>({status:'completed',model:MODEL,output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({answer,disposition:'ANSWER'})}]}],usage:{input_tokens:100,output_tokens:20},...extra});
@@ -74,5 +75,33 @@ describe('approved real AI adapter and privacy primitives',()=>{
   expect(validateEnvironment({...base,AI_PROJECT_DAY_BUDGET_USD:2})).toHaveProperty('AI_PROJECT_DAY_BUDGET_USD',2);
   for(const extra of [{AI_PROJECT_DAY_BUDGET_USD:2.01},{AI_PROJECT_DAY_BUDGET_USD:-1},{AI_PROJECT_DAY_BUDGET_USD:NaN},{AI_PROJECT_MONTH_BUDGET_USD:11},{AI_PROVIDER:'unknown'},{AI_REAL_ENABLED:'yes'}])expect(()=>validateEnvironment({...base,...extra})).toThrow();
  });
- it('keeps validation disclaimer-compatible',()=>{expect(answerText(REFUSAL)).toBe(REFUSAL);});
+ it('keeps validation disclaimer-compatible and avoids false positives on hydration or safety cautions while blocking word-number prescriptions',()=>{
+  expect(answerText(REFUSAL)).toBe(REFUSAL);
+  expect(answerText(DISCLAIMER)).toBe(DISCLAIMER);
+  expect(answerText('Bạn nên uống 250 ml nước sau khi đi bộ.')).toBe('Bạn nên uống 250 ml nước sau khi đi bộ.');
+  expect(answerText('Không tự ý đổi liều thuốc khi chưa hỏi bác sĩ.')).toBe('Không tự ý đổi liều thuốc khi chưa hỏi bác sĩ.');
+  for (const unsafe of ['Uống hai viên mỗi ngày.', 'Take two tablets daily.', 'Uống 10 ml siro ho trước khi ngủ.', 'Bạn nên tăng liều thuốc vào buổi tối.']) {
+   expect(()=>answerText(unsafe)).toThrow(code('AI_OUTPUT_REJECTED'));
+  }
+ });
+ it('settles real token usage and refunds unused reservation so daily budget supports many turns',async()=>{
+  const usageRows=new Map();
+  const records={
+   active:async()=>0,
+   usage:async(id)=>usageRows.get(id)??null,
+   saveUsage:async(row)=>{usageRows.set(row.id,{...row});},
+  };
+  const now=new Date('2026-12-20T10:00:00Z');
+  for(let i=0;i<10;i++){
+   await reserve(records,'user-1',now,250000n,1000000n,10000000n);
+   const turn={reservedMicroUsd:250000n,settledMicroUsd:0n,usageCertain:false,dayWindow:'2026-12-20',monthWindow:'2026-12'};
+   await settle(records,turn,{inputTokens:500,outputTokens:150},now);
+   expect(turn.reservedMicroUsd).toBe(0n);
+   expect(turn.settledMicroUsd).toBe(calculateUsageMicroUsd({inputTokens:500,outputTokens:150}));
+   expect(turn.usageCertain).toBe(true);
+  }
+  const dayRow=usageRows.get('PROJECT:project:SPEND_DAY:2026-12-20');
+  expect(dayRow.reservedMicroUsd).toBe(0n);
+  expect(dayRow.settledMicroUsd).toBe(22000n);
+ });
 });

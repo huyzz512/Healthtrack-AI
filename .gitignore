@@ -37,3 +37,6 @@ temp/
 postgres-data/
 minio-data/
 
+# Local reports and demo deliverables
+docs/bao-cao/
+

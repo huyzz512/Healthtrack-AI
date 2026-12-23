@@ -189,9 +189,13 @@ test('managed SQL constraints reject bad states and foreign-owner encrypted mess
 test('provider errors never appear in logs or envelopes',async()=>{
  const a=await active();hook=()=>{throw new Error('private-provider-error-marker');};const r=await turn(a);err(r,503,'AI_PROVIDER_UNAVAILABLE');assert.ok(!JSON.stringify(r.body).includes('private-provider-error-marker'));const serialized=JSON.stringify(logs);for(const marker of [prompt,'private-food-marker','private-provider-error-marker',a.token])assert.ok(!serialized.includes(marker));
 });
-test('approved real-call reservation persists across restart-like service calls and gates project spend',async()=>{
- const a=await active();config.set('AI_PROVIDER','openai');config.set('AI_REAL_ENABLED',true);config.set('AI_PROJECT_DAY_BUDGET_USD',0.5);
- ok(await turn(a));ok(await turn(a));err(await turn(a),429,'AI_BUDGET_EXCEEDED');assert.equal(calls.length,2);const rows=await db.aiTurn.findMany({where:{userId:a.principal.userId}});assert.ok(rows.every(r=>r.reservedMicroUsd===250000n&&!r.usageCertain));
+test('approved real-call reservation settles actual usage and still gates project spend when cap is exceeded',async()=>{
+ const a=await active();config.set('AI_PROVIDER','openai');config.set('AI_REAL_ENABLED',true);config.set('AI_PROJECT_DAY_BUDGET_USD',0.25);
+ ok(await turn(a));ok(await turn(a));
+ const rows=await db.aiTurn.findMany({where:{userId:a.principal.userId}});
+ assert.ok(rows.every(r=>r.reservedMicroUsd===0n&&r.usageCertain&&r.settledMicroUsd>0n));
+ config.set('AI_PROJECT_DAY_BUDGET_USD',0.1);
+ err(await turn(a),429,'AI_BUDGET_EXCEEDED');assert.equal(calls.length,2);
 });
 test('known pre-dispatch validation failure releases its reservation, unknown paid failures retain it',async()=>{
  const a=await active();config.set('AI_PROVIDER','openai');config.set('AI_REAL_ENABLED',true);validateHook=()=>{throw new Error('private-local-validation');};err(await turn(a),503,'AI_PROVIDER_UNAVAILABLE');const row=await db.aiTurn.findFirst({where:{userId:a.principal.userId}});assert.equal(row.reservedMicroUsd,0n);assert.equal(row.dispatchedAt,null);assert.equal(calls.length,0);

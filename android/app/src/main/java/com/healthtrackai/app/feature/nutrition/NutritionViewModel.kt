@@ -63,6 +63,13 @@ sealed interface NutritionUiEvent {
     data class Refresh(val date: LocalDate? = null) : NutritionUiEvent
     data class SelectMealFilter(val mealType: MealType?) : NutritionUiEvent
     data object NewEntry : NutritionUiEvent
+    data class NewPrefilledEntry(
+        val foodName: String,
+        val portion: String,
+        val portionUnit: String,
+        val caloriesKcal: String,
+        val mealType: String,
+    ) : NutritionUiEvent
     data class ChangeDraft(val draft: FoodDraft) : NutritionUiEvent
     data object CloseEditor : NutritionUiEvent
     data object Save : NutritionUiEvent
@@ -110,6 +117,21 @@ class NutritionViewModel(
             }
             NutritionUiEvent.NewEntry -> _uiState.value = _uiState.value.copy(
                 draft = FoodDraft(consumedAtLocal = newEntryDateTime()),
+                editingEntry = null,
+                portionChangedNeedsCalorieReview = false,
+                validationMessage = null,
+                statusMessage = null,
+                errorMessage = null,
+            )
+            is NutritionUiEvent.NewPrefilledEntry -> _uiState.value = _uiState.value.copy(
+                draft = FoodDraft(
+                    foodName = event.foodName,
+                    portion = event.portion,
+                    portionUnit = event.portionUnit,
+                    caloriesKcal = event.caloriesKcal,
+                    mealType = event.mealType,
+                    consumedAtLocal = newEntryDateTime(),
+                ),
                 editingEntry = null,
                 portionChangedNeedsCalorieReview = false,
                 validationMessage = null,
@@ -262,7 +284,7 @@ class NutritionViewModel(
         val request = draft.toCreateRequest()
         if (request == null) {
             _uiState.value = current.copy(
-                validationMessage = "Kiểm tra tên món (tối đa 150 ký tự), khẩu phần (> 0), đơn vị G/ML/SERVING, tổng kcal (>= 0, tối đa 2 số lẻ) và thời điểm không ở tương lai.",
+                validationMessage = "Vui lòng kiểm tra lại các thông tin được đánh dấu ở trên.",
             )
             return
         }

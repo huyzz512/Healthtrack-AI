@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
 import { AuthApplicationService } from '../auth/auth.service.js';
 import type { Principal } from '../auth/auth.crypto.js';
 import { AnalyticsApplicationService } from '../analytics/analytics.service.js';
+import { HealthProfileApplicationService } from '../health-profile/health-profile.service.js';
 import { queryInput, windows } from '../analytics/analytics.input.js';
 import { goalCompletion } from '../analytics/analytics.math.js';
 import { digest, integer, pagination } from '../activity/activity.input.js';
@@ -66,7 +67,10 @@ export class ReportsApplicationService {
     @Inject(FILE_STORAGE)
     private readonly storage: FileStorage,
     @Inject(PDF_RENDERER)
-    private readonly renderer: PdfRenderer) { }
+    private readonly renderer: PdfRenderer,
+    @Optional()
+    @Inject(HealthProfileApplicationService)
+    private readonly healthProfile?: HealthProfileApplicationService) { }
   private throttle(owner: string) {
     const now = this.clock.now().getTime();
     for (const [key, value] of this.rates)
@@ -243,10 +247,13 @@ export class ReportsApplicationService {
       if (!data.sections.some(s => s.observationCount > 0))
         error('REPORT_NO_DATA');
       const goals = data.sections.find(s => s.section === 'GOALS')?.goalPeriods ?? [];
+      const clinicalProfile = this.healthProfile
+        ? await this.healthProfile.get(grant).catch(() => null)
+        : null;
       const output = await this.renderer.render({
         documentId: report.id,
         title: 'Báo cáo HealthTrack AI',
-        model: { ...data, createdAt: report.createdAt.toISOString(), goalCompletion: goalCompletion(goals) },
+        model: { ...data, createdAt: report.createdAt.toISOString(), goalCompletion: goalCompletion(goals), clinicalProfile },
         signal
       });
       check();

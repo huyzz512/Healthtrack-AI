@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -13,47 +14,75 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.healthtrackai.app.feature.bodymetrics.*
+import com.healthtrackai.app.feature.vitals.VitalSignDto
 
 @Composable
-fun LatestMeasurementsSummary(state: HealthOverviewState, bodyMetric: BodyMetricDto?, bodyLoading: Boolean, bodyError: String?, onOpenBody: () -> Unit) {
+fun LatestMeasurementsSummary(
+    state: HealthOverviewState,
+    bodyMetric: BodyMetricDto?,
+    bodyLoading: Boolean,
+    bodyError: String?,
+    latestVital: VitalSignDto? = null,
+    onOpenBody: () -> Unit,
+) {
     val manual = bodyMetric.manualBodyRecord()
     val measurements = listOf(
         Triple("Cân nặng", "weightKg", "kg"),
         Triple("Chiều cao", "heightCm", "cm"),
         Triple("Nhịp tim", "heartRateBpm", "bpm"),
     ).map { (label, key, unit) ->
-        if(key != "heartRateBpm") {
-            val value = if(key == "weightKg") manual?.weightKg else manual?.heightCm
+        if (key != "heartRateBpm") {
+            val value = if (key == "weightKg") manual?.weightKg else manual?.heightCm
             return@map MeasurementSummary(label, value?.let(::bodyMeasurementNumber), unit, manual?.measuredAt, manual?.sourceType)
         }
         val row = state.latest.firstOrNull {
-            it.summary.text(key) != null || key == "heartRateBpm" && it.summary.text("lastBpm") != null
+            it.summary.text(key) != null || it.summary.text("lastBpm") != null
         }
-        val value = row?.summary?.text(key) ?: if (key == "heartRateBpm") row?.summary?.text("lastBpm") else null
-        MeasurementSummary(label, value?.replace('.', ','), unit, row?.observedAt, row?.source?.sourceType)
+        val hcValue = row?.summary?.text(key) ?: row?.summary?.text("lastBpm")
+        if (hcValue != null) {
+            MeasurementSummary(label, hcValue.replace('.', ','), unit, row?.observedAt, row?.source?.sourceType)
+        } else {
+            val manualHr = latestVital?.heartRateBpm?.let {
+                com.healthtrackai.app.core.presentation.formatHealthOneDecimal(it)
+            }
+            MeasurementSummary(label, manualHr, unit, latestVital?.measuredAt, if (manualHr != null) "USER_INPUT" else null)
+        }
     }
     val sources = measurements.mapNotNull { it.sourceType }.distinct()
     val commonSource = sources.singleOrNull()
+    val latestTimestamp = measurements
+        .mapNotNull { it.observedAt?.let { raw -> runCatching { Instant.parse(raw) }.getOrNull() } }
+        .maxOrNull()
+        ?.atZone(ZoneId.systemDefault())
+        ?.format(DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy"))
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Số đo gần nhất", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                commonSource?.let { Text(measurementSource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Số đo gần nhất", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                commonSource?.let {
+                    Text(measurementSource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) {
+                if (maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.35f) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         measurements.forEach { measurement ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    MeasurementTime(measurement, commonSource == null)
-                                }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 MeasurementValue(measurement)
                             }
                         }
@@ -61,17 +90,32 @@ fun LatestMeasurementsSummary(state: HealthOverviewState, bodyMetric: BodyMetric
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         measurements.forEach { measurement ->
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(measurement.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 MeasurementValue(measurement)
-                                MeasurementTime(measurement, commonSource == null)
                             }
                         }
                     }
                 }
             }
-            TextButton(onClick = onOpenBody) { Text("Nhập số đo") }
-            if (state.loading || bodyLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = latestTimestamp?.let { "Cập nhật $it" } ?: "Chưa có số đo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onOpenBody,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text("Nhập số đo")
+                }
+            }
             if (state.error != null) Text("Chưa cập nhật được sinh hiệu. Hãy thử tải lại.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             if (bodyError != null) Text("Chưa cập nhật được số đo bạn nhập; đang giữ số đã xác nhận nếu có.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
@@ -82,17 +126,32 @@ private data class MeasurementSummary(val label: String, val value: String?, val
 
 @Composable
 private fun MeasurementValue(measurement: MeasurementSummary) {
-    Column {
-        Text(measurement.value ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text(measurement.unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = measurement.value ?: "—",
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Text(
+            text = measurement.unit,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 3.dp),
+        )
     }
 }
 
+private fun formatMeasurementTime(observedAt: String?): String? = runCatching {
+    Instant.parse(observedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy"))
+}.getOrNull()
+
 @Composable
 private fun MeasurementTime(measurement: MeasurementSummary, showSource: Boolean) {
-    val time = runCatching {
-        Instant.parse(measurement.observedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-    }.getOrNull()
+    val time = formatMeasurementTime(measurement.observedAt)
     Text(time ?: "Chưa có số đo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (showSource) measurement.sourceType?.let {
         Text(measurementSource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

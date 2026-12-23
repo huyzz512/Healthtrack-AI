@@ -26,8 +26,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -45,9 +47,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -119,6 +121,7 @@ fun RemindersScreen(
     var editWater by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var editWaterAmount by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("ALL") }
+    var showReminderInfo by remember { mutableStateOf(false) }
     var deleteIntake by remember { mutableStateOf<WaterIntakeDto?>(null) }
     var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -179,32 +182,43 @@ fun RemindersScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Nhắc lịch sức khỏe") },
+                title = { Text("Nhắc lịch", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại") }
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showReminderInfo = true }) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Thông tin nhắc lịch",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     IconButton(onClick = { onEvent(RemindersUiEvent.Refresh()) }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Đồng bộ")
+                    }
+                    IconButton(
+                        onClick = { requireNotificationPermission(::openCreateEditor) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Tạo nhắc lịch")
                     }
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { requireNotificationPermission(::openCreateEditor) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Icon(Icons.Rounded.Add, contentDescription = "Tạo nhắc lịch") }
-        },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { innerPadding ->
         Column(
-            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 96.dp),
+            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -213,6 +227,37 @@ fun RemindersScreen(
                     if (activeCount == 0) "Tất cả nhắc lịch đều tắt" else "$activeCount nhắc lịch đang bật",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            var busyDayActive by remember { mutableStateOf(AdaptiveReminderPreferences.isBusyDayActive(context)) }
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (busyDayActive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Chế độ ngày bận", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (busyDayActive) "Đang giảm nhắc nước và vận động hôm nay."
+                            else "Tạm giảm nhắc nước và vận động khi bạn bận.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = busyDayActive,
+                        onCheckedChange = { enabled ->
+                            busyDayActive = enabled
+                            AdaptiveReminderPreferences.setBusyDayActive(context, enabled)
+                        },
+                    )
+                }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -334,16 +379,29 @@ fun RemindersScreen(
             dismissButton = { TextButton(onClick = { showDiscardConfirmation = false }) { Text("Tiếp tục sửa") } },
         )
     }
+    if (showReminderInfo) {
+        AlertDialog(
+            onDismissRequest = { showReminderInfo = false },
+            title = { Text("Nhắc lịch sức khỏe") },
+            text = {
+                Text(
+                    "Lịch nhắc hoạt động trực tiếp trên thiết bị và đồng bộ với tài khoản của bạn. Chế độ ngày bận vẫn giữ nguyên các nhắc lịch uống thuốc quan trọng.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = { TextButton(onClick = { showReminderInfo = false }) { Text("Đã hiểu") } },
+        )
+    }
     if (deleteReminder != null) {
         AlertDialog(
             onDismissRequest = { deleteReminder = null },
             title = { Text("Xóa lịch nhắc?") },
-            text = { Text("Lịch sẽ được xóa mềm trên máy chủ và thông báo cục bộ sẽ bị hủy.") },
+            text = { Text("Lịch nhắc sẽ bị xóa và ngừng gửi thông báo trên thiết bị.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteReminder?.let { onEvent(RemindersUiEvent.Delete(it)) }
                     deleteReminder = null
-                }) { Text("Xóa lịch") }
+                }) { Text("Xóa lịch", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteReminder = null }) { Text("Hủy") } },
         )
@@ -352,12 +410,12 @@ fun RemindersScreen(
         AlertDialog(
             onDismissRequest = { deleteIntake = null },
             title = { Text("Xóa bản ghi nước?") },
-            text = { Text("Bản ghi sẽ bị xóa mềm và được loại khỏi tổng ngày.") },
+            text = { Text("Bản ghi sẽ bị xóa và không còn tính vào tổng nước trong ngày.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteIntake?.let { onEvent(RemindersUiEvent.DeleteWater(it)) }
                     deleteIntake = null
-                }) { Text("Xóa bản ghi") }
+                }) { Text("Xóa bản ghi", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteIntake = null }) { Text("Hủy") } },
         )
@@ -402,7 +460,11 @@ private fun ReminderDeviceStatusCard(
     onBatterySettings: () -> Unit,
     onNotificationDetailsChange: (Boolean) -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.reminder_device_status_title), fontWeight = FontWeight.Bold)
             Text(
@@ -478,18 +540,23 @@ private fun WaterIntakeCard(
     val summary = state.waterSummary
     val total = summary?.totalAmountMl
     val target = summary?.targetAmountMl
-    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val formattedSelectedDate = state.selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Icon(Icons.Rounded.WaterDrop, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Nước uống · ${state.selectedDate}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Nước uống · $formattedSelectedDate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             if (total != null) {
                 val formattedTotal = NumberFormatVi.group(total)
                 Text(
                     if (target == null) "$formattedTotal ml đã ghi nhận"
                     else "$formattedTotal / ${NumberFormatVi.group(target.toLong())} ml",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -497,15 +564,16 @@ private fun WaterIntakeCard(
                     LinearProgressIndicator(
                         progress = { (total.toFloat() / target).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
+                        drawStopIndicator = {},
                     )
                 } else {
-                    Text("Mục tiêu chưa được chọn; không có mục tiêu mặc định.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("Chưa đặt mục tiêu lượng nước hằng ngày.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("${summary.entryCount} bản ghi đã xác nhận từ máy chủ.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("${summary.entryCount} lần ghi nhận trong ngày", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(
                     if (state.isOffline) "Chưa thể xác nhận tổng ngày khi ngoại tuyến."
-                    else "Đăng nhập và đồng bộ để xem tổng ngày từ máy chủ.",
+                    else "Đăng nhập để xem tổng lượng nước trong ngày.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -551,17 +619,17 @@ private fun ReminderCard(
             onClick = onEdit,
             onLongClick = onDelete,
         ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).alpha(if (active) 1f else 0.58f)) {
                     Text(
                         reminderDisplayTime(reminder),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontSize = 32.sp,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -590,20 +658,25 @@ private fun ReminderCard(
             if (reminder.requiresReview) {
                 ReminderNotice("Lịch cũ chưa được xác nhận. Rà soát và lưu lại toàn bộ cấu hình trước khi bật thông báo.", isError = false)
             } else {
-                Text("Múi giờ ${reminder.timezone} · Chạm để sửa, nhấn giữ để xóa", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dueAt != null && !reported && reminder.status == "ACTIVE") {
                     Text(
-                        "Kỳ gần nhất: ${Instant.parse(dueAt).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))}",
+                        "Kỳ gần nhất: ${Instant.parse(dueAt).atZone(ZoneId.of(reminder.timezone)).format(DateTimeFormatter.ofPattern("HH:mm · dd/MM"))}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { onReport("COMPLETED") }, enabled = !isSaving) { Text("Hoàn thành") }
                         TextButton(onClick = { onReport("SKIPPED") }, enabled = !isSaving) { Text("Bỏ qua") }
-                        TextButton(onClick = { onReport("MISSED") }, enabled = !isSaving) { Text("Đã lỡ") }
+                        TextButton(onClick = { onReport("MISSED") }, enabled = !isSaving) { Text("Bỏ qua lần này") }
                     }
                 } else if (reported) {
                     Text("Kỳ gần nhất đã được ghi nhận.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onEdit, enabled = !isSaving) { Text("Sửa") }
+                    TextButton(onClick = onDelete, enabled = !isSaving) {
+                        Text("Xóa", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

@@ -105,13 +105,14 @@ class RemindersViewModel @Inject constructor(
 
     private fun refresh(date: LocalDate) {
         val sequence = ++requestSequence
+        val dateChanged = date != _uiState.value.selectedDate
         _uiState.value = _uiState.value.copy(
             isLoading = true,
             selectedDate = date,
             isOffline = false,
             errorMessage = null,
-            waterSummary = null,
-            waterIntakes = emptyList(),
+            waterSummary = if (dateChanged) null else _uiState.value.waterSummary,
+            waterIntakes = if (dateChanged) emptyList() else _uiState.value.waterIntakes,
         )
         viewModelScope.launch {
             val accountId = try {
@@ -147,14 +148,27 @@ class RemindersViewModel @Inject constructor(
                     .forEach { scheduler.cancel(accountId, it.id) }
                 scheduler.scheduleAllCached()
                 val zone = ZoneId.systemDefault()
-                val matchingWater = reminders.filter {
-                    it.type == "WATER" && it.status == "ACTIVE" && !it.requiresReview && it.timezone == zone.id
-                }.singleOrNull()
-                val summary = repository.waterSummary(
+                val activeWaterReminders = reminders.filter {
+                    it.type == "WATER" && it.status == "ACTIVE" && !it.requiresReview
+                }
+                val matchingWater = activeWaterReminders.filter { reminder ->
+                    reminder.timezone == zone.id || runCatching {
+                        ZoneId.of(reminder.timezone).rules == zone.rules
+                    }.getOrDefault(false)
+                }.singleOrNull() ?: activeWaterReminders.singleOrNull()
+                val rawSummary = repository.waterSummary(
                     date.toString(),
-                    zone.id,
+                    matchingWater?.timezone ?: zone.id,
                     matchingWater?.id,
                 )
+                val summary = if (rawSummary.targetAmountMl == null && matchingWater?.targetAmountMl != null) {
+                    rawSummary.copy(
+                        reminderId = rawSummary.reminderId ?: matchingWater.id,
+                        targetAmountMl = matchingWater.targetAmountMl,
+                    )
+                } else {
+                    rawSummary
+                }
                 val from = date.atStartOfDay(zone).toInstant().toString()
                 val to = date.plusDays(1).atStartOfDay(zone).toInstant().toString()
                 val waterPage = repository.listWaterIntakes(from, to)

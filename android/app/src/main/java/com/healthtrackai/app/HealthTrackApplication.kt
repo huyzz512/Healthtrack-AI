@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
 import com.healthtrackai.app.feature.auth.AuthSessionEvent
+import com.healthtrackai.app.feature.smartalerts.SmartAlertsBackgroundScheduler
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,8 +19,17 @@ class HealthTrackApplication : Application() {
         super.onCreate()
         val entryPoint = healthTrackEntryPoint(this)
         applicationScope.launch {
+            if (runCatching { entryPoint.authRepository().cachedAccountId() }.getOrNull() != null) {
+                runCatching { SmartAlertsBackgroundScheduler.schedule(this@HealthTrackApplication) }
+            }
             entryPoint.authSessionEventBus().events.collect { event ->
-                if (event == AuthSessionEvent.SignedOut || event == AuthSessionEvent.NeedsSignIn) {
+                if (event == AuthSessionEvent.SignedIn) {
+                    runCatching {
+                        SmartAlertsBackgroundScheduler.schedule(this@HealthTrackApplication)
+                        SmartAlertsBackgroundScheduler.triggerNow(this@HealthTrackApplication)
+                    }
+                } else if (event == AuthSessionEvent.SignedOut || event == AuthSessionEvent.NeedsSignIn) {
+                    runCatching { SmartAlertsBackgroundScheduler.cancel(this@HealthTrackApplication) }
                     try {
                         entryPoint.medicalRecordsFileCache().clearAll()
                     } catch (failure: java.io.IOException) {

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 
@@ -61,6 +62,9 @@ data class ResetPasswordRequest(
 
 @Serializable
 data class UpdateMeRequest(val fullName: String)
+
+@Serializable
+data class DeleteMeRequest(val password: String)
 
 @Serializable
 data class AuthChallengeDto(
@@ -182,4 +186,14 @@ interface AuthApi {
     suspend fun updateMe(
         @Body request: UpdateMeRequest,
     ): Response<ApiDataEnvelope<AuthUserDto>>
+
+    @GET("users/me/export")
+    @RequiresAuthentication
+    suspend fun exportMe(): Response<ApiDataEnvelope<JsonObject>>
+
+    @HTTP(method = "DELETE", path = "users/me", hasBody = true)
+    @RequiresAuthentication
+    suspend fun deleteMe(
+        @Body request: DeleteMeRequest,
+    ): Response<Unit>
 }

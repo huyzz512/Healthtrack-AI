@@ -54,7 +54,8 @@ fun DatePickerField(
             modifier = Modifier.weight(1f),
         ) {
             Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
-            Text("  $label: ${value.ifBlank { emptyLabel }}")
+            val displayValue = parsed?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: value.ifBlank { emptyLabel }
+            Text("  $label: $displayValue")
         }
         if (allowClear && value.isNotBlank()) {
             TextButton(onClick = { onValueChange("") }, enabled = enabled) { Text("Xóa") }

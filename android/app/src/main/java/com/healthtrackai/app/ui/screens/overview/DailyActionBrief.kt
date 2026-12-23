@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.MedicalInformation
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -89,9 +92,10 @@ fun buildDailyActionBrief(
 
     val goalProgress = state.activityOverview.goalProgress
     if (goalProgress != null && goalProgress.percent < BigDecimal("100")) {
+        val roundedPct = goalProgress.percent.setScale(0, java.math.RoundingMode.HALF_UP).toInt()
         items += DailyActionItem(
             id = "activity-goal-gap",
-            title = "Mục tiêu vận động đạt ${formatHealthNumber(goalProgress.percent)}%",
+            title = "Mục tiêu vận động đạt $roundedPct%",
             subtitle = "Ghi thêm buổi tập hoặc kiểm tra tiến độ hôm nay",
             ctaLabel = "Vận động",
             kind = DailyActionKind.OPEN_ACTIVITY,
@@ -139,6 +143,23 @@ fun buildDailyActionBrief(
             ctaLabel = "Ghi bữa ăn",
             kind = DailyActionKind.OPEN_NUTRITION,
         )
+    } else if (state.foodSummary != null && state.foodSummary.entryCount > 0) {
+        val calorieBudget = com.healthtrackai.app.feature.nutrition.calculateDynamicCalorieBudget(
+            bodyMetric = state.latestBodyMetric,
+            healthProfile = state.healthProfile,
+            consumedKcal = state.foodSummary.totalCaloriesKcal,
+            activeMinutesToday = state.activityOverview.minutes,
+        )
+        if (calorieBudget != null && calorieBudget.remainingKcal <= -200) {
+            val over = -calorieBudget.remainingKcal
+            items += DailyActionItem(
+                id = "calorie-balance-loop",
+                title = "Đã vượt ~${formatVietnameseInteger(over)} kcal mức tham khảo",
+                subtitle = "Đi bộ nhẹ 10–15 phút hoặc chọn bữa tối nhẹ để cân bằng năng lượng",
+                ctaLabel = "Tập nhẹ",
+                kind = DailyActionKind.OPEN_ACTIVITY,
+            )
+        }
     }
 
     val activeReminders = reminderState?.reminders?.count { it.status == "ACTIVE" && !it.requiresReview } ?: 0
@@ -170,15 +191,16 @@ fun DailyActionBriefCard(
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
+    val stackVertically = LocalDensity.current.fontScale >= 1.3f
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -190,7 +212,7 @@ fun DailyActionBriefCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
@@ -206,19 +228,74 @@ fun DailyActionBriefCard(
                 }
             }
 
-            items.forEach { item ->
-                val containerColor = if (item.isCompleteHighlight) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = containerColor,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                ) {
+                val onAction: () -> Unit = {
+                    when (item.kind) {
+                        DailyActionKind.ADD_WATER_250 -> onAddWater?.invoke()
+                        DailyActionKind.OPEN_ACTIVITY -> onNavigate(FoundationFeature.Activity)
+                        DailyActionKind.OPEN_HEALTH_PROFILE -> onNavigate(FoundationFeature.HealthProfile)
+                        DailyActionKind.OPEN_MOOD -> onNavigate(FoundationFeature.Mood)
+                        DailyActionKind.OPEN_NUTRITION -> onNavigate(FoundationFeature.Nutrition)
+                        DailyActionKind.OPEN_REMINDERS -> onNavigate(FoundationFeature.Reminders)
+                        DailyActionKind.OPEN_AI_ASSISTANT -> onNavigate(FoundationFeature.AiAssistant)
+                    }
+                }
+                val actionEnabled = item.kind != DailyActionKind.ADD_WATER_250 || (!isWaterSaving && onAddWater != null)
+                val showChevron = item.kind != DailyActionKind.ADD_WATER_250
+                if (stackVertically) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Icon(
+                                imageVector = iconFor(item),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = onAction,
+                            enabled = actionEnabled,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = item.ctaLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (showChevron) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -245,20 +322,10 @@ fun DailyActionBriefCard(
                             )
                         }
                         FilledTonalButton(
-                            onClick = {
-                                when (item.kind) {
-                                    DailyActionKind.ADD_WATER_250 -> onAddWater?.invoke()
-                                    DailyActionKind.OPEN_ACTIVITY -> onNavigate(FoundationFeature.Activity)
-                                    DailyActionKind.OPEN_HEALTH_PROFILE -> onNavigate(FoundationFeature.HealthProfile)
-                                    DailyActionKind.OPEN_MOOD -> onNavigate(FoundationFeature.Mood)
-                                    DailyActionKind.OPEN_NUTRITION -> onNavigate(FoundationFeature.Nutrition)
-                                    DailyActionKind.OPEN_REMINDERS -> onNavigate(FoundationFeature.Reminders)
-                                    DailyActionKind.OPEN_AI_ASSISTANT -> onNavigate(FoundationFeature.AiAssistant)
-                                }
-                            },
-                            enabled = item.kind != DailyActionKind.ADD_WATER_250 || (!isWaterSaving && onAddWater != null),
+                            onClick = onAction,
+                            enabled = actionEnabled,
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = if (showChevron) 8.dp else 12.dp, top = 6.dp, bottom = 6.dp),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(
@@ -266,6 +333,9 @@ fun DailyActionBriefCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                             )
+                            if (showChevron) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }

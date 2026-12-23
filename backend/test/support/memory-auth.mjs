@@ -19,6 +19,8 @@ export function memoryAuth(clock) {
     async failures(id, count, window, lockedUntil) { Object.assign(state.accounts.get(id).credential, { failedLoginCount: count, failedLoginWindowAt: window, lockedUntil }); },
     async password(id, hash) { Object.assign(state.accounts.get(id).credential, { passwordHash: hash, failedLoginCount: 0, failedLoginWindowAt: null, lockedUntil: null }); },
     async rename(id, fullName) { const a = state.accounts.get(id); a.fullName = fullName; a.updatedAt = clock.now(); return copy(a); },
+    async softDelete(id, now) { const a = state.accounts.get(id); a.status = 'DISABLED'; a.deletedAt = now; a.updatedAt = now; return []; },
+    async exportPersonalData() { return { healthProfile: null, bodyMetrics: [], vitalSigns: [], foodEntries: [], moodEntries: [], workouts: [], goals: [], reminders: [], waterIntakes: [], medicalDocuments: [] }; },
   };
   const records = {
     async challenge(id) { return copy(state.challenges.get(id)); },

@@ -1,6 +1,7 @@
 import type { HealthHistoryRow } from '../../common/measurements/health-history.js';
 import type { ImportedRecord } from '../health-sync/health-sync.port.js';
 import type { Workout } from '../activity/activity.port.js';
+import type { ManualSleepRow } from '../sleep/sleep.service.js';
 import { instant, nanos } from '../health-sync/health-sync.input.js';
 import type { HistoryInput, Kind } from './health-data.input.js';
 
@@ -29,6 +30,14 @@ export function manualWorkout(row: Workout): HealthDataRow {
     editable: row.sourceType === 'USER_INPUT', version: row.version,
     dataState: row.contractVersion === 1 && row.endNs !== null && row.endNs > row.startNs ? 'VALID' : 'LEGACY_INCOMPLETE',
     detailPath: `/api/v1/workouts/${row.id}` };
+}
+export function manualSleep(row: ManualSleepRow): HealthDataRow {
+  return { id: row.id, kind: 'SLEEP_SESSION',
+    source: { sourceType: 'USER_INPUT', sourceApp: null, connectionId: null, sourceDeviceType: null },
+    event: { time: null, startTime: instant(row.startNs), endTime: instant(row.endNs) },
+    observedAt: instant(row.endNs), summary: { durationMinutes: row.durationMinutes, quality: row.quality },
+    editable: true, version: row.version, dataState: 'VALID',
+    detailPath: `/api/v1/sleep-sessions/${row.id}` };
 }
 export function importedObservation(row: ImportedRecord, query: HistoryInput, now: bigint): HealthDataRow | null {
   if (!row.payload || row.eventStartNs === null) return null;

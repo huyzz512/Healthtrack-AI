@@ -8,6 +8,7 @@ import { VITAL_LIMITS } from '../vital-signs/vital-signs.port.js';
 import { NutritionApplicationService } from '../nutrition/nutrition.service.js';
 import { MoodApplicationService } from '../mood/mood.service.js';
 import { ActivityApplicationService } from '../activity/activity.service.js';
+import { SleepApplicationService } from '../sleep/sleep.service.js';
 import { HealthSyncApplicationService } from '../health-sync/health-sync.service.js';
 import type { SyncType } from '../health-sync/health-sync.input.js';
 import { instant, nsNow, nanos } from '../activity/activity.input.js';
@@ -126,6 +127,8 @@ export class AnalyticsApplicationService {
     private readonly mood: MoodApplicationService,
     @Inject(ActivityApplicationService)
     private readonly activity: ActivityApplicationService,
+    @Inject(SleepApplicationService)
+    private readonly sleep: SleepApplicationService,
     @Inject(HealthSyncApplicationService)
     private readonly sync: HealthSyncApplicationService,
     @Inject(ConfigService)
@@ -173,8 +176,8 @@ export class AnalyticsApplicationService {
         connectionId: null,
         sourceApp: null,
         connectionStatus: null,
-        supportedSections: SECTIONS.filter(s => s !== 'SLEEP'),
-        supportedMetrics: DEFINITIONS.filter(d => d[0] !== 'SLEEP').map(d => d[1]),
+        supportedSections: [...SECTIONS],
+        supportedMetrics: DEFINITIONS.map(d => d[1]),
         coverage: null as unknown
       },
       ...choices.map(c => {
@@ -207,7 +210,7 @@ export class AnalyticsApplicationService {
         sourceTypes: [
           'USER_INPUT',
           ...(['NUTRITION', 'MOOD'].includes(section) || metric === 'bmi' || ['distanceMeters', 'caloriesBurnedKcal'].includes(metric) || section === 'VITAL_SIGNS' && metric !== 'heartRateBpm' ? [] : ['HEALTH_CONNECT'])
-        ].filter(s => section !== 'SLEEP' || s === 'HEALTH_CONNECT')
+        ]
       })),
       sources,
       limits: {
@@ -534,15 +537,20 @@ export class AnalyticsApplicationService {
     }
     else if (section === 'ACTIVITY' || section === 'SLEEP') {
       if (policy.sourceType === 'USER_INPUT') {
-        const rows = await this.activity.analyticsWorkouts(principal, scope, whole.from, to);
-        for (const [key, kind] of [
-          ['steps', 'STEPS'],
-          ['elapsedMinutes', 'ACTIVE_MINUTES'],
-          ['sessionCount', 'WORKOUT_SESSIONS'],
-          ['distanceMeters', 'DISTANCE'],
-          ['caloriesBurnedKcal', 'CALORIES_BURNED']
-        ] as const)
-          addIntervals(key, kind, rows, null);
+        if (section === 'SLEEP') {
+          const rows = await this.sleep.analyticsSleep(principal, scope, whole.from, to);
+          addIntervals('elapsedMinutes', 'ACTIVE_MINUTES', rows, null);
+        } else {
+          const rows = await this.activity.analyticsWorkouts(principal, scope, whole.from, to);
+          for (const [key, kind] of [
+            ['steps', 'STEPS'],
+            ['elapsedMinutes', 'ACTIVE_MINUTES'],
+            ['sessionCount', 'WORKOUT_SESSIONS'],
+            ['distanceMeters', 'DISTANCE'],
+            ['caloriesBurnedKcal', 'CALORIES_BURNED']
+          ] as const)
+            addIntervals(key, kind, rows, null);
+        }
       }
       else {
         const types: SyncType[] = section === 'SLEEP' ? ['SLEEP'] : ['STEPS', 'EXERCISE'];

@@ -70,3 +70,42 @@ export async function releaseUndispatched(records: AiRecords, turn: TurnRow, now
   }
   turn.reservedMicroUsd = 0n;
 }
+
+export function calculateUsageMicroUsd(
+  usage: { inputTokens: number; outputTokens: number },
+  inputUsdPer1M = 2.0,
+  outputUsdPer1M = 8.0,
+): bigint {
+  const input = Math.max(0, usage.inputTokens);
+  const output = Math.max(0, usage.outputTokens);
+  if (input === 0 && output === 0) return 0n;
+  // $1 per 1,000,000 tokens == 1 micro-USD per token.
+  const micro = Math.ceil(input * inputUsdPer1M + output * outputUsdPer1M);
+  return BigInt(Math.max(1, micro));
+}
+
+export async function settle(
+  records: AiRecords,
+  turn: TurnRow,
+  usage: { inputTokens: number; outputTokens: number } | null | undefined,
+  now: Date,
+  inputUsdPer1M = 2.0,
+  outputUsdPer1M = 8.0,
+) {
+  if (turn.reservedMicroUsd === 0n) return;
+  if (!usage) return;
+  const actual = calculateUsageMicroUsd(usage, inputUsdPer1M, outputUsdPer1M);
+  for (const [kind, window] of [['SPEND_DAY', turn.dayWindow], ['SPEND_MONTH', turn.monthWindow]]) {
+    const row = await records.usage(windowId('PROJECT', 'project', kind!, window!));
+    if (!row || row.reservedMicroUsd < turn.reservedMicroUsd)
+      throw new Error('AI budget integrity');
+    row.reservedMicroUsd -= turn.reservedMicroUsd;
+    row.settledMicroUsd += actual;
+    row.version++;
+    row.updatedAt = now;
+    await records.saveUsage(row);
+  }
+  turn.reservedMicroUsd = 0n;
+  turn.settledMicroUsd = actual;
+  turn.usageCertain = true;
+}

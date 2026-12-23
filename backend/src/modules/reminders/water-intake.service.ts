@@ -5,6 +5,7 @@ import { calendar, database, invalid, object, resourceError, uuid } from '../../
 import { AuthApplicationService } from '../auth/auth.service.js';
 import type { Principal } from '../auth/auth.crypto.js';
 import { digest, integer, listQuery, waterInvalid } from './reminder-input.js';
+import { sameTimezone } from '../../common/time/local-day.js';
 import { timezone } from './reminder-time.js';
 import { ReminderClock, RemindersRepository } from './reminders.port.js';
 import type { StoredWater } from './reminders.port.js';
@@ -79,7 +80,7 @@ export class WaterIntakeApplicationService {
         const reminder = await this.repo.reminder(scope, principal.userId, reminderId);
         if (!reminder || reminder.deletedAt) throw resourceError(404, 'RESOURCE_NOT_FOUND');
         if (reminder.type !== 'WATER' || reminder.scheduleContractVersion !== 1) throw resourceError(403, 'FORBIDDEN_RESOURCE');
-        if (zone !== reminder.timezone) return invalid();
+        if (!sameTimezone(zone, reminder.timezone)) return invalid();
         targetAmountMl = reminder.targetAmountMl; targetVersion = reminder.version;
       }
       const result = await this.repo.waterTotal(scope, principal.userId, date, zone);

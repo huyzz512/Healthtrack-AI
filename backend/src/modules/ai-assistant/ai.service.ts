@@ -17,7 +17,7 @@ import { MODES, PURPOSES, MODEL, DISCLAIMER, fail, answerText } from './ai.polic
 import { object, uuid, integer, pagination, selection, providerPolicy, turnInput, turnDigestInput } from './ai.input.js';
 import { insightInput, validateInsightNumbers } from './ai.insights.js';
 import { MEAL_PHOTO_POLICY, MEAL_PHOTO_DISCLOSURE, mealDraft } from './ai.meal-photo.js';
-import { quota, reserve, releaseUndispatched } from './ai.budget.js';
+import { quota, reserve, releaseUndispatched, settle } from './ai.budget.js';
 const missing = (): never => fail(404, 'RESOURCE_NOT_FOUND');
 const aad = (message: MessageRow) => ({
   owner: message.userId,
@@ -94,16 +94,16 @@ export class AiApplicationService {
           provider: 'OpenAI',
           model: MODEL,
           endpoint: 'https://api.openai.com/v1/responses',
-          description: 'Câu hỏi và dữ liệu bạn chọn được gửi tới OpenAI; store=false không đồng nghĩa không lưu giữ. Theo chính sách mặc định, abuse monitoring có thể giữ dữ liệu tối đa 30 ngày; cache có quy tắc riêng.',
+          description: 'Câu hỏi và dữ liệu bạn chọn được gửi tới OpenAI để tạo câu trả lời. Theo chính sách mặc định, nhà cung cấp có thể tạm giữ dữ liệu để giám sát lạm dụng tối đa 30 ngày.',
           reference: 'https://developers.openai.com/api/docs/guides/your-data'
         },
         context: {
           version: this.crypto.contextPolicy,
-          description: 'Chỉ dùng nhóm, nguồn và khoảng ngày bạn chọn. Không tự gửi hồ sơ y tế, contact, ghi chú hoặc toàn bộ lịch sử.'
+          description: 'Chỉ dùng nhóm, nguồn và khoảng ngày bạn chọn. Không tự gửi hồ sơ y tế, thông tin liên hệ, ghi chú hoặc toàn bộ lịch sử.'
         },
         history: {
           version: this.crypto.historyPolicy,
-          description: 'Mặc định không lưu nội dung trên Backend. Lưu lịch sử là lựa chọn riêng; xóa khỏi lịch sử là đánh dấu xóa, không hứa xóa ngay bản sao lưu hoặc dữ liệu nhà cung cấp.'
+          description: 'Mặc định không lưu nội dung trên hệ thống. Lưu lịch sử là lựa chọn riêng; xóa khỏi lịch sử không đảm bảo xóa ngay bản sao lưu hoặc dữ liệu phía nhà cung cấp.'
         }
       }
     }));
@@ -646,7 +646,14 @@ export class AiApplicationService {
         row.model = result.model;
         row.inputTokens = result.usage?.inputTokens ?? null;
         row.outputTokens = result.usage?.outputTokens ?? null;
-        // Keep conservative real-call reservation until all billing categories can be reconciled.
+        await settle(
+          records,
+          row,
+          result.usage,
+          now,
+          this.config.get<number>('AI_INPUT_USD_PER_1M') ?? 2.0,
+          this.config.get<number>('AI_OUTPUT_USD_PER_1M') ?? 8.0,
+        );
         if (!await records.changeTurn(row, old))
           return fail(409, 'AI_TURN_FAILED');
         return this.turnView(row, answer);

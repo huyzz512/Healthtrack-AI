@@ -1,19 +1,29 @@
 package com.healthtrackai.app.feature.smartalerts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
@@ -26,9 +36,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -36,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.healthtrackai.app.ui.components.HealthEmptyState
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.ui.platform.LocalDensity
@@ -70,21 +83,37 @@ fun SmartAlertsScreen(
     onRequestDelete: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    var showAlertsInfo by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(state.alerts, state.rules.size, focusedAlertId) {
         val index = focusedAlertId?.let { target -> state.alerts.indexOfFirst { it.id == target } } ?: -1
-        if (index >= 0) listState.animateScrollToItem((if (state.rules.isEmpty()) 5 else 4 + state.rules.size) + index)
+        if (index >= 0) listState.animateScrollToItem((if (state.rules.isEmpty()) 4 else 3 + state.rules.size) + index)
     }
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
-                title = { Text(stringResource(if (focusedAlertId == null) R.string.smart_alerts_title else R.string.smart_alert_detail_title)) },
+                expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 96.dp else 64.dp,
+                title = {
+                    Text(
+                        stringResource(if (focusedAlertId == null) R.string.smart_alerts_title else R.string.smart_alert_detail_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showAlertsInfo = true }) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Thông tin cảnh báo",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     IconButton(onClick = { onEvent(SmartAlertsEvent.Refresh) }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh))
                     }
@@ -95,41 +124,37 @@ fun SmartAlertsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                InfoCard(
-                    title = stringResource(R.string.smart_alerts_intro),
-                    detail = state.options?.disclosure?.takeIf(String::isNotBlank)
-                    ?: stringResource(R.string.smart_alerts_reference_notice),
-                )
-            }
-            item {
-                NotificationPermissionCard(
-                    granted = notificationsGranted,
-                    onRequest = onRequestNotificationPermission,
-                )
+            if (!notificationsGranted) {
+                item {
+                    NotificationPermissionCard(
+                        granted = false,
+                        onRequest = onRequestNotificationPermission,
+                    )
+                }
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.smart_alerts_rules),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     Button(
                         onClick = { onEvent(SmartAlertsEvent.OpenCreate) },
-                        enabled = !state.isSaving && state.options != null && state.rules.size < state.options.maxRules
+                        enabled = !state.isSaving && state.options != null && state.rules.size < state.options.maxRules,
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Text(stringResource(R.string.smart_alerts_add_rule), modifier = Modifier.padding(start = 6.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.smart_alerts_add_rule), modifier = Modifier.padding(start = 4.dp))
                     }
                 }
             }
             if (state.isLoading && state.rules.isEmpty()) {
-                item { CircularProgressIndicator(Modifier.padding(24.dp)) }
+                item { com.healthtrackai.app.ui.components.HealthSkeletonCard() }
             } else if (state.rules.isEmpty()) {
                 item { HealthEmptyState(Icons.Rounded.NotificationsNone, stringResource(R.string.smart_alerts_no_rules), stringResource(R.string.health_empty_alerts_hint)) }
             } else {
@@ -147,7 +172,7 @@ fun SmartAlertsScreen(
             item {
                 Text(
                     stringResource(R.string.smart_alerts_history),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -171,12 +196,30 @@ fun SmartAlertsScreen(
                     }
                 }
             }
-            if (state.isLoading && state.rules.isNotEmpty()) item { CircularProgressIndicator(Modifier.padding(24.dp)) }
         }
     }
 
+    if (showAlertsInfo) {
+        AlertDialog(
+            onDismissRequest = { showAlertsInfo = false },
+            title = { Text("Cảnh báo ngưỡng cá nhân") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.smart_alerts_intro), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        state.options?.disclosure?.takeIf(String::isNotBlank)
+                            ?: stringResource(R.string.smart_alerts_reference_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAlertsInfo = false }) { Text("Đã hiểu") } },
+        )
+    }
+
     if (state.isEditorOpen) {
-        RuleEditorDialog(state, onEvent)
+        RuleEditorSheet(state, onEvent)
     }
     state.deletingRule?.let { rule ->
         AlertDialog(
@@ -196,23 +239,10 @@ fun SmartAlertsScreen(
 }
 
 @Composable
-private fun InfoCard(title: String, detail: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
-    }
-}
-
-@Composable
 private fun NotificationPermissionCard(granted: Boolean, onRequest: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
@@ -248,33 +278,41 @@ private fun RuleCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(metricLabel(rule.metric), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(thresholdSummary(rule.lower, rule.upper, rule.unit), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(rule.source?.sourceLabel() ?: "Tự nhập", style = MaterialTheme.typography.bodySmall)
+                    Text(thresholdSummary(rule.lower, rule.upper, rule.unit), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${rule.source?.sourceLabel() ?: "Bạn tự nhập"} · ${stringResource(if (rule.enabled) R.string.smart_alerts_enabled else R.string.smart_alerts_disabled)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                FilterChip(
-                    selected = rule.enabled,
-                    onClick = { onToggle(!rule.enabled) },
+                Switch(
+                    checked = rule.enabled,
+                    onCheckedChange = onToggle,
                     enabled = !isSaving,
-                    label = {
-                        Text(stringResource(if (rule.enabled) R.string.smart_alerts_enabled else R.string.smart_alerts_disabled))
-                    },
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.smart_alerts_notification_preference),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(checked = rule.notificationsEnabled, onCheckedChange = onToggleNotifications, enabled = !isSaving)
+            if (rule.enabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.smart_alerts_notification_preference),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = rule.notificationsEnabled,
+                        onCheckedChange = onToggleNotifications,
+                        enabled = !isSaving,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, enabled = !isSaving) { Text(stringResource(R.string.smart_alerts_edit)) }
@@ -288,7 +326,7 @@ private fun RuleCard(
 private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean, onStatus: (String) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -309,21 +347,17 @@ private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean,
             Text(alert.message, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "INFO",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    "Thông tin tham khảo",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    stringResource(if (alert.validity == "VALID") R.string.smart_alerts_valid else R.string.smart_alerts_invalidated),
-                    style = MaterialTheme.typography.labelMedium
+                    "· ${stringResource(if (alert.validity == "VALID") R.string.smart_alerts_valid else R.string.smart_alerts_invalidated)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                stringResource(R.string.smart_alerts_reference_notice),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             alert.evidence?.let { evidence ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -336,8 +370,13 @@ private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(thresholdSummary(evidence.lower, evidence.upper, evidence.unit), style = MaterialTheme.typography.bodyMedium)
+                    val sourceName = when (evidence.sourceType) {
+                        "USER_INPUT" -> "Bạn tự nhập"
+                        "HEALTH_CONNECT" -> listOfNotNull("Health Connect", evidence.sourceApp?.takeIf(String::isNotBlank)).joinToString(" · ")
+                        else -> evidence.sourceApp?.takeIf(String::isNotBlank) ?: "Nguồn khác"
+                    }
                     Text(
-                        "${stringResource(R.string.measured_at)} ${formatTime(evidence.measuredAt)} · ${evidence.sourceType} ${evidence.sourceApp.orEmpty()}",
+                        "${stringResource(R.string.measured_at)} ${formatTime(evidence.measuredAt)} · $sourceName",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -370,30 +409,49 @@ private fun AlertCard(alert: SmartAlertDto, isSaving: Boolean, focused: Boolean,
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun RuleEditorDialog(state: SmartAlertsUiState, onEvent: (SmartAlertsEvent) -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private fun RuleEditorSheet(state: SmartAlertsUiState, onEvent: (SmartAlertsEvent) -> Unit) {
     val options = state.options ?: return
     var expanded by remember { mutableStateOf(false) }
     val metricOptions = options.metrics.filter { it.sourceType == state.selectedSource.text("sourceType") }.distinctBy { it.metric }
     val metric = metricOptions.firstOrNull { it.metric == state.selectedMetric }
-    AlertDialog(
-        onDismissRequest = { onEvent(SmartAlertsEvent.CloseEditor) },
-        title = {
-            Text(stringResource(if (state.editingRule == null) R.string.smart_alerts_add_rule else R.string.smart_alerts_edit_rule))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Nguồn cố định của quy tắc", style = MaterialTheme.typography.labelLarge)
-                val sources = listOf(buildJsonObject { put("sourceType", "USER_INPUT") })+options.sources
-                sources.forEach {source ->
-                    FilterChip(
-                        selected = sameSource(source, state.selectedSource),
-                        onClick = { onEvent(SmartAlertsEvent.SelectSource(source)) },
-                        enabled = state.editingRule == null && !state.isSaving,
-                        label = { Text(source.sourceLabel()) }
-                    )
+    ModalBottomSheet(
+        onDismissRequest = { if (!state.isSaving) onEvent(SmartAlertsEvent.CloseEditor) },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(if (state.editingRule == null) R.string.smart_alerts_add_rule else R.string.smart_alerts_edit_rule),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text("Nguồn dữ liệu", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                val sources = listOf(buildJsonObject { put("sourceType", "USER_INPUT") }) + options.sources
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sources.forEach { source ->
+                        FilterChip(
+                            selected = sameSource(source, state.selectedSource),
+                            onClick = { onEvent(SmartAlertsEvent.SelectSource(source)) },
+                            enabled = state.editingRule == null && !state.isSaving,
+                            label = { Text(source.sourceLabel()) },
+                            modifier = Modifier.heightIn(min = 44.dp),
+                        )
+                    }
                 }
-                Text(stringResource(R.string.smart_alerts_metric), style = MaterialTheme.typography.labelLarge)
                 androidx.compose.material3.ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
                     OutlinedTextField(
                         value = metric?.let { metricLabel(it.metric) + " · " + it.unit }.orEmpty(),
@@ -432,13 +490,6 @@ private fun RuleEditorDialog(state: SmartAlertsUiState, onEvent: (SmartAlertsEve
                     isError = state.fieldError != null,
                 )
                 state.fieldError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                if (state.editingRule == null) {
-                    Text(
-                        stringResource(R.string.smart_alerts_create_disabled_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.smart_alerts_notification_preference),
@@ -453,17 +504,27 @@ private fun RuleEditorDialog(state: SmartAlertsUiState, onEvent: (SmartAlertsEve
                 }
                 state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onEvent(SmartAlertsEvent.SaveRule) }, enabled = !state.isSaving) {
-                if (state.isSaving) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
-                else Text(stringResource(R.string.smart_alerts_save))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onEvent(SmartAlertsEvent.CloseEditor) },
+                    enabled = !state.isSaving,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.smart_alerts_cancel)) }
+                Button(
+                    onClick = { onEvent(SmartAlertsEvent.SaveRule) },
+                    enabled = !state.isSaving,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    if (state.isSaving) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                    else Text(stringResource(R.string.smart_alerts_save))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(SmartAlertsEvent.CloseEditor) }, enabled = !state.isSaving) { Text(stringResource(R.string.smart_alerts_cancel)) }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -495,6 +556,6 @@ private fun thresholdSummary(lower: Double?, upper: Double?, unit: String): Stri
 private fun formatNumber(value: Double): String = java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
 private fun formatTime(value: String): String = runCatching {
-    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN"))
+    DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy", Locale.forLanguageTag("vi-VN"))
     .withZone(ZoneId.systemDefault()).format(Instant.parse(value))
 }.getOrDefault(value)

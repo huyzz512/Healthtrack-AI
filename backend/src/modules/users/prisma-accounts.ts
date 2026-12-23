@@ -31,6 +31,55 @@ class PrismaAccounts implements Accounts {
   rename(id: string, fullName: string) {
     return this.db.user.update({ where: { id }, data: { fullName }, include: { credential: true } });
   }
+  async softDelete(id: string, now: Date): Promise<string[]> {
+    const [docs, reports] = await Promise.all([
+      this.db.medicalDocument.findMany({ where: { userId: id }, select: { storageKey: true } }),
+      this.db.report.findMany({ where: { userId: id, storageKey: { not: null } }, select: { storageKey: true } }),
+    ]);
+    await this.db.medicalDocument.updateMany({ where: { userId: id, deletedAt: null }, data: { deletedAt: now } });
+    await this.db.user.update({ where: { id }, data: { status: 'DISABLED', deletedAt: now } });
+    return [
+      ...docs.map((d) => d.storageKey),
+      ...reports.map((r) => r.storageKey).filter((k): k is string => Boolean(k)),
+    ];
+  }
+  async exportPersonalData(id: string): Promise<Record<string, unknown>> {
+    const limit = 500;
+    const [healthProfile, bodyMetrics, vitalSigns, foodEntries, moodEntries, workouts, goals, reminders, waterIntakes, medicalDocuments] = await Promise.all([
+      this.db.healthProfile.findUnique({ where: { userId: id }, include: { entries: { orderBy: { position: 'asc' } } } }),
+      this.db.bodyMetric.findMany({ where: { userId: id, deletedAt: null }, orderBy: { measuredAt: 'desc' }, take: limit }),
+      this.db.vitalSign.findMany({ where: { userId: id, deletedAt: null }, orderBy: { measuredAt: 'desc' }, take: limit }),
+      this.db.foodEntry.findMany({ where: { userId: id, deletedAt: null }, orderBy: { consumedAt: 'desc' }, take: limit }),
+      this.db.moodEntry.findMany({ where: { userId: id, deletedAt: null }, orderBy: { recordedAt: 'desc' }, take: limit }),
+      this.db.workoutSession.findMany({ where: { userId: id, deletedAt: null }, orderBy: { startedAt: 'desc' }, take: limit }),
+      this.db.activityGoal.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 100 }),
+      this.db.reminder.findMany({ where: { userId: id, deletedAt: null }, orderBy: { createdAt: 'desc' }, take: 100 }),
+      this.db.waterIntakeLog.findMany({ where: { userId: id, deletedAt: null }, orderBy: { consumedAt: 'desc' }, take: limit }),
+      this.db.medicalDocument.findMany({
+        where: { userId: id, deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: { id: true, title: true, type: true, documentDate: true, originalName: true, contentType: true, sizeBytes: true, createdAt: true },
+      }),
+    ]);
+    return JSON.parse(
+      JSON.stringify(
+        {
+          healthProfile,
+          bodyMetrics,
+          vitalSigns,
+          foodEntries,
+          moodEntries,
+          workouts,
+          goals,
+          reminders,
+          waterIntakes,
+          medicalDocuments,
+        },
+        (_key, value: unknown) => (typeof value === 'bigint' ? Number(value) : value),
+      ),
+    ) as Record<string, unknown>;
+  }
 }
 
 @Injectable()

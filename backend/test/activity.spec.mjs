@@ -11,6 +11,11 @@ describe('Activity inputs and declared source/time semantics',()=>{
   const result=workoutInput({activityType:'WALKING',startedAt:'2026-12-01T00:00:00.123Z',durationSeconds:120,steps:0,caloriesBurnedKcal:0,note:'  example  '},now);expect(result.endedAt.toISOString()).toBe('2026-12-01T00:02:00.123Z');expect(result.distanceMeters).toBeNull();expect(result.caloriesBurnedKcal).toBe(0);expect(result.note).toBe('example');
   for(const value of [-1,0.001,'2',NaN,Infinity,10000000000])expect(()=>amount(value)).toThrow();for(const extra of [{durationSeconds:0},{durationSeconds:604801},{startedAt:'2026-12-06T00:00:00Z'},{steps:2147483648},{note:'x'.repeat(1001)}])expect(()=>workoutInput({activityType:'OTHER',startedAt:'2026-12-01T00:00:00Z',durationSeconds:1,...extra},now)).toThrow();
  });
+ it('canonicalizes Asia/Saigon and Asia/Ho_Chi_Minh identically for goals and day boundaries',()=>{
+  expect(goalConfig({...goal,timezone:'Asia/Saigon'}).timezone).toBe('Asia/Ho_Chi_Minh');
+  expect(goalConfig({...goal,timezone:'Asia/Ho_Chi_Minh'}).timezone).toBe('Asia/Ho_Chi_Minh');
+  expect(dayStart('2026-12-01','Asia/Saigon')).toBe(dayStart('2026-12-01','Asia/Ho_Chi_Minh'));
+ });
  it('uses calendar boundaries on DST short/long days and a midnight gap',()=>{
   expect(dayStart('2026-03-09','America/New_York')-dayStart('2026-03-08','America/New_York')).toBe(23n*3_600_000_000_000n);
   expect(dayStart('2026-11-02','America/New_York')-dayStart('2026-11-01','America/New_York')).toBe(25n*3_600_000_000_000n);

@@ -458,7 +458,7 @@ class VitalSignsViewModel(
             if (value.isBlank()) return null
             val parsed = value.trim().toIntOrNull()
             if (parsed == null || parsed !in minimum..maximum) {
-                errors[key] = "Nhập số nguyên từ $minimum đến $maximum theo đơn vị API."
+                errors[key] = "Giá trị hợp lệ từ $minimum đến $maximum."
                 return null
             }
             return parsed
@@ -543,7 +543,7 @@ class VitalSignsViewModel(
         }.getOrDefault(emptyMap())
         if (parsed.isNotEmpty()) return parsed
         val fallback = when (failure.code) {
-            "HEALTH_METRIC_INVALID" -> "Máy chủ chưa chấp nhận giá trị này theo giới hạn API."
+            "HEALTH_METRIC_INVALID" -> "Giá trị nằm ngoài phạm vi hợp lệ."
             "VALIDATION_FAILED" -> "Trường này chưa hợp lệ theo yêu cầu của máy chủ."
             else -> return emptyMap()
         }

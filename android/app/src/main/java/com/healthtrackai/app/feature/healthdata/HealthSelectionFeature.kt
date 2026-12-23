@@ -7,11 +7,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -138,6 +142,7 @@ class HealthSelectionViewModel(private val repository: HealthDataRepository, pri
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HealthSelectionPanel(
     sections: List<String>,
@@ -156,9 +161,10 @@ fun HealthSelectionPanel(
     val vm: HealthSelectionViewModel = viewModel(key = "health-selection-${category ?: sections.joinToString()}", factory = factory)
     val state by vm.state.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
+    var showSourceHistory by remember { mutableStateOf(false) }
     LaunchedEffect(refreshKey) { vm.refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { showSettings = true }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Tune, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -166,111 +172,275 @@ fun HealthSelectionPanel(
                 val period = when {
                     state.selection.startDate == today.minusDays(6).toString() && state.selection.endDate == today.toString() -> "7 ngày gần nhất"
                     state.selection.startDate == today.toString() && state.selection.endDate == today.toString() -> "Hôm nay"
-                    else -> "${state.selection.startDate} – ${state.selection.endDate}"
+                    else -> {
+                        val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                        val s = runCatching { LocalDate.parse(state.selection.startDate).format(fmt) }.getOrDefault(state.selection.startDate)
+                        val e = runCatching { LocalDate.parse(state.selection.endDate).format(fmt) }.getOrDefault(state.selection.endDate)
+                        "$s – $e"
+                    }
                 }
                 val required = sections.filter { it in HEALTH_SECTIONS }
                 val selected = required.count { it in state.selection.sources }
-                Text("$period · Nguồn $selected/${required.size}")
+                Text("$period · $selected/${required.size} nguồn")
             }
             IconButton(onClick = vm::refresh, enabled = !state.loading) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Tải lại dữ liệu")
             }
         }
         if (category != null) {
-            val metrics = when (category) {
-                "body-metrics" -> listOf("WEIGHT", "HEIGHT", "BMI")
-                "vital-signs" -> listOf("HEART_RATE", "BLOOD_PRESSURE", "BODY_TEMPERATURE", "RESPIRATORY_RATE", "OXYGEN_SATURATION")
-                "activity" -> listOf("STEPS", "EXERCISE")
-                else -> emptyList()
+            OutlinedButton(
+                onClick = { showSourceHistory = !showSourceHistory },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (showSourceHistory) "Ẩn lịch sử theo nguồn (${state.total} bản ghi)"
+                    else "Xem lịch sử theo nguồn (${state.total} bản ghi)",
+                )
             }
-            val metricLabels = mapOf(
-                "WEIGHT" to "Cân nặng",
-                "HEIGHT" to "Chiều cao",
-                "HEART_RATE" to "Nhịp tim",
-                "BLOOD_PRESSURE" to "Huyết áp",
-                "BODY_TEMPERATURE" to "Nhiệt độ",
-                "RESPIRATORY_RATE" to "Nhịp thở",
-                "OXYGEN_SATURATION" to "SpO₂",
-                "STEPS" to "Số bước",
-                "EXERCISE" to "Bài tập"
-            )
-            if (metrics.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = state.metric == null, onClick = { vm.metric(null) }, label = { Text("Mọi chỉ số") })
-                metrics.forEach {metric ->
-                    FilterChip(selected = state.metric == metric, onClick = { vm.metric(metric) }, label = { Text(metricLabels[metric] ?: metric) })
+            if (showSourceHistory) {
+                val metrics = when (category) {
+                    "body-metrics" -> listOf("WEIGHT", "HEIGHT", "BMI")
+                    "vital-signs" -> listOf("HEART_RATE", "BLOOD_PRESSURE", "BODY_TEMPERATURE", "RESPIRATORY_RATE", "OXYGEN_SATURATION")
+                    "activity" -> listOf("STEPS", "EXERCISE")
+                    else -> emptyList()
                 }
-            }
-            Row {
-                Switch(checked = state.allSources, onCheckedChange = vm::allSources)
-                Text("Lịch sử tất cả nguồn", modifier = Modifier.padding(12.dp))
-            }
-            Text("${state.total} bản ghi · dữ liệu ngoài chỉ đọc", style = MaterialTheme.typography.labelLarge)
-            state.rows.forEach { row ->
-                Card(
-                    onClick = {
-                        if (row.kind in setOf("BODY_METRIC", "VITAL_SIGN", "WORKOUT") && onManualOpen != null) onManualOpen(row.id) else vm.detail(row)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(observationTitle(row), fontWeight = FontWeight.Bold)
-                        Text(observationTime(row.observedAt), style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            if (row.source.sourceType == "HEALTH_CONNECT") "Health Connect · ${row.source.sourceApp.orEmpty()}" else "Tự nhập · ${row.source.sourceType}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        observationLines(row).forEach { Text(it) }
-                        if (row.event.endTime != null) Text(
-                            "${observationTime(row.event.startTime)} – ${observationTime(row.event.endTime)}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        if (row.dataState != "VALID")Text("Dữ liệu cũ chưa đầy đủ.", color = MaterialTheme.colorScheme.error)
+                val metricLabels = mapOf(
+                    "WEIGHT" to "Cân nặng",
+                    "HEIGHT" to "Chiều cao",
+                    "HEART_RATE" to "Nhịp tim",
+                    "BLOOD_PRESSURE" to "Huyết áp",
+                    "BODY_TEMPERATURE" to "Nhiệt độ",
+                    "RESPIRATORY_RATE" to "Nhịp thở",
+                    "OXYGEN_SATURATION" to "SpO₂",
+                    "STEPS" to "Số bước",
+                    "EXERCISE" to "Bài tập"
+                )
+                if (metrics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = state.metric == null, onClick = { vm.metric(null) }, label = { Text("Mọi chỉ số") })
+                    metrics.forEach { metric ->
+                        FilterChip(selected = state.metric == metric, onClick = { vm.metric(metric) }, label = { Text(metricLabels[metric] ?: metric) })
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = state.allSources, onCheckedChange = vm::allSources)
+                    Text("Bao gồm mọi nguồn dữ liệu", modifier = Modifier.padding(start = 12.dp))
+                }
+                state.rows.forEach { row ->
+                    Card(
+                        onClick = {
+                            if (row.kind in setOf("BODY_METRIC", "VITAL_SIGN", "WORKOUT") && onManualOpen != null) onManualOpen(row.id) else vm.detail(row)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(observationTitle(row), fontWeight = FontWeight.Bold)
+                            Text(observationTime(row.observedAt).substringBeforeLast(':'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (row.source.sourceType == "HEALTH_CONNECT") {
+                                    listOfNotNull("Health Connect", row.source.sourceApp?.takeIf(String::isNotBlank)).joinToString(" · ")
+                                } else {
+                                    "Bạn tự nhập"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            observationLines(row).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                            if (row.dataState != "VALID") Text("Dữ liệu cũ chưa đầy đủ.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (state.rows.isEmpty() && !state.loading) Text("Chưa có dữ liệu trong khoảng ngày và nguồn đã chọn.")
+                if (state.rows.size < state.total) OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
             }
-            if (state.rows.isEmpty() && !state.loading)Text("Chưa có dữ liệu trong khoảng ngày và nguồn đã chọn.")
-            if (state.rows.size<state.total)OutlinedButton(onClick = vm::loadMore, enabled = !state.loading) { Text("Tải thêm") }
         }
-        if (state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.loading && showSourceHistory) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-    if (showSettings) AlertDialog(
-        onDismissRequest = { showSettings = false },
-        title = { Text("Nguồn và thời gian") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Mặc định là 7 ngày gần nhất, kết thúc hôm nay và tự cập nhật khi sang ngày mới. Nguồn đã chọn dùng chung giữa các màn hình."
-                )
-                TextButton(onClick = vm::recentDays) { Text("Về 7 ngày gần nhất") }
-                OutlinedButton(onClick = { chooseDate(context, state.selection.startDate) { vm.dates(it, state.selection.endDate) } }) { Text("Từ ${state.selection.startDate}") }
-                OutlinedButton(onClick = { chooseDate(context, state.selection.endDate) { vm.dates(state.selection.startDate, it) } }) { Text("Đến ${state.selection.endDate}") }
-                Text(state.selection.timezone, style = MaterialTheme.typography.labelSmall)
-                sections.filter { it in HEALTH_SECTIONS }.forEach { name ->
-                    Text(SECTION_LABELS[name].orEmpty(), style = MaterialTheme.typography.labelLarge)
-                    val choices = state.options.filter { option ->
-                        option.array("supportedSections").any { it.jsonPrimitive.content == name } && (name != "BODY_METRICS" || option.text("sourceType") == "USER_INPUT")
-                    }
-                    if (name == "BODY_METRICS") Text(
-                        "Bạn tự nhập · dùng chung chiều cao, cân nặng và BMI. Bản ghi đồng bộ cũ vẫn có trong lịch sử tất cả nguồn.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    choices.forEach { source ->
-                        FilterChip(
-                            selected = sameSource(state.selection.sources[name], source),
-                            onClick = { vm.select(name, source) },
-                            label = { Text(source.sourceLabel()) }
+    var sourceInfoSection by remember { mutableStateOf<String?>(null) }
+    if (showSettings) {
+        val fontScale = LocalDensity.current.fontScale
+        val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 360.dp }
+        val stackDates = fontScale >= 1.3f || narrow
+        val dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        val displayStart = runCatching { LocalDate.parse(state.selection.startDate).format(dateFmt) }.getOrDefault(state.selection.startDate)
+        val displayEnd = runCatching { LocalDate.parse(state.selection.endDate).format(dateFmt) }.getOrDefault(state.selection.endDate)
+        val today = LocalDate.now()
+        val isRecent7 = state.selection.startDate == today.minusDays(6).toString() && state.selection.endDate == today.toString()
+
+        ModalBottomSheet(
+            onDismissRequest = { showSettings = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Nguồn và thời gian",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                         )
+                        if (!isRecent7) {
+                            TextButton(onClick = vm::recentDays) { Text("Mặc định (7 ngày)") }
+                        }
                     }
-                    val chosen = state.selection.sources[name]
-                    if (chosen == null) Text("Chưa chọn nguồn mặc định.", style = MaterialTheme.typography.bodySmall)
-                    else if (!state.loading && choices.none { sameSource(it, chosen) }) Text("Nguồn đã chọn không còn khả dụng; hãy chọn lại.", color = MaterialTheme.colorScheme.error)
+                    if (stackDates) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DateRangeOutlinedField("Từ ngày", displayStart) {
+                                chooseDate(context, state.selection.startDate) { vm.dates(it, state.selection.endDate) }
+                            }
+                            DateRangeOutlinedField("Đến ngày", displayEnd) {
+                                chooseDate(context, state.selection.endDate) { vm.dates(state.selection.startDate, it) }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DateRangeOutlinedField("Từ ngày", displayStart, Modifier.weight(1f)) {
+                                chooseDate(context, state.selection.startDate) { vm.dates(it, state.selection.endDate) }
+                            }
+                            DateRangeOutlinedField("Đến ngày", displayEnd, Modifier.weight(1f)) {
+                                chooseDate(context, state.selection.endDate) { vm.dates(state.selection.startDate, it) }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    sections.filter { it in HEALTH_SECTIONS }.forEach { name ->
+                        val choices = state.options.filter { option ->
+                            option.array("supportedSections").any { it.jsonPrimitive.content == name } &&
+                                (name != "BODY_METRICS" || option.text("sourceType") == "USER_INPUT")
+                        }
+                        val chosen = state.selection.sources[name]
+                        val singleLineRow = choices.size <= 1 && !stackDates
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (singleLineRow) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = SECTION_LABELS[name].orEmpty(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                    IconButton(
+                                        onClick = { sourceInfoSection = name },
+                                        modifier = Modifier.size(48.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = "Thông tin nguồn dữ liệu",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    choices.firstOrNull()?.let { source ->
+                                        FilterChip(
+                                            selected = sameSource(chosen, source),
+                                            onClick = { vm.select(name, source) },
+                                            label = { Text(source.sourceLabel(), maxLines = 1) },
+                                            modifier = Modifier.heightIn(min = 44.dp),
+                                        )
+                                    } ?: Text(
+                                        "Chưa có nguồn",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = SECTION_LABELS[name].orEmpty(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    IconButton(
+                                        onClick = { sourceInfoSection = name },
+                                        modifier = Modifier.size(48.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = "Thông tin nguồn dữ liệu",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    choices.forEach { source ->
+                                        FilterChip(
+                                            selected = sameSource(chosen, source),
+                                            onClick = { vm.select(name, source) },
+                                            label = { Text(source.sourceLabel()) },
+                                            modifier = Modifier.heightIn(min = 44.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (chosen == null && choices.isNotEmpty()) {
+                                Text("Chưa chọn nguồn mặc định.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else if (chosen != null && !state.loading && choices.none { sameSource(it, chosen) }) {
+                                Text("Nguồn đã chọn không còn khả dụng.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Spacer(Modifier.height(4.dp))
                 }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Button(
+                        onClick = { showSettings = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Xong") }
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Xong") } },
-    )
+        }
+    }
+    sourceInfoSection?.let { sec ->
+        val note = when (sec) {
+            "BODY_METRICS" -> "Chiều cao, cân nặng và BMI dùng nguồn bạn tự nhập. Dữ liệu đồng bộ cũ vẫn xem được trong lịch sử."
+            else -> "Nguồn đã chọn được áp dụng thống nhất giữa các màn hình. Dữ liệu nhập tay luôn tách biệt với Health Connect."
+        }
+        AlertDialog(
+            onDismissRequest = { sourceInfoSection = null },
+            title = { Text(SECTION_LABELS[sec] ?: "Nguồn dữ liệu") },
+            text = { Text(note, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = { TextButton(onClick = { sourceInfoSection = null }) { Text("Đã hiểu") } },
+        )
+    }
     state.selected?.let { row ->
         AlertDialog(
             onDismissRequest = vm::closeDetail,
@@ -291,6 +461,44 @@ fun HealthSelectionPanel(
         )
     }
 }
+@Composable
+private fun DateRangeOutlinedField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CalendarMonth,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 private fun chooseDate(context: android.content.Context, current: String, selected: (String) -> Unit) {
     val date = runCatching { LocalDate.parse(current) }.getOrDefault(LocalDate.now())
     DatePickerDialog(context, { _, y, m, d -> selected(LocalDate.of(y, m+1, d).toString()) }, date.year, date.monthValue-1, date.dayOfMonth).show()
@@ -490,16 +698,9 @@ fun healthOverviewState(key: String): HealthOverviewState {
     val state by vm.state.collectAsStateWithLifecycle()
     return state
 }
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepHistoryRoute(onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Giấc ngủ") }, navigationIcon = { TextButton(onClick = onBack) { Text("Quay lại") } })
-        }
-    ) {padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) { HealthSelectionPanel(listOf("SLEEP"), "sleep", "SLEEP") }
-    }
+    com.healthtrackai.app.feature.sleep.SleepRoute(onBack = onBack)
 }
 fun observationTime(value: String?): String = runCatching {
     Instant.parse(value).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
@@ -509,34 +710,79 @@ fun observationTitle(row: HealthObservation) = when (row.kind) {
     "HC_HEIGHT" -> "Chiều cao"
     "HC_HEART_RATE", "VITAL_SIGN" -> "Dấu hiệu sinh tồn"
     "HC_STEPS" -> "Số bước"
-    "HC_SLEEP" -> "Giấc ngủ"
+    "HC_SLEEP", "SLEEP_SESSION" -> "Giấc ngủ"
     "HC_EXERCISE", "WORKOUT" -> "Buổi vận động"
     else -> "Bản ghi sức khỏe"
 }
 fun observationLines(row: HealthObservation): List<String> {
+    val activityNames = mapOf(
+        "WALKING" to "Đi bộ",
+        "RUNNING" to "Chạy bộ",
+        "CYCLING" to "Đạp xe",
+        "SWIMMING" to "Bơi lội",
+        "STRENGTH" to "Tập sức mạnh",
+        "YOGA" to "Yoga",
+        "HIKING" to "Leo núi",
+        "OTHER" to "Khác",
+    )
     val labels = mapOf(
-        "weightKg" to "Cân nặng (kg)",
-        "heightCm" to "Chiều cao (cm)",
+        "weightKg" to "Cân nặng",
+        "heightCm" to "Chiều cao",
         "bmi" to "BMI",
-        "heartRateBpm" to "Nhịp tim (bpm)",
-        "lastBpm" to "Mẫu nhịp tim mới nhất (bpm)",
+        "heartRateBpm" to "Nhịp tim",
+        "lastBpm" to "Nhịp tim mới nhất",
         "count" to "Số bước",
         "selectedSampleCount" to "Số mẫu trong khoảng",
         "sampleCount" to "Tổng mẫu",
-        "stageCount" to "Giai đoạn được ghi",
-        "systolicMmHg" to "Huyết áp tâm thu (mmHg)",
-        "diastolicMmHg" to "Huyết áp tâm trương (mmHg)",
-        "bodyTemperatureCelsius" to "Nhiệt độ (°C)",
-        "oxygenSaturationPercent" to "SpO₂ (%)",
-        "respiratoryRatePerMin" to "Nhịp thở (/phút)",
+        "stageCount" to "Giai đoạn giấc ngủ",
+        "durationMinutes" to "Thời lượng ngủ",
+        "quality" to "Chất lượng",
+        "systolicMmHg" to "Huyết áp tâm thu",
+        "diastolicMmHg" to "Huyết áp tâm trương",
+        "bodyTemperatureCelsius" to "Nhiệt độ",
+        "oxygenSaturationPercent" to "SpO₂",
+        "respiratoryRatePerMin" to "Nhịp thở",
         "exerciseTypeCode" to "Loại bài tập",
-        "durationSeconds" to "Thời lượng (giây)",
+        "durationSeconds" to "Thời lượng",
         "steps" to "Số bước",
-        "distanceMeters" to "Quãng đường (m)",
-        "caloriesBurnedKcal" to "Năng lượng (kcal)",
+        "distanceMeters" to "Quãng đường",
+        "caloriesBurnedKcal" to "Năng lượng tiêu hao",
         "activityType" to "Hoạt động"
     )
+    val units = mapOf(
+        "weightKg" to "kg",
+        "heightCm" to "cm",
+        "heartRateBpm" to "bpm",
+        "lastBpm" to "bpm",
+        "systolicMmHg" to "mmHg",
+        "diastolicMmHg" to "mmHg",
+        "bodyTemperatureCelsius" to "°C",
+        "oxygenSaturationPercent" to "%",
+        "respiratoryRatePerMin" to "lần/phút",
+        "distanceMeters" to "m",
+        "caloriesBurnedKcal" to "kcal",
+        "durationMinutes" to "phút",
+    )
     return row.summary.mapNotNull { (key, value) ->
-        if (key == "lastSampleTime" || value == JsonNull)null else "${labels[key]?:key}: ${(value as? JsonPrimitive)?.contentOrNull ?: "—"}"
+        if (key == "lastSampleTime" || value == JsonNull) return@mapNotNull null
+        val raw = (value as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val formatted = when (key) {
+            "activityType" -> activityNames[raw] ?: raw
+            "durationSeconds" -> {
+                val secs = raw.toLongOrNull()
+                if (secs != null) {
+                    val mins = (secs + 30) / 60
+                    if (mins >= 1) "$mins phút" else "$secs giây"
+                } else raw
+            }
+            else -> {
+                val num = raw.toBigDecimalOrNull()?.let {
+                    com.healthtrackai.app.core.presentation.formatHealthNumber(it)
+                } ?: raw
+                val unit = units[key]
+                if (unit != null) "$num $unit" else num
+            }
+        }
+        "${labels[key] ?: key}: $formatted"
     }
 }

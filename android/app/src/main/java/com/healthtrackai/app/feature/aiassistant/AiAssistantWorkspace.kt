@@ -2,6 +2,8 @@ package com.healthtrackai.app.feature.aiassistant
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AiAssistantWorkspace(state: AiUiState, vm: AiAssistantViewModel, onBack: (() -> Unit)? = null, onExpand: (() -> Unit)? = null, onMinimize: (() -> Unit)? = null) {
     var settings by remember { mutableStateOf(false) }
@@ -50,8 +53,39 @@ internal fun AiAssistantWorkspace(state: AiUiState, vm: AiAssistantViewModel, on
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.messages.isEmpty()) item {
-                if (state.mode == "GENERAL") Text("Bạn muốn tìm hiểu điều gì?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else if (state.preview == null) Text("Mở “Dữ liệu” để xem phạm vi trước khi gửi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.mode == "GENERAL") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Bạn muốn tìm hiểu điều gì hôm nay?",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Chọn nhanh một câu hỏi gợi ý hoặc nhập câu hỏi của bạn bên dưới:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val starterPrompts = listOf(
+                            "Tóm tắt sức khỏe 7 ngày gần đây của tôi",
+                            "Gợi ý bữa tối nhẹ dưới 450 kcal",
+                            "Làm sao để duy trì uống đủ nước mỗi ngày?",
+                            "Gợi ý bài tập đi bộ nhẹ 20 phút tại nhà",
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            starterPrompts.forEach { suggestion ->
+                                SuggestionChip(
+                                    onClick = { vm.setPrompt(suggestion) },
+                                    label = { Text(suggestion, style = MaterialTheme.typography.bodySmall) },
+                                )
+                            }
+                        }
+                    }
+                } else if (state.preview == null) {
+                    Text("Mở “Dữ liệu” để xem phạm vi trước khi gửi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             items(state.messages, key = { it.id }) { AiChatMessageBubble(it) }
             if (state.loading || state.sending) item {

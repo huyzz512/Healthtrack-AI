@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -62,8 +63,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -208,6 +211,7 @@ fun MedicalRecordsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    var showRecordsInfo by remember { mutableStateOf(false) }
     val isNestedPage = state.draft != null || state.selectedRecord != null
     val navigateBack = {
         when {
@@ -220,17 +224,23 @@ fun MedicalRecordsScreen(
 
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 128.dp else 64.dp,
-                title = { androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+            TopAppBar(
+                expandedHeight = if (LocalDensity.current.fontScale >= 1.5f) 96.dp else 64.dp,
+                title = {
                     Text(
                         when {
                             state.draft != null -> if (state.isEditing) "Sửa hồ sơ y tế" else "Thêm hồ sơ y tế"
                             state.selectedRecord != null -> "Chi tiết hồ sơ"
                             else -> "Hồ sơ y tế"
                         },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                 } },
+                },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
@@ -238,6 +248,14 @@ fun MedicalRecordsScreen(
                 },
                 actions = {
                     if (!isNestedPage) {
+                        IconButton(onClick = { showRecordsInfo = true }) {
+                            Icon(
+                                Icons.Outlined.Info,
+                                contentDescription = "Thông tin bảo mật hồ sơ",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                         IconButton(onClick = onRefresh, enabled = !state.isLoading) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Tải lại hồ sơ")
                         }
@@ -300,13 +318,27 @@ fun MedicalRecordsScreen(
         }
     }
 
+    if (showRecordsInfo) {
+        AlertDialog(
+            onDismissRequest = { showRecordsInfo = false },
+            title = { Text("Bảo mật hồ sơ y tế") },
+            text = {
+                Text(
+                    "Tệp hồ sơ y tế được truyền qua kết nối bảo mật và chỉ lưu tạm trong bộ nhớ riêng của ứng dụng khi bạn mở xem.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = { TextButton(onClick = { showRecordsInfo = false }) { Text("Đã hiểu") } },
+        )
+    }
+
     if (state.isDeleteConfirmationOpen) {
         AlertDialog(
             onDismissRequest = onCancelDelete,
             title = { Text("Xóa hồ sơ y tế?") },
-            text = { Text("Hồ sơ sẽ được xóa mềm trên máy chủ và không còn xuất hiện trong danh sách.") },
+            text = { Text("Hồ sơ sẽ bị xóa khỏi danh sách của bạn.") },
             confirmButton = {
-                TextButton(onClick = onConfirmDelete, enabled = !state.isSaving) { Text("Xóa") }
+                TextButton(onClick = onConfirmDelete, enabled = !state.isSaving) { Text("Xóa", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = onCancelDelete) { Text("Hủy") } },
         )
@@ -332,25 +364,16 @@ private fun MedicalRecordList(
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Hồ sơ sức khỏe của bạn", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    "Tệp được tải qua kết nối bảo mật và lưu tạm trong bộ nhớ riêng của ứng dụng khi mở.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         item {
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onSearch,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
                 label = { Text("Tìm hồ sơ") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
@@ -412,9 +435,7 @@ private fun MedicalRecordList(
         }
         if (state.isLoading && state.records.isEmpty()) {
             item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                com.healthtrackai.app.ui.components.HealthSkeletonCard()
             }
         } else if (state.records.isEmpty()) {
             item {
@@ -454,7 +475,7 @@ private fun MedicalRecordList(
 private fun MedicalRecordHistoryCard(record: MedicalDocumentDto, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -472,7 +493,7 @@ private fun MedicalRecordHistoryCard(record: MedicalDocumentDto, onClick: () -> 
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${MedicalDocumentType.fromWire(record.type).label} · ${record.documentDate ?: "Chưa ghi nhận ngày"}",
+                    "${MedicalDocumentType.fromWire(record.type).label} · ${com.healthtrackai.app.core.presentation.formatHealthDate(record.documentDate) ?: record.documentDate ?: "Chưa ghi nhận ngày"}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -519,20 +540,20 @@ private fun MedicalRecordDetail(
         if (statusMessage != null) item { MedicalRecordMessage(statusMessage, isError = false) }
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     DocumentTypeIcon(record.contentType)
                     Text(record.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     MedicalRecordValue("Loại hồ sơ", MedicalDocumentType.fromWire(record.type).label)
-                    MedicalRecordValue("Ngày tài liệu", record.documentDate ?: "Chưa ghi nhận")
+                    MedicalRecordValue("Ngày tài liệu", com.healthtrackai.app.core.presentation.formatHealthDate(record.documentDate) ?: record.documentDate ?: "Chưa ghi nhận")
                     MedicalRecordValue("Dung lượng", formatFileSize(record.sizeBytes))
-                    MedicalRecordValue("Định dạng", record.contentType)
+                    MedicalRecordValue("Định dạng", formatContentType(record.contentType))
                     MedicalRecordValue("Ngày tải lên", formatInstant(record.createdAt))
                     if (record.updatedAt != record.createdAt) {
                         MedicalRecordValue("Cập nhật gần nhất", formatInstant(record.updatedAt))
@@ -980,18 +1001,25 @@ private fun openCachedContent(context: android.content.Context, cachedFile: Cach
     context.startActivity(intent)
 }
 
+private fun formatContentType(contentType: String): String = when (contentType.lowercase(Locale.ROOT)) {
+    "application/pdf" -> "Tài liệu PDF"
+    "image/jpeg", "image/jpg" -> "Ảnh JPEG"
+    "image/png" -> "Ảnh PNG"
+    else -> "Tệp đính kèm"
+}
+
 private fun formatFileSize(sizeBytes: Long): String = when {
     sizeBytes < 1_000L -> "$sizeBytes byte"
     sizeBytes < 1_000_000L -> "${sizeBytes / 1_000} kB"
-    else -> String.format(Locale.ROOT, "%.1f MB", sizeBytes / 1_000_000.0)
+    else -> String.format(Locale.forLanguageTag("vi-VN"), "%.1f MB", sizeBytes / 1_000_000.0)
 }
 
 private fun formatDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("vi-VN")))
+    date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 
 private fun formatInstant(value: String): String =
     runCatching {
         java.time.Instant.parse(value)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm", Locale.forLanguageTag("vi-VN")))
+            .format(DateTimeFormatter.ofPattern("HH:mm · dd/MM/yyyy"))
     }.getOrDefault("Chưa ghi nhận")

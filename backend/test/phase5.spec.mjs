@@ -74,6 +74,16 @@ describe('journal retries, time and mood privacy',()=>{
   const {service}=harness('mood');await service.create(principal,{...mood,note:'private-marker'},randomUUID());await service.create(principal,{...mood,mood:'ANXIOUS',recordedAt:'2026-11-30T06:00:00Z'},randomUUID());
   const r=await service.trends(principal,{startDate:'2026-11-29',endDate:'2026-11-30',timezone:'UTC'});expect(r.entryCount).toBe(2);expect(r.days[0]).toEqual({date:'2026-11-29',entryCount:0,counts:{HAPPY:0,NORMAL:0,SAD:0,STRESSED:0,ANXIOUS:0},latestMood:null,latestRecordedAt:null});expect(r.days[1].latestMood).toBe('ANXIOUS');expect(JSON.stringify(r)).not.toContain('private-marker');expect(Object.keys(r.days[1])).toEqual(['date','entryCount','counts','latestMood','latestRecordedAt']);
  });
+ it('canonicalizes Asia/Saigon and Asia/Ho_Chi_Minh consistently for nutrition and mood summaries',async()=>{
+  const {service:foodService}=harness('food');
+  await foodService.create(principal,{...food,consumedAt:'2026-11-30T05:00:00Z'},randomUUID());
+  const bySaigon=await foodService.summary(principal,{date:'2026-11-30',timezone:'Asia/Saigon'});
+  const byHcm=await foodService.summary(principal,{date:'2026-11-30',timezone:'Asia/Ho_Chi_Minh'});
+  expect(bySaigon.timezone).toBe('Asia/Ho_Chi_Minh');
+  expect(byHcm.timezone).toBe('Asia/Ho_Chi_Minh');
+  expect(bySaigon.totalCaloriesKcal).toBe(byHcm.totalCaloriesKcal);
+  expect(queryInput({date:'2026-11-30',timezone:'Asia/Saigon'},'mood').timezone).toBe('Asia/Ho_Chi_Minh');
+ });
  it('bounds trends to 31 real local dates and rejects skipped days',async()=>{
   const {service}=harness('mood');expect((await service.trends(principal,{startDate:'2026-10-01',endDate:'2026-10-31',timezone:'UTC'})).days).toHaveLength(31);
   for(const input of [{startDate:'2026-10-01',endDate:'2026-11-01',timezone:'UTC'},{startDate:'2026-11-01',endDate:'2026-10-01',timezone:'UTC'},{startDate:'2011-12-29',endDate:'2011-12-31',timezone:'Pacific/Apia'}])await expect(service.trends(principal,input)).rejects.toEqual(code('MOOD_ENTRY_INVALID'));

@@ -6,8 +6,8 @@
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
     <string name="water_goal_title">Nước uống</string>
-    <string name="water_goal_server_value">%1$s ml / ngày · máy chủ</string>
-    <string name="water_goal_missing">Chưa có mục tiêu nước được lưu trên máy chủ</string>
+    <string name="water_goal_server_value">%1$s ml / ngày</string>
+    <string name="water_goal_missing">Chưa đặt mục tiêu nước hằng ngày</string>
     <string name="notification_channel_name">Nhắc lịch sức khỏe</string>
     <string name="notification_channel_silent_name">Nhắc lịch sức khỏe (im lặng)</string>
     <string name="notification_channel_description">Thông báo nhắc lịch do bạn thiết lập trong ứng dụng.</string>
@@ -58,7 +58,7 @@
     <string name="smart_alerts_delete">Xóa</string>
     <string name="smart_alerts_enabled">Đang theo dõi</string>
     <string name="smart_alerts_disabled">Đã tắt</string>
-    <string name="smart_alerts_notification_system">Quyền thông báo Android</string>
+    <string name="smart_alerts_notification_system">Thông báo trên điện thoại</string>
     <string name="smart_alerts_permission_granted">Đã cấp quyền thông báo trên thiết bị.</string>
     <string name="smart_alerts_permission_denied">Chưa cấp quyền thông báo. Quy tắc vẫn lưu trên máy chủ nhưng thiết bị không thể hiện thông báo.</string>
     <string name="smart_alerts_grant_permission">Cho phép thông báo</string>
@@ -180,13 +180,13 @@
     <string name="overview_minutes">%1$s phút</string>
     <string name="overview_sessions">%1$s buổi tập</string>
     <string name="overview_activity_today">Hôm nay · nhập tay</string>
-    <string name="overview_record_activity">Ghi buổi tập hoặc xem mục tiêu</string>
+    <string name="overview_record_activity">Ghi buổi tập hoặc mục tiêu</string>
     <string name="overview_activity_sign_in">Đăng nhập để xem vận động</string>
     <string name="overview_not_synced">Chưa đồng bộ</string>
-    <string name="overview_connect_sleep">Kết nối và đồng bộ Health Connect</string>
+    <string name="overview_connect_sleep">Đồng bộ qua Health&#160;Connect</string>
     <string name="overview_select_source">Chọn nguồn</string>
     <string name="overview_sleep_sources">Nguồn giấc ngủ</string>
-    <string name="overview_sleep_range">Xem ngày có dữ liệu gần nhất trong 30 ngày. Chọn riêng một nguồn Health Connect.</string>
+    <string name="overview_sleep_range">Đồng bộ qua Health&#160;Connect</string>
     <string name="overview_sleep_no_data">Chưa có dữ liệu ngủ</string>
     <string name="overview_sleep_no_recent">Không có dữ liệu trong 30 ngày gần nhất</string>
     <string name="overview_sleep_sign_in">Đăng nhập để xem giấc ngủ</string>
@@ -267,10 +267,10 @@
     <string name="ui_profile_measurements_hint">Chiều cao, cân nặng và BMI chỉ hiển thị khi có số đo trên máy chủ.</string>
     <string name="ui_profile_settings_description">Tùy chọn được áp dụng trực tiếp trên giao diện</string>
     <string name="ui_profile_settings">Cài đặt ứng dụng</string>
-    <string name="ui_profile_goals_description">Mục tiêu nước lấy từ nhắc uống nước trên máy chủ</string>
+    <string name="ui_profile_goals_description">Mục tiêu nước và vận động hằng ngày</string>
     <string name="ui_profile_goals">Mục tiêu cá nhân</string>
     <string name="ui_profile_alerts_description">Ngưỡng do bạn tự cấu hình · thông tin tham khảo</string>
-    <string name="ui_profile_reminders_description">Nhắc nước được đồng bộ với máy chủ</string>
+    <string name="ui_profile_reminders_description">Lịch uống nước, thuốc và giấc ngủ</string>
     <string name="ui_profile_profile_not_loaded">Chưa tải được hồ sơ sức khỏe</string>
     <string name="ui_profile_profile_empty">Chưa có thông tin khai báo</string>
     <string name="ui_profile_version">Đã đồng bộ, phiên bản %1$s</string>
@@ -285,7 +285,7 @@
     <string name="ui_profile_metric_missing">Chưa ghi nhận</string>
     <string name="ui_profile_sex">Giới tính</string>
     <string name="ui_profile_birthday">Ngày sinh</string>
-    <string name="ui_profile_synced_description">Tài khoản được đồng bộ từ máy chủ</string>
+    <string name="ui_profile_synced_description">Đã đồng bộ tài khoản</string>
     <string name="ui_profile_sign_in_description">Đăng nhập để đồng bộ hồ sơ</string>
     <string name="ui_profile_measurements_empty">Chưa có số đo</string>
     <string name="ui_profile_measurements_error">Không tải được</string>
@@ -392,7 +392,7 @@
     <string name="ui_auth_verify">Xác minh tài khoản</string>
     <string name="ui_auth_register">Tạo tài khoản</string>
     <string name="ui_auth_show_password">Hiện</string>
-    <string name="ui_auth_api_description">Kết nối trực tiếp với API HealthTrack AI.</string>
+    <string name="ui_auth_api_description">Dữ liệu sức khỏe của bạn được bảo mật theo tài khoản cá nhân.</string>
     <string name="ui_auth_back_to_login">Quay lại đăng nhập</string>
     <string name="ui_auth_register_action">Đăng ký</string>
     <string name="ui_auth_register_prompt">Bạn chưa có tài khoản? </string>
@@ -481,8 +481,8 @@
     <string name="polish_more_workouts">Tải thêm buổi tập</string>
     <string name="polish_source_history">Lịch sử theo nguồn</string>
     <string name="polish_more_history">Tải thêm lịch sử</string>
-    <string name="polish_recommendations_title">Gợi ý vận động · dữ liệu mẫu</string>
-    <string name="polish_recommendation_add">Tạo gợi ý mẫu</string>
+    <string name="polish_recommendations_title">Gợi ý bài tập phù hợp</string>
+    <string name="polish_recommendation_add">Tạo gợi ý bài tập</string>
     <string name="polish_recommendations_empty">Chưa có gợi ý vận động</string>
     <string name="polish_recommendations_hint">Tạo gợi ý tham khảo theo lựa chọn của bạn.</string>
     <string name="polish_recommendation_disclaimer">Gợi ý tham khảo, không thay thế tư vấn y tế.</string>
@@ -502,7 +502,7 @@
     <string name="polish_mood_trends">Xu hướng</string>
     <string name="polish_manual_source">Nhập tay</string>
     <string name="polish_goal_badge">Mục tiêu %1$s · %2$s%%</string>
-    <string name="polish_greeting_name">Chào %1$s,</string>
+    <string name="polish_greeting_name">Chào %1$s</string>
     <string name="polish_quick_food">+ Ghi bữa ăn</string>
     <string name="polish_quick_mood">+ Ghi tâm trạng</string>
     <string name="polish_quick_vitals">+ Ghi sinh tồn</string>

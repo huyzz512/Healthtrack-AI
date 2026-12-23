@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.healthtrackai.app.R
 import com.healthtrackai.app.core.di.healthTrackEntryPoint
-import com.healthtrackai.app.core.presentation.UiStrings
 import com.healthtrackai.app.feature.aiassistant.AiAssistantViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,12 +30,8 @@ class LiveAiBudgetBoundaryTest {
         assertEquals("Hồ sơ minh họa", entry.authRepository().currentUser()?.fullName)
         val store = ViewModelStore()
         lateinit var vm: AiAssistantViewModel
-        val strings = object : UiStrings {
-            override fun get(id: Int, vararg args: Any): String = context.getString(id, *args)
-            override fun quantity(id: Int, count: Int, vararg args: Any): String = context.resources.getQuantityString(id, count, *args)
-        }
         instrumentation.runOnMainSync {
-            val factory = viewModelFactory { initializer { AiAssistantViewModel(entry.phaseApi(), entry.authRepository(), strings) } }
+            val factory = viewModelFactory { initializer { AiAssistantViewModel(entry.phaseApi(), entry.authRepository()) } }
             vm = ViewModelProvider(store, factory)[AiAssistantViewModel::class.java]
         }
         try {

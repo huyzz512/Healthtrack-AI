@@ -47,7 +47,7 @@ fun AnalyticsFilters(
                 DatePickerField(selection.endDate, { onChange(selection.copy(endDate = it)) }, stringResource(R.string.analysis_end), allowClear = false, enabled = enabled)
             }
         }
-        Text(stringResource(R.string.analysis_timezone, selection.timezone), style = MaterialTheme.typography.bodySmall)
+        Text("Hỗ trợ khoảng thời gian tối đa 366 ngày.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!sleepOnly) {
             Text(stringResource(R.string.analysis_sections), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

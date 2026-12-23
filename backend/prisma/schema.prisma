@@ -188,6 +188,7 @@ model User {
   smartAlerts         SmartAlert[]
   foodEntries         FoodEntry[]
   moodEntries         MoodEntry[]
+  sleepSessions       SleepSession[]
   syncRecords         HealthSyncRecord[]
   syncConnections     HealthSyncConnection[]
   waterIntakeLogs     WaterIntakeLog[]
@@ -742,6 +743,28 @@ model MoodEntry {
   @@unique([userId, idempotencyKey])
   @@index([userId, recordedAt])
   @@map("mood_entries")
+}
+
+model SleepSession {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @db.Uuid
+  startedAt       DateTime   @db.Timestamptz(6)
+  endedAt         DateTime   @db.Timestamptz(6)
+  durationMinutes Int
+  quality         String?    @db.VarChar(24)
+  note            String?    @db.VarChar(500)
+  sourceType      DataSource @default(USER_INPUT)
+  version         Int        @default(1)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?  @db.Timestamptz(6)
+  idempotencyKey  String?    @db.Uuid
+  creationDigest  String?    @db.Char(64)
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, endedAt])
+  @@map("sleep_sessions")
 }
 
 model HealthSyncRecord {

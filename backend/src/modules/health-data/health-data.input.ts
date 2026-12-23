@@ -4,7 +4,7 @@ import { nanos, sourceId } from '../health-sync/health-sync.input.js';
 
 export const CATEGORIES = ['body-metrics', 'vital-signs', 'activity', 'sleep'] as const;
 export type Category = typeof CATEGORIES[number];
-export const KINDS = ['BODY_METRIC','VITAL_SIGN','WORKOUT','HC_WEIGHT','HC_HEIGHT','HC_HEART_RATE','HC_STEPS','HC_SLEEP','HC_EXERCISE'] as const;
+export const KINDS = ['BODY_METRIC','VITAL_SIGN','WORKOUT','SLEEP_SESSION','HC_WEIGHT','HC_HEIGHT','HC_HEART_RATE','HC_STEPS','HC_SLEEP','HC_EXERCISE'] as const;
 export type Kind = typeof KINDS[number];
 export interface HistoryInput {
   from: bigint; to: bigint; page: number; pageSize: number; metric: string | null;

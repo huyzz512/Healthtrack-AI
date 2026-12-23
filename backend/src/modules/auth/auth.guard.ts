@@ -38,7 +38,8 @@ export class AuthThrottleGuard implements CanActivate {
     const windowMs = tight ? 15 * 60_000 : 60_000;
     const now = this.clock.now().getTime();
     for (const [key, bucket] of this.buckets) if (bucket.until <= now) this.buckets.delete(key);
-    const key = `${operation}:${request.socket.remoteAddress ?? 'unknown'}`;
+    const clientIp = request.ip || request.socket.remoteAddress || 'unknown';
+    const key = `${operation}:${clientIp}`;
     let bucket = this.buckets.get(key);
     if (!bucket) {
       if (this.buckets.size >= 10_000) throw authError(429, 'AUTH_RATE_LIMITED', { retryAfterSeconds: 60 });

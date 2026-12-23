@@ -1,5 +1,11 @@
 package com.healthtrackai.app.feature.nutrition
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Mic
 import com.healthtrackai.app.R
 import com.healthtrackai.app.core.presentation.formatHealthNumber
 
@@ -19,7 +25,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,6 +61,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +118,23 @@ fun NutritionScreen(
     onPhoto: () -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                val parsed = parseVoiceMealInput(spoken, java.time.LocalTime.now().hour)
+                onEvent(
+                    NutritionUiEvent.NewPrefilledEntry(
+                        foodName = parsed.foodName,
+                        portion = parsed.portion,
+                        portionUnit = parsed.portionUnit,
+                        caloriesKcal = parsed.caloriesKcal,
+                        mealType = parsed.mealType.wireValue,
+                    ),
+                )
+            }
+        }
+    }
     LaunchedEffect(state.statusMessage) { state.statusMessage?.let { snackbarHost.showSnackbar(it) } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHost) },
@@ -168,8 +196,45 @@ fun NutritionScreen(
                     onSelect = { onEvent(NutritionUiEvent.Refresh(it)) },
                 )
             }
-            item { TextButton(onClick = onPhoto, enabled = !state.isSaving) { Text("Thêm bữa ăn bằng ảnh AI") } }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onPhoto, enabled = !state.isSaving) { Text("Thêm bằng ảnh AI") }
+                    TextButton(
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Đọc món ăn (vd: 1 tô phở bò 450 calo)")
+                            }
+                            runCatching { voiceLauncher.launch(intent) }
+                        },
+                        enabled = !state.isSaving,
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Ghi bằng giọng nói")
+                    }
+                }
+            }
             item { FoodSummaryCard(state) }
+            item(key = "smart-nutrition-advisor") {
+                SmartNutritionAdvisorCard(
+                    consumedKcal = state.summary?.totalCaloriesKcal,
+                    entries = state.entries,
+                    isSaving = state.isSaving,
+                    onQuickAddSuggestion = { suggestion ->
+                        onEvent(
+                            NutritionUiEvent.NewPrefilledEntry(
+                                foodName = suggestion.name,
+                                portion = "1",
+                                portionUnit = "SERVING",
+                                caloriesKcal = suggestion.caloriesKcal.toString(),
+                                mealType = suggestion.mealType.wireValue,
+                            ),
+                        )
+                    },
+                )
+            }
             if (state.pendingCreates > 0) {
                 item {
                     PendingSyncCard(
@@ -361,9 +426,9 @@ private fun FoodSummaryCard(state: NutritionUiState) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        state.summary?.let { "${it.entryCount} bản ghi · ${it.timezone}" }
-                            ?: "Không tự đặt mục tiêu hoặc ước tính năng lượng.",
-                        fontSize = 11.sp,
+                        state.summary?.let { "${it.entryCount} món đã ghi trong ngày" }
+                            ?: "Chưa có tổng năng lượng trong ngày.",
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = if (largeText) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
@@ -470,7 +535,7 @@ private fun FoodEntryCard(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(entry.foodName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(entry.foodName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         stringResource(R.string.polish_food_when, mealTypeLabel(entry.mealType), formatFoodTime(entry.consumedAt)),
                         fontSize = 12.sp,
@@ -541,24 +606,49 @@ private fun FoodEntryDialog(
     onSave: () -> Unit,
 ) {
     var unitMenuOpen by remember { mutableStateOf(false) }
-    AlertDialog(
+    val showValidation = validationMessage != null
+    val nameError = showValidation && draft.foodName.trim().isEmpty()
+    val portionVal = draft.portion.trim().replace(',', '.').toBigDecimalOrNull()
+    val portionError = showValidation && (portionVal == null || portionVal <= BigDecimal.ZERO)
+    val kcalVal = draft.caloriesKcal.trim().replace(',', '.').toBigDecimalOrNull()
+    val kcalError = showValidation && (kcalVal == null || kcalVal < BigDecimal.ZERO)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing) "Sửa nhật ký bữa ăn" else "Ghi bữa ăn") },
-        text = {
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Text(
+                    if (editing) "Sửa nhật ký bữa ăn" else "Ghi bữa ăn",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
                 OutlinedTextField(
                     value = draft.foodName,
                     onValueChange = { onChange(draft.copy(foodName = it)) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Tên món ăn") },
                     singleLine = true,
-                    isError = fieldErrorMessage != null,
-                    supportingText = fieldErrorMessage?.let { message -> { Text(message) } },
+                    isError = nameError || fieldErrorMessage != null,
+                    supportingText = if (nameError) {
+                        { Text("Vui lòng nhập tên món ăn.") }
+                    } else null,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     OutlinedTextField(
                         value = draft.portion,
                         onValueChange = { onChange(draft.copy(portion = it)) },
@@ -566,18 +656,23 @@ private fun FoodEntryDialog(
                         label = { Text("Khẩu phần") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        isError = fieldErrorMessage != null,
-                        supportingText = fieldErrorMessage?.let { message -> { Text(message) } },
+                        isError = portionError || fieldErrorMessage != null,
+                        supportingText = if (portionError) {
+                            { Text("Nhập số lớn hơn 0.") }
+                        } else null,
                     )
-                    Box {
-                        AssistChip(
+                    Box(Modifier.padding(top = 6.dp)) {
+                        OutlinedButton(
                             onClick = { unitMenuOpen = true },
-                            label = { Text(unitLabel(draft.portionUnit)) },
-                        )
+                            modifier = Modifier.heightIn(min = 52.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) {
+                            Text("${unitLabel(draft.portionUnit)} ▾")
+                        }
                         DropdownMenu(expanded = unitMenuOpen, onDismissRequest = { unitMenuOpen = false }) {
                             unitChoices.forEach { (value, label) ->
                                 DropdownMenuItem(
-                                    text = { Text("$label ($value)") },
+                                    text = { Text(label) },
                                     onClick = {
                                         onChange(draft.copy(portionUnit = value))
                                         unitMenuOpen = false
@@ -589,8 +684,8 @@ private fun FoodEntryDialog(
                 }
                 if (draft.portionUnit !in setOf("G", "ML", "SERVING")) {
                     Text(
-                        "Đơn vị cũ (${draft.portionUnit}) cần được chọn lại thành g, ml hoặc khẩu phần trước khi lưu.",
-                        fontSize = 11.sp,
+                        "Vui lòng chọn lại đơn vị g, ml hoặc khẩu phần.",
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -600,32 +695,28 @@ private fun FoodEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Tổng năng lượng của khẩu phần (kcal)") },
                     supportingText = {
-                        Text(fieldErrorMessage ?:
-                            if (portionChangedNeedsCalorieReview) {
-                                "Bạn đã thay đổi khẩu phần; hãy kiểm tra lại tổng kcal (ứng dụng không tự quy đổi)."
-                            } else {
-                                "Nhập tổng kcal; ứng dụng không tự nhân hoặc quy đổi."
+                        Text(
+                            when {
+                                kcalError -> "Vui lòng nhập số kcal hợp lệ (≥ 0)."
+                                portionChangedNeedsCalorieReview -> "Bạn vừa đổi khẩu phần; hãy kiểm tra lại tổng kcal."
+                                else -> "Nhập tổng kcal của cả khẩu phần."
                             },
                         )
                     },
-                    isError = fieldErrorMessage != null,
+                    isError = kcalError || fieldErrorMessage != null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                 )
-                Text("Bữa ăn", fontWeight = FontWeight.SemiBold)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Bữa ăn", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     mealChoices.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { meal ->
-                                AssistChip(
+                                FilterChip(
+                                    selected = draft.mealType == meal.wireValue,
                                     onClick = { onChange(draft.copy(mealType = meal.wireValue)) },
                                     label = { Text(mealTypeLabel(meal.wireValue), maxLines = 1) },
-                                    modifier = Modifier.weight(1f),
-                                    leadingIcon = if (draft.mealType == meal.wireValue) {
-                                        { Text("✓", color = MaterialTheme.colorScheme.primary) }
-                                    } else {
-                                        null
-                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                 )
                             }
                         }
@@ -636,24 +727,37 @@ private fun FoodEntryDialog(
                     onValueChange = { onChange(draft.copy(consumedAtLocal = it)) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Thời điểm dùng") },
-                    supportingText = { Text("dd/MM/yyyy HH:mm · giờ địa phương") },
+                    supportingText = { Text("Định dạng dd/MM/yyyy HH:mm") },
                     singleLine = true,
                     isError = fieldErrorMessage != null,
                 )
+                Spacer(Modifier.height(4.dp))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 validationMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        enabled = !saving,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text("Hủy") }
+                    Button(
+                        enabled = !saving,
+                        onClick = onSave,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(if (saving) "Đang lưu…" else "Lưu")
+                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = !saving, onClick = onSave) {
-                Text(if (saving) "Đang lưu…" else "Lưu")
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) { Text("Hủy") }
-        },
-    )
+        }
+    }
 }
 
 internal fun formatFoodDecimal(value: BigDecimal): String {
